@@ -24,8 +24,9 @@ done
 
 # Default run. Keep data in HOME/.firegila, away from Firefox.
 if [ "$HAS_PROFILE" -eq 0 ]; then
-  mkdir -p "${HOME}/.firegila"
-  set -- --profile "${HOME}/.firegila" "$@"
+  PROFILE_PATH="${HOME}/.firegila"
+  mkdir -p "$PROFILE_PATH"
+  set -- --profile "$PROFILE_PATH" "$@"
 fi
 
 # A product update rebuilds the startup cache once. Only the cache directory

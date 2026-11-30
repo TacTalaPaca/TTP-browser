@@ -1027,12 +1027,29 @@ BROWSER_EDITS = {
     document.documentElement.setAttribute("firegila-compact-app", "true");
     initCompactAddressBar(aWindow);
 
-    // Stock places reload between back and forward. App windows read better
-    // as back, forward, reload.
+    // App windows read as back, reload, forward. Some taskbar windows omit
+    // the stock stop-reload item, so create a reload button when it is
+    // missing and keep the three controls in one group.
     const back = document.getElementById("back-button");
     const forward = document.getElementById("forward-button");
     if (back && forward) {
-      back.after(forward);
+      let reload = document.getElementById("stop-reload-button");
+      if (!reload) {
+        reload = document.createXULElement("toolbaritem");
+        reload.id = "stop-reload-button";
+        reload.className = "chromeclass-toolbar-additional";
+        reload.setAttribute("data-l10n-id", "toolbar-button-stop-reload");
+        reload.setAttribute("removable", "true");
+        reload.setAttribute("overflows", "false");
+        const button = document.createXULElement("toolbarbutton");
+        button.id = "reload-button";
+        button.className = "toolbarbutton-1";
+        button.setAttribute("data-l10n-id", "toolbar-button-reload");
+        button.setAttribute("command", "Browser:ReloadOrDuplicate");
+        button.setAttribute("tooltip", "dynamic-shortcut-tooltip");
+        reload.append(button);
+      }
+      back.after(reload, forward);
     }
 
     // The tab strip is hidden. A spacer keeps the right controls at the edge
@@ -2954,6 +2971,16 @@ Preferences.addSetting({
         ("#F9F9FB", "#fafafa"), ("#2B2A33", "#1f1f1f"),
     ] + NEWTAB_TOKEN_PAIRS + NEWTAB_NOVA_ONLY,
     "chrome/browser/builtin-addons/newtab/data/content/activity-stream.bundle.js": [
+        # A fixed limit replaces rows. Every offered limit is a multiple of
+        # the 3, 6 and 8 column breakpoints, so all rows stay full.
+        ("""const TOP_SITES_DEFAULT_ROWS = 1;
+const TOP_SITES_MAX_SITES_PER_ROW = 8;""",
+         """const TOP_SITES_DEFAULT_ROWS = 1;
+const TOP_SITES_MAX_SITES_PER_ROW = 8;
+function firegilaShortcutLimit(value) {
+  const limit = Number(value) || 24;
+  return Math.max(24, Math.floor(limit / 24) * 24);
+}"""),
         # Logo stays centered at any row count. Stock moves it aside past 2 rows.
         ("const logoShouldBeCentered = !pocketEnabled && !hasContentWidgets && !hasManyTopSitesRows;",
          "const logoShouldBeCentered = true;"),
@@ -2993,6 +3020,99 @@ Preferences.addSetting({
         # the add tile has nowhere left to go.
         ("    let targetPosition = topSites.length - 1;",
          "    let targetPosition = 0;"),
+        # One fixed shortcut limit replaces the row setting. The limit is a
+        # multiple of the 3, 6 and 8 column breakpoints, so a full grid has
+        # even rows at every width. The add tile only occupies a free slot.
+        ("""  _getVisibleTopSites() {
+    const novaEnabled = this.props.Prefs.values[TopSites_PREF_NOVA_ENABLED];
+    let sitesPerRow = this.props.TopSitesMaxSitesPerRow;
+    if (novaEnabled) {
+      sitesPerRow = getTopSiteGridCols(sitesPerRow);
+    } else if (!globalThis.matchMedia("(min-width: 1072px)").matches) {
+      sitesPerRow = 6;
+    } else if (sitesPerRow > 8 && !globalThis.matchMedia("(min-width: 1374px)").matches) {
+      sitesPerRow = 8;
+    }
+    return this.props.TopSites.rows.slice(0, this.props.TopSitesRows * sitesPerRow);
+  }""",
+         """  _getVisibleTopSites() {
+    return this.props.TopSites.rows.slice(
+      0,
+      firegilaShortcutLimit(this.props.FiregilaShortcutsMax)
+    );
+  }"""),
+        ("""    let topSites = this.props.TopSites.rows.slice();
+    topSites.length = (this.props.TopSitesRows ?? 0) * (this.props.topSitesMaxSitesPerRow ?? TOP_SITES_MAX_SITES_PER_ROW);""",
+         """    const maxShortcuts = firegilaShortcutLimit(
+      this.props.FiregilaShortcutsMax
+    );
+    let topSites = this.props.TopSites.rows
+      .filter(site => !site?.isAddButton)
+      .slice(0, maxShortcuts);
+    topSites.length = maxShortcuts;"""),
+        ("""    TopSitesRows: prefs.topSitesRows,
+    TopSitesMaxSitesPerRow: prefs.topSitesMaxSitesPerRow ?? TOP_SITES_MAX_SITES_PER_ROW
+  };""",
+         """    FiregilaShortcutsMax: prefs.firegilaShortcutsMax ?? 24,
+    TopSitesMaxSitesPerRow: prefs.topSitesMaxSitesPerRow ?? TOP_SITES_MAX_SITES_PER_ROW
+  };"""),
+        ("""      TopSites: props.TopSites,
+      TopSitesRows: props.TopSitesRows,
+      topSitesMaxSitesPerRow: props.TopSitesMaxSitesPerRow,""",
+         """      TopSites: props.TopSites,
+      FiregilaShortcutsMax: props.FiregilaShortcutsMax,
+      topSitesMaxSitesPerRow: props.TopSitesMaxSitesPerRow,"""),
+        # Rows are gone. The one Shortcuts toggle stays, and the limit select
+        # replaces the row count. Both limits are a multiple of 3, 6 and 8.
+        ('''/*#__PURE__*/external_React_default().createElement("moz-select", ContentSection_extends({
+      id: "row-selector",
+      className: "selector",
+      name: "row-count",
+      "data-preference": "topSitesRows",
+      value: topSitesRowsCount,
+      "aria-labelledby": "custom-shortcuts-title",
+      onChange: this.onPreferenceSelect
+      // @nova-cleanup(remove-conditional): Remove novaEnabled conditional and spread operator, keep the attributes
+    }, novaEnabled && {
+      "data-l10n-id": "newtab-custom-row-description",
+      inputLayout: "inline-end"
+    }), [1, 2, 3, 4].map(num =>
+    // @nova-cleanup(remove-conditional): Remove the conditional and "else" block after Nova lands
+    novaEnabled ? /*#__PURE__*/external_React_default().createElement("moz-option", {
+      key: num,
+      value: String(num),
+      label: String(num)
+    }) : /*#__PURE__*/external_React_default().createElement("moz-option", {
+      key: num,
+      value: String(num),
+      "data-l10n-id": "newtab-custom-row-selector2",
+      "data-l10n-args": `{"num": ${num}}`
+    })))))))),''',
+         '''/*#__PURE__*/external_React_default().createElement("moz-select", {
+      id: "shortcut-limit",
+      className: "selector",
+      name: "shortcut-limit",
+      "data-preference": "firegilaShortcutsMax",
+      value: String(shortcutsMax),
+      "aria-label": "Maximum shortcuts",
+      onChange: this.onPreferenceSelect
+    }, [24, 48].map(num => /*#__PURE__*/external_React_default().createElement("moz-option", {
+      key: num,
+      value: String(num),
+      label: `${num} shortcuts`
+    })))))))),'''),
+        ("""      showInferredPersonalizationEnabled: prefs[Base_PREF_INFERRED_PERSONALIZATION_USER],
+      topSitesRowsCount: prefs.topSitesRows,
+      weatherEnabled:""",
+         """      showInferredPersonalizationEnabled: prefs[Base_PREF_INFERRED_PERSONALIZATION_USER],
+      shortcutsMax: Number(prefs.firegilaShortcutsMax) || 24,
+      weatherEnabled:"""),
+        ("""      showInferredPersonalizationEnabled,
+      topSitesRowsCount
+    } = enabledSections;""",
+         """      showInferredPersonalizationEnabled,
+      shortcutsMax
+    } = enabledSections;"""),
         # Hold a newtab dialog on screen long enough to fade out. React unmounts
         # the node the instant the edit state clears, which leaves nothing for a
         # close transition to animate. fgDeferDialogClose puts .fg-closing on
@@ -3077,9 +3197,14 @@ class _TopSites extends (external_React_default()).PureComponent {"""),
       } else if (i >= maxNarrowVisibleIndex) {
         slotProps.className = "hide-for-narrow";
       }""",
-         """      if (false) {
-        slotProps.className = "nova-hide-for-s";
-      }"""),
+         ""),
+        ("""    // On narrow viewports, we only show 6 sites per row. We'll mark the rest as
+    // .hide-for-narrow to hide in CSS via @media query.
+    const novaEnabled = this.props.Prefs.values["nova.enabled"];
+    const maxNarrowVisibleIndex = props.TopSitesRows * 6;
+    const maxSmallVisibleIndex = props.TopSitesRows * 8;
+""",
+         ""),
         # Wallpaper uploads. Stock keeps one custom image. The list pref keeps
         # several, shown as a grid in the custom wallpaper subpanel. The
         # subpanel already scrolls, so only the slots are added.
@@ -3569,9 +3694,22 @@ const PREF_WALLPAPERS_CUSTOM_WALLPAPER_MAX =
       title: "Maximum number of user uploaded wallpapers",
       value: 100,
     },
+  ],
+  [
+    "firegilaShortcutsMax",
+    {
+      title: "Maximum number of shortcuts on the New Tab page",
+      value: 24,
+    },
   ],'''),
     ],
     "chrome/browser/builtin-addons/newtab/lib/TopSitesFeed.sys.mjs": [
+        ('''import { TOP_SITES_MAX_SITES_PER_ROW } from "resource:///modules/topsites/constants.mjs";
+''',
+         ""),
+        ('''const ROWS_PREF = "topSitesRows";
+const PREF_MAX_SITES_PER_ROW = "topSitesMaxSitesPerRow";''',
+         '''const SHORTCUTS_MAX_PREF = "firegilaShortcutsMax";'''),
         ('''function getTopSitesCount(prefValues) {
   return (
     prefValues[ROWS_PREF] *
@@ -3580,12 +3718,18 @@ const PREF_WALLPAPERS_CUSTOM_WALLPAPER_MAX =
       TOP_SITES_MAX_SITES_PER_ROW)
   );
 }''',
-         '''function getTopSitesCount(prefValues) {
-  return (
-    prefValues[ROWS_PREF] *
-    (prefValues[PREF_MAX_SITES_PER_ROW] ?? TOP_SITES_MAX_SITES_PER_ROW)
-  );
+         '''function firegilaShortcutLimit(value) {
+  const limit = Number(value) || 24;
+  return Math.max(24, Math.floor(limit / 24) * 24);
+}
+
+function getTopSitesCount(prefValues) {
+  return firegilaShortcutLimit(prefValues[SHORTCUTS_MAX_PREF]) + 8;
 }'''),
+        ('''          case ROWS_PREF:
+          case FILTER_DEFAULT_SEARCH_PREF:''',
+         '''          case SHORTCUTS_MAX_PREF:
+          case FILTER_DEFAULT_SEARCH_PREF:'''),
         # Manual shortcuts only. History never fills the grid. Pinned
         # links still merge through insertPinned, so add, edit, drag and
         # remove keep working exactly as stock.
@@ -5243,73 +5387,6 @@ NEWTAB_TWEAKS_CSS = """
 .logo-and-wordmark .wordmark {
   display: none !important;
 }
-.nova-enabled .weather-widget {
-  background: var(--fg-bg-3) !important;
-  border: 1px solid var(--fg-border) !important;
-  border-radius: var(--fg-radius) !important;
-  box-shadow: none !important;
-  padding: var(--space-medium) !important;
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  transition: background-color var(--fg-motion-fast) var(--fg-ease);
-}
-/* Keep the card content inside its column at every width. */
-.nova-enabled .weather-widget .weather-container,
-.nova-enabled .weather-widget .weather-conditions-view,
-.nova-enabled .weather-widget .weather-info-link {
-  max-width: 100% !important;
-  min-inline-size: 0;
-  margin: 0 !important;
-  box-sizing: border-box;
-}
-.nova-enabled .weather-widget .widget-title-bar .widget-title {
-  min-inline-size: 0;
-}
-.nova-enabled .weather-widget .widget-title-bar .widget-title h3 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.nova-enabled .weather-widget .weather-conditions-view .high-low-row {
-  white-space: nowrap;
-}
-.nova-enabled .weather-widget:hover,
-.nova-enabled .weather-widget:focus-within {
-  background: var(--fg-hover) !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-.nova-enabled .weather-widget .weather-context-menu-wrapper .weather-context-menu-button::part(button):hover,
-.nova-enabled .weather-widget .weather-context-menu-wrapper .weather-context-menu-button::part(button):focus-visible,
-.nova-enabled .weather-widget .weather-context-menu-wrapper panel-item::part(button):hover,
-.nova-enabled .weather-widget .weather-context-menu-wrapper panel-item::part(button):focus-visible {
-  background-color: var(--fg-active) !important;
-}
-.nova-enabled .weather-widget .weather-conditions-view .weather-icon-column {
-  border-radius: calc(var(--fg-radius) - var(--space-small)) !important;
-}
-.nova-enabled .weather-widget .forecast-row .forecast-row-items li {
-  border-radius: calc(var(--fg-radius) - var(--space-small)) !important;
-}
-.nova-enabled .weather-widget .forecast-footer {
-  inset-inline: 0 !important;
-  display: block !important;
-  text-align: center !important;
-}
-.nova-enabled .weather-widget.large-widget .forecast-footer {
-  justify-content: center !important;
-}
-.nova-enabled .weather-widget .forecast-footer .sponsored-text {
-  opacity: 0;
-  visibility: visible !important;
-  transition: opacity var(--fg-motion-fast) var(--fg-ease);
-}
-.nova-enabled .weather-widget:hover .forecast-footer .sponsored-text,
-.nova-enabled .weather-widget:focus-within .forecast-footer .sponsored-text {
-  opacity: 1;
-  visibility: visible !important;
-}
 /* Uploaded wallpapers. The stock subpanel is already a three column grid
    with its own scroll, so each upload is one slot next to the add tile. */
 .wallpaper-input.theme-custom-wallpaper.fg-has-upload::after {
@@ -5977,6 +6054,15 @@ SB_CHROME_CSS = """
   transform: translateY(
     calc(-1 * var(--fg-fullscreen-toolbox-height))
   ) !important;
+}
+
+/* The fullscreen layout and the auto-collapse layout use different widths.
+ * Snap the tabs surface for one frame so F11 does not animate the column from
+ * expanded to collapsed while the window is already back. */
+:root[fg-tabs-settling] #vertical-tabs-container,
+:root[fg-tabs-settling] #firegila-tabs-slot,
+:root[fg-tabs-settling] #pinned-tabs-container[orient="vertical"]::part(items-wrapper) {
+  transition: none !important;
 }
 
 /* F11 hides the main sidebar. The vertical tabs column keeps its own mode. */
@@ -7134,7 +7220,35 @@ SB_BOOTSTRAP_JS = """
     }
   }
 
+  // App windows and popups never show a tab column. The window type check
+  // also covers chrome-less popups that still load the browser window.
+  function isCompactWindow() {
+    const root = document.documentElement;
+    const chromehidden = (root.getAttribute("chromehidden") || "").trim();
+    return (
+      root.hasAttribute("taskbartab") ||
+      !!chromehidden ||
+      root.hasAttribute("popupwindow") ||
+      root.getAttribute("windowtype") === "popup"
+    );
+  }
+
+  function clearTabsPresentation() {
+    const root = document.documentElement;
+    root.removeAttribute("fg-autohide-tabs");
+    root.removeAttribute("fg-autocollapse-tabs");
+    root.removeAttribute("fg-tabs-revealed");
+    root.removeAttribute("fg-tabs-open");
+    root.removeAttribute("fg-tabs-context-pinned");
+    root.removeAttribute("fg-tabs-interaction-pinned");
+    root.removeAttribute("fg-tabs-reveal-pinned");
+  }
+
   function syncTabsMode() {
+    if (isCompactWindow()) {
+      clearTabsPresentation();
+      return;
+    }
     syncAutoHide();
     syncAutoCollapse();
   }
@@ -7184,7 +7298,7 @@ SB_BOOTSTRAP_JS = """
   }
 
   function setRevealed(on) {
-    if (on && inDomFullscreen()) {
+    if (isCompactWindow() || (on && inDomFullscreen())) {
       return;
     }
     clearTimeout(revealTimer);
@@ -7237,6 +7351,7 @@ SB_BOOTSTRAP_JS = """
   // use the menu.
   function pinContextReveal() {
     if (
+      isCompactWindow() ||
       !Services.prefs.getBoolPref("sidebar.verticalTabs", false) ||
       inDomFullscreen()
     ) {
@@ -7264,6 +7379,7 @@ SB_BOOTSTRAP_JS = """
   // it mid gesture.
   function pinInteraction() {
     if (
+      isCompactWindow() ||
       !Services.prefs.getBoolPref("sidebar.verticalTabs", false) ||
       inDomFullscreen()
     ) {
@@ -8001,6 +8117,9 @@ SB_BOOTSTRAP_JS = """
   }
 
   function onPointerMove(event) {
+    if (isCompactWindow()) {
+      return;
+    }
     const root = document.documentElement;
     if (
       !root.hasAttribute("fg-autohide-tabs") ||
@@ -8038,13 +8157,21 @@ SB_BOOTSTRAP_JS = """
   // outer 3px of the window, so events from an open sidebar panel cannot
   // reach it.
   function watchEdgeSensor() {
+    if (isCompactWindow()) {
+      return;
+    }
     const sensor = document.getElementById("firegila-tabs-sensor");
     if (!sensor) {
       return;
     }
     sensor.addEventListener("mousemove", () => {
       const root = document.documentElement;
-      if (!root.hasAttribute("fg-autohide-tabs") || inDomFullscreen()) {
+      if (
+        isCompactWindow() ||
+        !root.hasAttribute("fg-autohide-tabs") ||
+        root.hasAttribute("fg-tabs-settling") ||
+        inDomFullscreen()
+      ) {
         return;
       }
       setRevealed(true);
@@ -8079,14 +8206,19 @@ SB_BOOTSTRAP_JS = """
     tabs.addEventListener("mouseenter", () => {
       const root = document.documentElement;
       if (
+        isCompactWindow() ||
         !root.hasAttribute("fg-autocollapse-tabs") ||
+        root.hasAttribute("fg-tabs-settling") ||
         inDomFullscreen()
       ) {
         return;
       }
       clearTimeout(revealTimer);
       revealTimer = window.setTimeout(() => {
-        if (tabs.matches(":hover")) {
+        if (
+          tabs.matches(":hover") &&
+          !root.hasAttribute("fg-tabs-settling")
+        ) {
           setRevealed(true);
         }
       }, REVEAL_DELAY);
@@ -8129,9 +8261,29 @@ SB_BOOTSTRAP_JS = """
 
   function watchFullscreen() {
     const root = document.documentElement;
+    let last = inBrowserFullscreen();
+    let settleTimer = 0;
     const update = () => {
-      syncTabsMode();
-      clearTabsReveal();
+      const browser = inBrowserFullscreen();
+      if (browser !== last) {
+        last = browser;
+        // Snap the tabs column to its new width before the next frame. The
+        // fullscreen layout and the collapsed layout use different widths, so
+        // a normal transition showed the expanded column for a moment when F11
+        // was released. Settling also blocks a reveal from the pointer that
+        // happens to sit where the column reappears.
+        root.setAttribute("fg-tabs-settling", "");
+        clearTimeout(settleTimer);
+        syncTabsMode();
+        clearTabsReveal();
+        root.getBoundingClientRect();
+        settleTimer = window.setTimeout(() => {
+          root.removeAttribute("fg-tabs-settling");
+        }, 250);
+      } else {
+        syncTabsMode();
+        clearTabsReveal();
+      }
       if (typeof FullScreen === "undefined") {
         return;
       }
@@ -9360,6 +9512,8 @@ SB_WORKSPACES_JS = """
   const ENABLED_PREF = "firegila.workspaces.enabled";
   const SCROLL_PREF = "firegila.workspaces.scrollSwitch";
   const LIST_PREF = "firegila.workspaces.list";
+  const DISCARD_PREF = "firegila.workspaces.discardHidden";
+  const DISCARD_DELAY_PREF = "firegila.workspaces.discardDelaySec";
   const TAB_VALUE = "firegila.workspace";
   const HIDDEN_SOURCE = "firegila-workspace";
   const MAX_WORKSPACES = 12;
@@ -9368,6 +9522,7 @@ SB_WORKSPACES_JS = """
   const COLLAPSE_SETTLE_DELAY = 40;
   const MENU_MIN_WIDTH = 200;
   const MENU_MAX_WIDTH = 260;
+  const DEFAULT_DISCARD_DELAY = 60;
 
   const { SessionStore } = ChromeUtils.importESModule(
     "resource:///modules/sessionstore/SessionStore.sys.mjs"
@@ -9381,6 +9536,7 @@ SB_WORKSPACES_JS = """
   let started = false;
   let restoreComplete = false;
   let reconcileTimer = 0;
+  let discardTimer = 0;
   let revealPins = 0;
   const lastTab = new Map();
 
@@ -9712,6 +9868,49 @@ SB_WORKSPACES_JS = """
     }
   }
 
+  // Inactive workspaces keep their pages alive until the user comes back.
+  // Discard those pages after a grace period so a large set of hidden tabs
+  // stops using memory and CPU. SessionStore keeps the tab state, so a
+  // discarded tab reloads when selected. Audible and pinned tabs stay live.
+  function discardHiddenTabs() {
+    if (!Services.prefs.getBoolPref(DISCARD_PREF, true)) {
+      return;
+    }
+    const gb = tabsBrowser();
+    for (const tab of gb.tabs) {
+      if (tab.closing || !tab.hidden || tab.pinned || tab.selected) {
+        continue;
+      }
+      if (hiddenByOther(tab) || tabHasAudio(tab)) {
+        continue;
+      }
+      if (tab.hasAttribute("busy")) {
+        continue;
+      }
+      if (rawTabWorkspace(tab) === activeId) {
+        continue;
+      }
+      try {
+        gb.discardBrowser(tab, true);
+      } catch (e) {}
+    }
+  }
+
+  function scheduleDiscard() {
+    clearTimeout(discardTimer);
+    if (!Services.prefs.getBoolPref(DISCARD_PREF, true)) {
+      return;
+    }
+    const seconds = Services.prefs.getIntPref(
+      DISCARD_DELAY_PREF,
+      DEFAULT_DISCARD_DELAY
+    );
+    discardTimer = window.setTimeout(
+      discardHiddenTabs,
+      Math.max(0, seconds) * 1000
+    );
+  }
+
   function switchTo(id) {
     if (!enabled() || !workspace(id) || id === activeId) {
       syncUI();
@@ -9747,6 +9946,7 @@ SB_WORKSPACES_JS = """
       gb.selectedTab = pick;
     }
     hideOthers(id);
+    scheduleDiscard();
     rememberLast();
     queueReconcile();
     syncUI();
@@ -13314,21 +13514,47 @@ CLEAN_UI_CSS = """
 """
 
 COMPACT_APP_CSS = """
-/* Firegila app windows keep one top bar. No tab strip, tabs column or
- * sidebar, so the window reads as a site window and not a browser window. */
-:root[taskbartab] #TabsToolbar,
-:root[taskbartab] #tabbrowser-tabs,
-:root[taskbartab] #vertical-tabs-container,
-:root[taskbartab] #sidebar-container,
-:root[taskbartab] #sidebar-box,
-:root[taskbartab] #sidebar-splitter,
-:root[taskbartab] #sidebar-main,
-:root[taskbartab] #sidebar-button {
+/* App windows and popups keep one clean chrome. No tab strip, tabs column,
+ * sidebar or edge sensor, even when auto-collapse is enabled. */
+:root:is(
+  [taskbartab],
+  [chromehidden~="toolbar"],
+  [popupwindow],
+  [windowtype="popup"],
+  [chromehidden]:not([chromehidden=""])
+) :is(
+  #TabsToolbar,
+  #tabbrowser-tabs,
+  #vertical-tabs-container,
+  #firegila-tabs-sensor,
+  #firegila-tabs-slot,
+  #sidebar-container,
+  #sidebar-box,
+  #sidebar-splitter,
+  #sidebar-main,
+  #sidebar-button,
+  #taskbar-tabs-button
+) {
   display: none !important;
 }
 
-:root[taskbartab] #taskbar-tabs-button {
+:root[taskbartab] :is(
+  #ublock0_raymondhill_net-browser-action,
+  .unified-extensions-item,
+  #unified-extensions-button
+) {
   display: none !important;
+}
+
+/* Site windows and popups have no themed frame around the page. */
+:root:is(
+  [taskbartab],
+  [chromehidden~="toolbar"],
+  [popupwindow],
+  [windowtype="popup"],
+  [chromehidden]:not([chromehidden=""])
+) .browserContainer {
+  border: 0 !important;
 }
 
 /* Firegila compact app window. Taskbar Tabs hides the tab strip. Keep the
@@ -13341,11 +13567,87 @@ COMPACT_APP_CSS = """
   min-width: 0;
 }
 
+:root[taskbartab][firegila-compact-app] #nav-bar,
+:root[taskbartab][firegila-compact-app] #navigator-toolbox {
+  min-height: 40px;
+}
+
+:root[taskbartab][firegila-compact-app] #nav-bar {
+  padding-inline: 8px;
+  gap: 8px;
+}
+
+:root[taskbartab][firegila-compact-app] #nav-bar-customization-target {
+  gap: 8px;
+}
+
 :root[taskbartab][firegila-compact-app] #urlbar-container {
   flex: 0 0 auto;
-  width: auto;
-  max-width: 128px;
-  margin-inline: 8px;
+  box-sizing: border-box;
+  width: 32px;
+  max-width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  margin: 0 !important;
+  align-self: center;
+}
+
+:root[taskbartab][firegila-compact-app] #urlbar {
+  box-sizing: border-box;
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0 !important;
+}
+
+:root[taskbartab][firegila-compact-app] #remote-control-box,
+:root[taskbartab][firegila-compact-app] #page-action-buttons {
+  display: none !important;
+}
+
+/* The compact address bar shows one clean shield chip. The trust icon is the
+ * site identity on this ESR base. The identity and permission boxes are empty
+ * in compact mode, and the permission sliders would add a second icon to the
+ * 40px app bar. Permissions stay in the identity popup. */
+:root[taskbartab][firegila-compact-app] #identity-box,
+:root[taskbartab][firegila-compact-app] #identity-icon-box,
+:root[taskbartab][firegila-compact-app] #identity-permission-box,
+:root[taskbartab][firegila-compact-app] #tracking-protection-icon-container,
+:root[taskbartab][firegila-compact-app] #notification-popup-box {
+  display: none !important;
+}
+
+:root[taskbartab][firegila-compact-app] #trust-icon-container {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 !important;
+  margin: 0 0 0 -2px !important;
+  justify-content: center;
+  align-items: center;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[taskbartab][firegila-compact-app] #trust-icon-container:hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent) !important;
+}
+
+:root[taskbartab][firegila-compact-app] #trust-icon-container:active {
+  background-color: color-mix(in srgb, currentColor 22%, transparent) !important;
+}
+
+:root[taskbartab][firegila-compact-app] #trust-icon-container:focus-visible {
+  outline: 2px solid AccentColor;
+  outline-offset: -2px;
+}
+
+:root[taskbartab][firegila-compact-app] #trust-label {
+  display: none !important;
 }
 
 :root[taskbartab][firegila-compact-app] #firegila-app-toolbar-space {

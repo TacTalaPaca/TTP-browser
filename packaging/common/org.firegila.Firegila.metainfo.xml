@@ -30,6 +30,29 @@
     <keyword>Firefox</keyword>
   </keywords>
   <releases>
+    <release version="1.5" date="2026-11-30">
+      <description>
+        <p>Loads tabs on demand and discards hidden workspace tabs.</p>
+        <p>Limits New Tab shortcuts to 24 or 48 with responsive columns.</p>
+        <p>Cleans taskbar app and popup chrome, and keeps fullscreen tabs closed.</p>
+        <p>Removes the weather widget and its New Tab controls.</p>
+      </description>
+    </release>
+    <release version="1.4" date="2026-11-24">
+      <description>
+        <p>Moves profile migrations to firegila.schema and refreshes the startup cache once per product version.</p>
+      </description>
+    </release>
+    <release version="1.3" date="2026-11-24">
+      <description>
+        <p>Stabilizes tab drag, sync and chrome.</p>
+      </description>
+    </release>
+    <release version="1.2" date="2026-11-21">
+      <description>
+        <p>Adds bookmark folders, fullscreen overlays and menu fixes.</p>
+      </description>
+    </release>
     <release version="1.1" date="2026-11-20">
       <description>
         <p>Updated the Firefox ESR base to 153.7.0.</p>

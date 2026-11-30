@@ -70,6 +70,9 @@ def check_static_css():
         tabs = bundle.read(
             "chrome/browser/skin/classic/browser/tabbrowser/tabs.css"
         ).decode()
+        sidebar_css = bundle.read(
+            "chrome/browser/skin/classic/browser/sidebar.css"
+        ).decode()
         newtab = [
             bundle.read(name).decode()
             for name in (
@@ -96,12 +99,83 @@ def check_static_css():
             "chrome/toolkit/skin/classic/global/design-system/tokens-shared.css"
         ).decode()
     check("css panel motion token", "--fg-motion-panel: 180ms" in tokens)
+    check(
+        "css taskbar app hides tabs sensor",
+        "[taskbartab]" in css
+        and "#firegila-tabs-sensor" in css
+        and "#firegila-tabs-slot" in css,
+    )
+    check(
+        "css popup hides tabs",
+        '[chromehidden~="toolbar"]' in css
+        and "[popupwindow]" in css
+        and '[windowtype="popup"]' in css,
+    )
+    check(
+        "css fullscreen tabs settle",
+        ":root[fg-tabs-settling] #vertical-tabs-container" in sidebar_css,
+    )
+    check(
+        "css app identity chip",
+        "#trust-icon-container" in css
+        and "#identity-permission-box" in css
+        and "max-width: 32px" in css,
+    )
+    check(
+        "css app and popup content borderless",
+        ".browserContainer" in css and "border: 0 !important" in css,
+    )
+    check(
+        "css app trust hover",
+        "#trust-icon-container:hover" in css
+        and "#trust-icon-container:active" in css
+        and "#trust-icon-container:focus-visible" in css,
+    )
+    check(
+        "css app hides extension button",
+        "#ublock0_raymondhill_net-browser-action" in css
+        and ".unified-extensions-item" in css,
+    )
     version_file = ROOT / "build" / "firefox" / "firegila.version"
     check(
         "installed version marker",
         version_file.exists()
         and version_file.read_text().strip() == (ROOT / "VERSION").read_text().strip(),
         str(version_file),
+    )
+
+
+
+def check_newtab_shortcuts():
+    jar = ROOT / "build" / "firefox" / "browser" / "omni.ja"
+    if not jar.exists():
+        return
+    with zipfile.ZipFile(jar) as bundle:
+        js = bundle.read(
+            "chrome/browser/builtin-addons/newtab/data/content/activity-stream.bundle.js"
+        ).decode()
+        stream = bundle.read(
+            "chrome/browser/builtin-addons/newtab/lib/ActivityStream.sys.mjs"
+        ).decode()
+        feed = bundle.read(
+            "chrome/browser/builtin-addons/newtab/lib/TopSitesFeed.sys.mjs"
+        ).decode()
+    check("newtab shortcut limit pref", "firegilaShortcutsMax" in stream)
+    check("newtab shortcut limit helper", "firegilaShortcutLimit" in js)
+    check(
+        "newtab shortcut limit select",
+        'id: "shortcut-limit"' in js and "row-selector" not in js,
+    )
+    check(
+        "newtab shortcut limit cap",
+        "maxShortcuts" in js
+        and "FiregilaShortcutsMax" in js
+        and "shortcutsMax" in js
+        and "topSitesRowsCount" not in js,
+    )
+    check(
+        "newtab shortcut feed limit",
+        "SHORTCUTS_MAX_PREF" in feed and "ROWS_PREF" not in feed,
     )
 
 
@@ -393,8 +467,69 @@ def test_launcher_cache():
             and (third / ".firegila-version").read_text().strip() == "1.4",
             str(third),
         )
+
+        home = temp / "home"
+        default = home / ".firegila"
+        (default / "startupCache").mkdir(parents=True)
+        env = dict(os.environ)
+        env["HOME"] = str(home)
+        subprocess.run(
+            [str(launcher)],
+            check=True,
+            timeout=20,
+            env=env,
+        )
+        check(
+            "launcher purges default profile cache",
+            not (default / "startupCache").exists()
+            and (default / ".firegila-version").read_text().strip() == "1.4",
+            str(default),
+        )
     finally:
         shutil.rmtree(temp, ignore_errors=True)
+
+
+def test_weather_removed():
+    prefs_file = ROOT / "build" / "firefox" / "defaults" / "pref" / "firegila.js"
+    if prefs_file.exists():
+        check("weather prefs removed", "weather" not in prefs_file.read_text().lower())
+
+    b = Browser(
+        {
+            **COMMON_PREFS,
+            "browser.newtabpage.activity-stream.widgets.weather.enabled": True,
+        },
+        "weather-off",
+    )
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1200)); done('ok');", 30000)
+        result = m.value(r"""
+        const names = [
+          "browser.newtabpage.activity-stream.showWeather",
+          "browser.newtabpage.activity-stream.system.showWeather",
+          "browser.newtabpage.activity-stream.widgets.system.weather.enabled",
+          "browser.newtabpage.activity-stream.widgets.weather.enabled",
+        ];
+        done(JSON.stringify(names.map(name => ({
+          name,
+          value: Services.prefs.getBoolPref(name, true),
+          locked: Services.prefs.prefIsLocked(name),
+        }))));
+        """)
+        check(
+            "weather disabled",
+            len(result) == 4 and all(item.get("value") is False for item in result),
+            str(result),
+        )
+        check(
+            "weather locked",
+            len(result) == 4 and all(item.get("locked") is True for item in result),
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
 
 
 def test_horizontal():
@@ -1762,6 +1897,8 @@ def test_chrome_layout():
             width: rect.width,
             leftGap: iconRect ? iconRect.left - rect.left : null,
             rightGap: iconRect ? rect.right - iconRect.right : null,
+            topGap: iconRect ? iconRect.top - rect.top : null,
+            bottomGap: iconRect ? rect.bottom - iconRect.bottom : null,
           });
         }
         const principal = Services.scriptSecurityManager.getSystemPrincipal();
@@ -1859,6 +1996,15 @@ def test_chrome_layout():
         check(
             "toolbar button widths equal",
             buttons and len({round(item.get("width", 0), 2) for item in buttons}) == 1,
+            str(buttons),
+        )
+        check(
+            "toolbar button vertical centers equal",
+            buttons
+            and all(
+                abs(item.get("topGap", 0) - item.get("bottomGap", 0)) < 0.75
+                for item in buttons
+            ),
             str(buttons),
         )
         menu_icons = layout.get("menuIcons", {})
@@ -2055,11 +2201,73 @@ def test_session():
         b.cleanup()
 
 
+def test_workspace_discard():
+    b = Browser(
+        {
+            **COMMON_PREFS,
+            "firegila.workspaces.enabled": True,
+            "firegila.workspaces.list": '[{"id":"ws-a","name":"Default"},{"id":"ws-b","name":"Work"}]',
+            "firegila.workspaces.discardHidden": True,
+            "firegila.workspaces.discardDelaySec": 0,
+        },
+        "workspace-discard",
+    )
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = url => gBrowser.addTab(url, {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        const setWs = (tab, id) => {
+          tab.setAttribute("firegila.workspace", id);
+          SessionStore.setCustomTabValue(tab, "firegila.workspace", id);
+        };
+        const first = mk("about:blank?ws-a");
+        setWs(first, "ws-a");
+        const second = mk("about:blank?ws-b");
+        setWs(second, "ws-b");
+        gBrowser.selectedTab = first;
+        await new Promise(r => setTimeout(r, 600));
+        const menu = document.getElementById("firegila-workspace-menu");
+        let item = null;
+        try {
+          menu.openPopupAtScreen(20, 20, true);
+          await new Promise(r => setTimeout(r, 250));
+          item = Array.from(menu.querySelectorAll(".firegila-workspace-item"))
+            .find(el => (el.getAttribute("label") || el.textContent || "").includes("Work"));
+          if (item) {
+            item.dispatchEvent(new Event("command", { bubbles: true }));
+          }
+        } finally {
+          menu.hidePopup();
+        }
+        await new Promise(r => setTimeout(r, 800));
+        done(JSON.stringify({
+          found: !!item,
+          discarded: first.hasAttribute("discarded"),
+          hidden: first.hidden,
+          selected: gBrowser.selectedTab?.linkedBrowser?.currentURI?.spec,
+        }));
+        """)
+        check("workspace switch item found", result.get("found") is True, str(result))
+        check("workspace switch selected", result.get("selected") == "about:blank?ws-b", str(result))
+        check("workspace hidden tab discarded", result.get("discarded") is True, str(result))
+        check("workspace hidden tab stays hidden", result.get("hidden") is True, str(result))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_app():
     prefs = {
         "browser.startup.page": 1,
         "sidebar.verticalTabs": True,
         "browser.taskbarTabs.enabled": True,
+        "firegila.sidebar.autoCollapseTabs": True,
     }
     handler = http.server.SimpleHTTPRequestHandler
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -2090,13 +2298,48 @@ def test_app():
             if (!e) return null;
             const c = win.getComputedStyle(e);
             const r = e.getBoundingClientRect();
-            return { display: c.display, w: r.width, h: r.height };
+            return {
+                display: c.display,
+                x: r.x,
+                y: r.y,
+                w: r.width,
+                h: r.height,
+                bg: c.backgroundColor,
+            };
           };
+          const content = doc.querySelector(".browserContainer");
+          const trust = doc.getElementById("trust-icon-container");
+          let trustHover = "";
+          if (trust) {
+            try {
+              win.windowUtils.addPseudoClassLock(trust, ":hover");
+              trustHover = win.getComputedStyle(trust).backgroundColor;
+              win.windowUtils.removePseudoClassLock(trust, ":hover");
+            } catch (e) {
+              trustHover = "error:" + e;
+            }
+          }
           done(JSON.stringify({
             tabs: read("tabbrowser-tabs"),
             vertical: read("vertical-tabs-container"),
             sidebar: read("sidebar-container"),
             toolbox: read("navigator-toolbox"),
+            sensor: read("firegila-tabs-sensor"),
+            slot: read("firegila-tabs-slot"),
+            identity: read("identity-box"),
+            permissions: read("identity-permission-box"),
+            trust: read("trust-icon-container"),
+            trustIcon: read("trust-icon"),
+            urlbar: read("urlbar-container"),
+            remote: read("remote-control-box"),
+            actions: read("page-action-buttons"),
+            back: read("back-button"),
+            reload: read("stop-reload-button"),
+            reloadCommand: doc.getElementById("reload-button")?.getAttribute("command") || "",
+            forward: read("forward-button"),
+            ublock: read("ublock0_raymondhill_net-browser-action"),
+            trustHover,
+            contentBorder: content ? win.getComputedStyle(content).borderTopWidth : "missing",
           }));
         }
         """ % port)
@@ -2104,6 +2347,72 @@ def test_app():
         check("app window no tab strip", result.get("tabs", {}).get("display") == "none")
         check("app window no tabs column", result.get("vertical", {}).get("display") == "none")
         check("app window no sidebar", result.get("sidebar", {}).get("display") == "none")
+        check("app window no tabs sensor", (result.get("sensor") or {}).get("display") == "none", str(result.get("sensor")))
+        check("app window no tabs slot", (result.get("slot") or {}).get("display") == "none", str(result.get("slot")))
+        check("app window permissions hidden", (result.get("permissions") or {}).get("display") == "none", str(result.get("permissions")))
+        check("app window identity box hidden", (result.get("identity") or {}).get("display") == "none", str(result.get("identity")))
+        check(
+            "app window trust chip",
+            (result.get("trust") or {}).get("w") == 32
+            and (result.get("trust") or {}).get("h") == 32,
+            str(result.get("trust")),
+        )
+        trust = result.get("trust") or {}
+        trust_icon = result.get("trustIcon") or {}
+        check(
+            "app window trust chip aligned",
+            trust.get("x") == (result.get("urlbar") or {}).get("x")
+            and trust.get("y") == (result.get("urlbar") or {}).get("y"),
+            str(result),
+        )
+        check(
+            "app window trust chip rest transparent",
+            (result.get("trust") or {}).get("bg") == "rgba(0, 0, 0, 0)",
+            str(result.get("trust")),
+        )
+        check(
+            "app window trust chip hover visible",
+            result.get("trustHover") not in ("", "rgba(0, 0, 0, 0)", "transparent"),
+            str(result.get("trustHover")),
+        )
+        check(
+            "app window trust icon centered",
+            abs(
+                (trust.get("x", 0) + trust.get("w", 0) / 2)
+                - (trust_icon.get("x", 0) + trust_icon.get("w", 0) / 2)
+            )
+            <= 0.5
+            and abs(
+                (trust.get("y", 0) + trust.get("h", 0) / 2)
+                - (trust_icon.get("y", 0) + trust_icon.get("h", 0) / 2)
+            )
+            <= 0.5,
+            str(result),
+        )
+        check("app window compact urlbar", (result.get("urlbar") or {}).get("w", 999) <= 32.5, str(result.get("urlbar")))
+        check("app window no remote control", (result.get("remote") or {}).get("display") == "none", str(result.get("remote")))
+        check("app window no page actions", (result.get("actions") or {}).get("display") == "none", str(result.get("actions")))
+        check("app window no extension button", (result.get("ublock") or {}).get("display") == "none", str(result.get("ublock")))
+        back = result.get("back") or {}
+        reload = result.get("reload") or {}
+        forward = result.get("forward") or {}
+        check(
+            "app window nav order",
+            back.get("x", 0) < reload.get("x", 0) < forward.get("x", 0)
+            and reload.get("display") != "none"
+            and result.get("reloadCommand") == "Browser:ReloadOrDuplicate",
+            str({"back": back, "reload": reload, "forward": forward, "command": result.get("reloadCommand")}),
+        )
+        check(
+            "app window nav spacing",
+            abs(
+                (reload.get("x", 0) - (back.get("x", 0) + back.get("w", 0)))
+                - (forward.get("x", 0) - (reload.get("x", 0) + reload.get("w", 0)))
+            )
+            <= 0.75,
+            str({"back": back, "reload": reload, "forward": forward}),
+        )
+        check("app window content borderless", result.get("contentBorder") == "0px", str(result.get("contentBorder")))
         check("app window one top bar", result.get("toolbox", {}).get("h") == 40, str(result.get("toolbox")))
         apps = b.home / ".local" / "share" / "applications"
         entries = list(apps.glob("firegila.webapp-*.desktop")) if apps.exists() else []
@@ -2117,14 +2426,103 @@ def test_app():
         b.cleanup()
 
 
+def test_popup_guard():
+    b = Browser(
+        {
+            **COMMON_PREFS,
+            "sidebar.verticalTabs": True,
+            "firegila.sidebar.autoCollapseTabs": True,
+        },
+        "popupguard",
+    )
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const root = document.documentElement;
+        const tabs = document.getElementById("vertical-tabs-container");
+        const sensor = document.getElementById("firegila-tabs-sensor");
+        root.setAttribute("chromehidden", "toolbar");
+        Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+        await new Promise(r => setTimeout(r, 250));
+        const content = document.querySelector(".browserContainer");
+        const noCollapse = !root.hasAttribute("fg-autocollapse-tabs");
+        const tabsDisplay = tabs ? getComputedStyle(tabs).display : "missing";
+        const sensorDisplay = sensor ? getComputedStyle(sensor).display : "missing";
+        const popupBorder = content ? getComputedStyle(content).borderTopWidth : "missing";
+        root.removeAttribute("chromehidden");
+        Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+        await new Promise(r => setTimeout(r, 250));
+        const restored = root.hasAttribute("fg-autocollapse-tabs");
+        const normalBorder = content ? getComputedStyle(content).borderTopWidth : "missing";
+        done(JSON.stringify({ noCollapse, tabsDisplay, sensorDisplay, popupBorder, restored, normalBorder }));
+        """)
+        check("popup guard removes auto collapse", result.get("noCollapse") is True, str(result))
+        check("popup guard hides tabs", result.get("tabsDisplay") == "none", str(result))
+        check("popup guard hides sensor", result.get("sensorDisplay") == "none", str(result))
+        check("popup guard content borderless", result.get("popupBorder") == "0px", str(result))
+        check("popup guard restores normal window", result.get("restored") is True, str(result))
+        check("normal window keeps content border", result.get("normalBorder") == "1px", str(result))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_fullscreen_settle():
+    b = Browser(
+        {
+            **COMMON_PREFS,
+            "sidebar.verticalTabs": True,
+            "firegila.sidebar.autoCollapseTabs": True,
+        },
+        "fullscreen",
+    )
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const root = document.documentElement;
+        const tabs = document.getElementById("vertical-tabs-container");
+        const before = root.hasAttribute("fg-autocollapse-tabs");
+        root.setAttribute("inFullscreen", "");
+        await new Promise(r => setTimeout(r, 350));
+        root.removeAttribute("inFullscreen");
+        await new Promise(r => setTimeout(r, 0));
+        const during = root.hasAttribute("fg-tabs-settling");
+        const revealed = root.hasAttribute("fg-tabs-revealed") || root.hasAttribute("fg-tabs-open");
+        const transition = tabs ? getComputedStyle(tabs).transitionDuration : "";
+        await new Promise(r => setTimeout(r, 300));
+        const after = root.hasAttribute("fg-tabs-settling");
+        const revealedAfter = root.hasAttribute("fg-tabs-revealed") || root.hasAttribute("fg-tabs-open");
+        done(JSON.stringify({ before, during, revealed, transition, after, revealedAfter }));
+        """)
+        check("fullscreen tabs start collapsed", result.get("before") is True, str(result))
+        check("fullscreen tabs settle on exit", result.get("during") is True, str(result))
+        check("fullscreen tabs stay closed", result.get("revealed") is False, str(result))
+        check(
+            "fullscreen tabs snap transition",
+            all(part.strip() == "0s" for part in str(result.get("transition", "")).split(",")),
+            str(result.get("transition")),
+        )
+        check("fullscreen settle clears", result.get("after") is False, str(result))
+        check("fullscreen tabs stay closed after settle", result.get("revealedAfter") is False, str(result))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def main():
     if not BIN.exists():
         print(f"missing {BIN}")
         print("run scripts/customize.sh first")
         return 1
     check_static_css()
+    check_newtab_shortcuts()
     check_bundled_extension()
     test_launcher_cache()
+    test_weather_removed()
     test_horizontal()
     test_horizontal_geometry()
     test_pinned()
@@ -2135,7 +2533,10 @@ def main():
     test_chrome_layout()
     test_profile_migration()
     test_session()
+    test_workspace_discard()
     test_app()
+    test_popup_guard()
+    test_fullscreen_settle()
     print()
     if FAILURES:
         print(f"FAIL {len(FAILURES)} check(s)")

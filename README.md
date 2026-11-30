@@ -190,16 +190,17 @@ changes are overlays on the unpacked tarball, applied by
 
 - Shortcuts grid comes from the Shortcuts bookmark folder. No history fill,
   no sponsored tiles, no default sites. Add and drag write to the folder.
-  Eight per row, centered, fluid width between 300px and 720px.
+  The grid uses 3, 6 or 8 columns by width. The customize panel has one
+  Shortcuts toggle and a 24 or 48 shortcut limit. The limit is a multiple of
+  every column count, so rows stay full. The add tile disappears when the
+  limit is reached. Shortcuts beyond the limit stay in the bookmark folder.
 - Shortcut menu has Open in New Window, Open in New Private Window and Delete
   shortcut. No pin, unpin, edit, dismiss or history deletion. The pin badge is
   gone.
 - Search bar is fluid between the same bounds instead of stepping at layout
   breakpoints. The tabs grid underneath keeps its fixed columns.
-- Logo stays centered at any row count. All slots stay visible, so the add
-  tile is never hidden on narrow windows. Weather widget is off by default and
-  opt-in from the customize menu. The card fills the stock right column and
-  keeps a stable height. No stories, highlights or shopping content.
+- Logo stays centered at any row count. No stories, highlights or shopping
+  content.
 - The plain new tab shows a subtle topography pattern in the divider color.
   A wallpaper replaces it.
 - Wallpapers offer only the custom upload from the PC. The stock Firefox
@@ -279,9 +280,11 @@ changes are overlays on the unpacked tarball, applied by
   from the toolbox menu.
 - Copy Page Link sits in the page context menu and on Ctrl+Shift+L.
 - Session restore is on by default. The next start reopens the same windows
-  and tabs, including tabs hidden in other workspaces, and loads them all.
-  Tab groups keep their workspace, order and collapsed state.
-  Users can still choose a fresh start in settings.
+  and tabs. Pages load when a tab is selected, so a large session does not
+  start every page at once. Hidden workspace tabs stay unloaded until their
+  workspace is selected, then discarded after a grace period. Audible and
+  pinned tabs stay live. Tab groups keep their workspace, order and collapsed
+  state. Users can still choose a fresh start in settings.
 
 ### App windows
 

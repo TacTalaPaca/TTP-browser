@@ -290,13 +290,15 @@ open page can be saved in one step. The add popup and the per site menu are in
 Workspaces live in `SB_WORKSPACES_JS`, the fourth block in
 `browser-sidebar.js`. The inactive sets are hidden with `gBrowser.hideTab`
 under the `firegila-workspace` source, membership is the `firegila.workspace`
-custom tab value, read back by SessionStore on restore. The list is
-`firegila.workspaces.list`, JSON, `ws-` plus a uuid, 12 at most. The switcher
-is static markup in `browser.xhtml` and is moved between `.toolbar-items` and
-`#vertical-tabs-container` when the pref changes. The menu width is the live
-button width, set from `popupshowing`. The current row is marked with a
-check, not accent text, so the label keeps normal contrast on the menu
-surface.
+custom tab value, read back by SessionStore on restore. Hidden tabs are
+discarded after `firegila.workspaces.discardDelaySec` seconds. The discard
+skips audible and pinned tabs. `firegila.workspaces.discardHidden` turns it
+off. The list is `firegila.workspaces.list`, JSON, `ws-` plus a uuid, 12 at
+most. The switcher is static markup in `browser.xhtml` and is moved between
+`.toolbar-items` and `#vertical-tabs-container` when the pref changes. The
+menu width is the live button width, set from `popupshowing`. The current row
+is marked with a check, not accent text, so the label keeps normal contrast
+on the menu surface.
 
 ## Changing prefs
 
@@ -316,7 +318,10 @@ Locked settings belong in `configs/policies.json`, not in prefs. A policy lock
 beats anything the user can set by hand. Some prefs cannot be set from a pref
 file at all, `browser.newtabpage.activity-stream.topSitesMaxSitesPerRow` is
 locked to 8 in the policy and that is what holds the shortcut grid to eight per
-row.
+row. The visible shortcut count is
+`browser.newtabpage.activity-stream.firegilaShortcutsMax`, default 24, with a
+24 or 48 choice in the New Tab customize panel. The count is rounded down to a
+multiple of 24 so the 3, 6 and 8 column layouts always have full rows.
 
 Two default pref files load, in this order:
 

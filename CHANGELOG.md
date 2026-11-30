@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5
+
+- Fixed the launcher so the default profile receives the one-time startup cache refresh.
+- The cache refresh and profile schema migration now run on normal desktop launches.
+- Explicit profiles, profile manager launches and same-version launches keep their existing behavior.
+- Removed the weather widget and its New Tab controls.
+- Tabs now load on demand, and hidden workspace tabs are discarded after a grace period.
+- New Tab shortcuts use one 24 or 48 limit, with 3, 6 or 8 columns by width. The add tile hides at the limit.
+- Taskbar apps and popups no longer show tabs, tab bars or a content frame.
+- Taskbar apps use back, reload, forward, a centered identity chip with hover feedback, and no extension button.
+- Fullscreen entry and exit keep the tabs column collapsed without an expand animation.
+
 ## 1.4
 
 - Added a profile schema migration so browser updates refresh profile state without a reinstall.

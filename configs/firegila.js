@@ -58,16 +58,6 @@ pref("services.sync.engine.bookmarks", false);
 pref("services.sync.engine.tabs", false);
 pref("services.sync.prefs.sync.browser.newtabpage.pinned", false);
 
-// Weather widget. Off by default, opt-in from the New Tab customize menu.
-pref("browser.newtabpage.activity-stream.showWeather", false);
-pref("browser.newtabpage.activity-stream.system.showWeather", true);
-pref("browser.newtabpage.activity-stream.widgets.system.weather.enabled", true);
-pref("browser.newtabpage.activity-stream.widgets.weather.enabled", false);
-// Endpoints are set explicitly. The widget falls back to the urlbar Merino
-// endpoint when these are empty, so leaving them unset breaks the fetch.
-pref("browser.newtabpage.activity-stream.weather.reportEndpoint", "https://merino.services.mozilla.com/api/v1/suggest");
-pref("browser.newtabpage.activity-stream.weather.hourlyEndpoint", "https://merino.services.mozilla.com/api/v1/weather/hourly-forecasts");
-
 // Sponsored content off
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
@@ -137,15 +127,17 @@ pref("security.tls.enable_0rtt_data", false);
 pref("media.eme.enabled", true);
 
 // Session restore
-// Reopen the same windows, tabs and workspaces on the next start. Hidden
-// workspace tabs are restored too, not skipped or loaded on demand. These
-// are defaults, so the user can still choose a fresh start in settings.
+// Reopen the same windows, tabs and workspaces on the next start. Tabs load
+// when selected. Hidden workspace tabs stay unloaded until their workspace is
+// selected, so a large session does not boot every page at once. These are
+// defaults, so the user can still choose a fresh start in settings.
 pref("browser.startup.page", 3);
 pref("browser.sessionstore.resume_from_crash", true);
 pref("browser.sessionstore.newTabOnRestore", false);
-pref("browser.sessionstore.restore_on_demand", false);
-pref("browser.sessionstore.restore_hidden_tabs", true);
+pref("browser.sessionstore.restore_on_demand", true);
+pref("browser.sessionstore.restore_hidden_tabs", false);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", false);
+pref("browser.tabs.unloadOnLowMemory", true);
 
 // Keep data on exit
 pref("browser.privatebrowsing.autostart", false);
@@ -194,10 +186,13 @@ pref("privacy.usercontext.about_newtab_segregation.enabled", false);
 
 // Workspaces
 // One switcher in the tab bar, tab hiding for the inactive sets, membership
-// kept per tab by SessionStore.
+// kept per tab by SessionStore. Hidden sets are discarded after a grace
+// period. Audible and pinned tabs are kept.
 pref("firegila.workspaces.enabled", true);
 pref("firegila.workspaces.scrollSwitch", true);
 pref("firegila.workspaces.list", "[{\"id\":\"ws-default\",\"name\":\"Default\"}]");
+pref("firegila.workspaces.discardHidden", true);
+pref("firegila.workspaces.discardDelaySec", 60);
 
 // DevTools
 // F12 docks the toolbox on the right. The user can still change it.
