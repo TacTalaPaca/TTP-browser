@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.varanis.Varanis</id>
+  <name>Varanis</name>
+  <summary>Neutral web browser based on Firefox ESR</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0 AND GPL-3.0-or-later</project_license>
+  <description>
+    <p>
+      Varanis is a repackage of Firefox ESR with a neutral theme, a workspace
+      switcher, website panels and no Mozilla telemetry, Pocket, VPN or
+      sponsored content. Formerly Firegila.
+    </p>
+  </description>
+  <launchable type="desktop-id">varanis.desktop</launchable>
+  <url type="homepage">https://github.com/TacTalaPaca/TTP-browser</url>
+  <url type="bugtracker">https://github.com/TacTalaPaca/TTP-browser/issues</url>
+  <developer id="org.tactalapaca">
+    <name>TacTalaPaca</name>
+  </developer>
+  <provides>
+    <binary>varanis</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <keywords>
+    <keyword>web browser</keyword>
+    <keyword>Firefox</keyword>
+  </keywords>
+  <releases>
+    <release version="2.0" date="2026-12-02">
+      <description>
+        <p>Renames the browser to Varanis. The package is now varanis.</p>
+        <p>Adds the snake badge logo and accent-tinted in-app logos, with black or white fallback by theme.</p>
+        <p>Moves the default profile to ~/.varanis and imports old Firegila settings once.</p>
+        <p>Retires Firegila from the package repository. Its old releases remain on GitHub.</p>
+        <p>Animates vertical tab open and close like horizontal tabs.</p>
+        <p>Uses the placeholder for link and text drops on the tab bar.</p>
+        <p>Settles dropped tabs into place with a short motion.</p>
+        <p>Updates uBlock Origin to 1.77.4.</p>
+        <p>Makes the Settings page logo follow the system accent.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

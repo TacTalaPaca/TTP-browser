@@ -17,12 +17,12 @@ sed -e "s/@VERSION@/$VERSION/" \
     -e "s|@HOMEPAGE@|$HOMEPAGE|" \
     -e "s|@STAGE@|$stage|" \
     "$ROOT/packaging/arch/PKGBUILD.in" > "$work/PKGBUILD"
-cp "$ROOT/packaging/arch/firegila.install" "$work/firegila.install"
+cp "$ROOT/packaging/arch/varanis.install" "$work/varanis.install"
 
 (
   cd "$work"
   PACKAGER="$MAINTAINER" makepkg -f --nodeps --noconfirm
 )
 
-cp "$work"/firegila-"${VERSION}"-"${REVISION}"-x86_64.pkg.tar.zst "$OUT/"
-echo "arch: firegila-${VERSION}-${REVISION}-x86_64.pkg.tar.zst"
+cp "$work"/varanis-"${VERSION}"-"${REVISION}"-x86_64.pkg.tar.zst "$OUT/"
+echo "arch: varanis-${VERSION}-${REVISION}-x86_64.pkg.tar.zst"

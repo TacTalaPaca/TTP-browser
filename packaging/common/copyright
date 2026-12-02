@@ -1,16 +1,16 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Firegila
+Upstream-Name: Varanis
 Source: https://github.com/TacTalaPaca/TTP-browser
 
 Files: *
 Copyright: 2026 David Danuja
 License: MPL-2.0
 
-Files: usr/lib/firegila/*
+Files: usr/lib/varanis/*
 Copyright: 2026 Mozilla and contributors
 License: MPL-2.0
 
-Files: usr/lib/firegila/distribution/extensions/uBlock0@raymondhill.net.xpi
+Files: usr/lib/varanis/distribution/extensions/uBlock0@raymondhill.net.xpi
 Copyright: 2026 Raymond Hill and contributors
 License: GPL-3.0-or-later
 

@@ -3,8 +3,8 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-LAUNCHER="$ROOT/build/firefox/firegila"
-PROFILE="${FG_PROFILE:-/tmp/firegila-dev}"
+LAUNCHER="$ROOT/build/firefox/varanis"
+PROFILE="${VARANIS_PROFILE:-/tmp/varanis-dev}"
 BUILD=0
 KEEP=0
 PROFILE_SET=0
@@ -16,7 +16,7 @@ usage() {
   echo "  --keep    reuse the profile instead of wiping it"
   echo "  /dir      profile directory, any other argument goes to the browser"
   echo ""
-  echo "  Default profile: FG_PROFILE, else /tmp/firegila-dev"
+  echo "  Default profile: VARANIS_PROFILE, else /tmp/varanis-dev"
 }
 
 n=$#

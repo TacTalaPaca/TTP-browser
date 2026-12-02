@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0
+
+- Renamed the browser to Varanis. The package is now `varanis`.
+- Added the snake badge logo. The SVG is the only source.
+- Installed a scalable SVG icon plus fixed PNG sizes.
+- Used artwork-only in-app logos tinted with the system accent, with black or white fallback by theme.
+- Moved the default profile to `~/.varanis`. A first launch moves `~/.firegila` when the new path does not exist.
+- Imported old `firegila.*` prefs once and kept old workspace tab values.
+- Kept the Firegila 1.x tags, releases, packages and changelog entries as they are.
+- Firegila 1.x is retired from the package repository. Its old releases remain on the GitHub releases page.
+- Updated the bundled uBlock Origin extension to 1.77.4.
+- Vertical tabs animate when opening and closing.
+- Links and selected text dropped on the tab bar use the placeholder and insert at the gap. Text opens a search.
+- Dropped tabs settle into their final slot with a short motion.
+- Placeholder previews glide between insertion slots.
+- The Settings page logo follows the system accent color.
+
 ## 1.5
 
 - Fixed the launcher so the default profile receives the one-time startup cache refresh.

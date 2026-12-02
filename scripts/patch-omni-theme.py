@@ -5,21 +5,21 @@
 # Scope: every theme. System follows the OS scheme with the same styles.
 # Only user installed themes and forced colors are left alone.
 # Usage: patch-omni-theme.py ROOT BUILD
-import base64
-import io
 import os
+import re
 import shutil
 from pathlib import Path
 from urllib.parse import quote
 
-from PIL import Image
-
 from omnijar import extract, replace, require_paths
 
 ROOT, BUILD = require_paths()
+LOGO_SVG = ROOT / "assets" / "icons" / "varanis-logo.svg"
+FAVICON_ICON = "chrome://branding/content/icon32.png"
+FAVICON_SVG = "chrome://branding/content/favicon.svg"
 
 # Our defaults, written by customize.sh. Appended at the browser patch call.
-FIREGILA_PREFS = (BUILD / "defaults" / "pref" / "firegila.js").read_text()
+VARANIS_PREFS = (BUILD / "defaults" / "pref" / "varanis.js").read_text()
 
 GRAY = [
     ("--color-gray-0", "#fafafa"), ("--color-gray-10", "#f2f2f2"),
@@ -50,7 +50,7 @@ GRAY = [
     ("--color-violet-desaturated-70", "#4a4a4a"),
     ("--color-violet-desaturated-80", "#333333"),
     ("--color-violet-desaturated-90", "#1f1f1f"),
-    # Firegila palette variables. Change colors here and in
+    # Varanis palette variables. Change colors here and in
     # NEWTAB_PALETTE_CSS below.
     ("--fg-bg", "light-dark(#fafafa, #1f1f1f)"),
     ("--fg-bg-2", "light-dark(#f5f5f5, #1f1f1f)"),
@@ -119,7 +119,7 @@ def is_token_file(rel):
 # Unlayered block appended to tokens-shared.css. Unlayered beats the token
 # layers. Forced colors are excluded so high contrast keeps working.
 GLOBAL_OVERRIDE_CSS = (
-    "\n/* Firegila neutral theme. Applied to every theme. */\n"
+    "\n/* Varanis neutral theme. Applied to every theme. */\n"
     "@media not (forced-colors) {\n"
     "  :root,\n"
     "  :host(.anonymous-content-host) {\n"
@@ -267,7 +267,7 @@ GLOBAL_OVERRIDE_CSS = (
     + "    accent-color: AccentColor;\n"
     + "  }\n"
     # Menus follow the platform geometry and colors. The rest of the chrome
-    # stays on the Firegila theme.
+    # stays on the Varanis theme.
     + "  menupopup {\n"
     + "    --border-radius-xsmall: 2px;\n"
     + "    --panel-box-shadow: 0 0 var(--panel-box-shadow-margin) hsla(0, 0%, 0%, 0.2);\n"
@@ -316,7 +316,7 @@ GLOBAL_OVERRIDE_CSS = (
 # Single intended border on text fields, search fields and dropdowns.
 # Focus swaps the border color. No extra ring.
 WIDGET_CSS = """
-/* Firegila single border inputs. */
+/* Varanis single border inputs. */
 #input:focus-visible {
   outline: none;
   border-color: AccentColor;
@@ -329,7 +329,7 @@ WIDGET_CSS = """
 
 # Opaque newtab dialog. Accent Add button, neutral Cancel button.
 NEWTAB_DIALOG_CSS = """
-/* Firegila newtab dialog. */
+/* Varanis newtab dialog. */
 .edit-topsites-wrapper .modal {
   background-color: light-dark(#ffffff, #2e2e2e);
   color: light-dark(#171717, #fafafa);
@@ -371,7 +371,7 @@ NEWTAB_DIALOG_CSS = """
   border-color: AccentColor;
 }
 
-/* Firegila newtab dialog transitions.
+/* Varanis newtab dialog transitions.
  *
  * Opening: the dialog is a real <dialog> opened with showModal() and React
  * mounts it in the same pass, so @starting-style covers the entry. The
@@ -436,7 +436,7 @@ TOKENS_SHARED = "chrome/toolkit/skin/classic/global/design-system/tokens-shared.
 GLOBAL_SHARED = "chrome/toolkit/skin/classic/global/global-shared.css"
 MAIN_EDITS = {
     # App window desktop entries get a window class so the taskbar matches
-    # the Firegila entry and icon.
+    # the Varanis entry and icon.
     "moz-src/browser/components/shell/ShellService.sys.mjs": [
         ("""  async createLinuxDesktopEntry(
     appId,
@@ -457,7 +457,7 @@ MAIN_EDITS = {
         ("""    ini.setString("Desktop Entry", "Icon", iconPath);
 """,
          """    ini.setString("Desktop Entry", "Icon", iconPath);
-    // Firegila web apps are taskbar windows, not application menu entries.
+    // Varanis web apps are taskbar windows, not application menu entries.
     // NoDisplay keeps them out of menus and menu indexes. Categories keeps
     // menu implementations from placing the hidden entry in Lost and Found.
     ini.setString("Desktop Entry", "NoDisplay", "true");
@@ -516,7 +516,7 @@ MAIN_EDITS = {
     # Stock flips the visibility pref to "always-show" as soon as vertical tabs
     # are on, and does it on every startup through this one function. That is
     # what turns the toolbar button into an expand/collapse toggle and lets the
-    # strip widen. Firegila keeps the hide/show layout in both orientations, so
+    # strip widen. Varanis keeps the hide/show layout in both orientations, so
     # pin the pref here and the rest of stock follows.
     "moz-src/browser/components/sidebar/SidebarManager.sys.mjs": [
         ("""  handleVerticalTabsPrefChange(isEnabled, resetVisibility = true) {
@@ -562,16 +562,16 @@ MAIN_EDITS = {
     ],
     "localization/en-US/toolkit/branding/brandings.ftl": [
         ("-firefox-home-brand-name = Firefox Home",
-         "-firefox-home-brand-name = Firegila Home"),
+         "-firefox-home-brand-name = Varanis Home"),
     ],
     "chrome/en-US/locale/en-US/global/appstrings.properties": [
-        ("Firefox", "Firegila"),
+        ("Firefox", "Varanis"),
     ],
     "localization/en-US/toolkit/about/aboutAddons.ftl": [
         ("a selection Firefox <a",
-         "a selection Firegila <a"),
+         "a selection Varanis <a"),
         (".title = Firefox only recommends extensions",
-         ".title = Firegila only recommends extensions"),
+         ".title = Varanis only recommends extensions"),
     ],
     # Default toolbar layout. Nav bar order and no Firefox View in the tab bar.
     "moz-src/browser/components/customizableui/CustomizableUI.sys.mjs": [
@@ -586,7 +586,7 @@ MAIN_EDITS = {
         tabstripPlacements.unshift("firefox-view-button");
       }
     }''',
-         '''    // Firegila does not auto add the Firefox View button.'''),
+         '''    // Varanis does not auto add the Firefox View button.'''),
         ('''      "back-button",
       "forward-button",
       "stop-reload-button",
@@ -627,7 +627,7 @@ MAIN_EDITS = {
         navbarPlacements.push("fxa-toolbar-menu-button");
       }
     }''',
-         '''    // Firegila does not auto add the account button.'''),
+         '''    // Varanis does not auto add the account button.'''),
         ('''      let index = navbarPlacements.indexOf("fxa-toolbar-menu-button");
       navbarPlacements.splice(index, 0, "ipprotection-button");''',
          '''      navbarPlacements.push("ipprotection-button");'''),
@@ -635,7 +635,7 @@ MAIN_EDITS = {
     gDefaultTheme.enable();
     gNewElementCount = 0;''',
          '''    Services.prefs.clearUserPref(kPrefSidebarPositionStartEnabled);
-    // Firegila keeps the current theme on reset.
+    // Varanis keeps the current theme on reset.
     gNewElementCount = 0;'''),
         ('''    this.registerArea(
       CustomizableUI.AREA_BOOKMARKS,
@@ -687,7 +687,7 @@ NEWTAB_NOVA_ONLY = [
 # Newtab palette. Accent from the system, violet neutralized. One block
 # covers toggles, selects, buttons and cards.
 NEWTAB_PALETTE_CSS = """
-/* Firegila neutral palette for newtab. Keep in sync with the Firegila palette
+/* Varanis neutral palette for newtab. Keep in sync with the Varanis palette
  * list near the top of this script. */
 :root, :root.nova-tokens, .nova-tokens {
   --color-accent-primary: AccentColor;
@@ -781,7 +781,7 @@ NEWTAB_BUTTONS_CSS = """
   --fg-press-ease-down: cubic-bezier(0.3, 0, 0.2, 1);
   --fg-fade-label: 120ms;
 }
-/* Firegila newtab action buttons. Darker neutral fill in dark mode. */
+/* Varanis newtab action buttons. Darker neutral fill in dark mode. */
 .personalize-button,
 .lightWallpaper .personalize-button,
 .darkWallpaper .personalize-button {
@@ -1011,7 +1011,7 @@ BROWSER_EDITS = {
     gNavToolbox.setAttribute("fg-navbar-hidden", "");
 """),
     ],
-    # App windows. Taskbar Tabs is stock and works on Linux. Firegila enables
+    # App windows. Taskbar Tabs is stock and works on Linux. Varanis enables
     # it, brands the desktop entry, and adds compact chrome.
     "modules/taskbartabs/TaskbarTabsChrome.sys.mjs": [
         ("""    // Add a button to control muting/unmuting
@@ -1022,9 +1022,9 @@ BROWSER_EDITS = {
          """    // Add a button to control muting/unmuting
     initAudioButton(aWindow);
 
-    // Firegila compact app window. Keep the identity chip and hide the URL
+    // Varanis compact app window. Keep the identity chip and hide the URL
     // text until the user opens the location bar.
-    document.documentElement.setAttribute("firegila-compact-app", "true");
+    document.documentElement.setAttribute("varanis-compact-app", "true");
     initCompactAddressBar(aWindow);
 
     // App windows read as back, reload, forward. Some taskbar windows omit
@@ -1055,9 +1055,9 @@ BROWSER_EDITS = {
     // The tab strip is hidden. A spacer keeps the right controls at the edge
     // without a page title in the toolbar.
     const urlbar = document.getElementById("urlbar-container");
-    if (urlbar && !document.getElementById("firegila-app-toolbar-space")) {
+    if (urlbar && !document.getElementById("varanis-app-toolbar-space")) {
       const spacer = document.createXULElement("spacer");
-      spacer.id = "firegila-app-toolbar-space";
+      spacer.id = "varanis-app-toolbar-space";
       spacer.setAttribute("flex", "1");
       urlbar.after(spacer);
     }
@@ -1070,7 +1070,7 @@ BROWSER_EDITS = {
   const document = aWindow.document;
   const root = document.documentElement;
   const urlbar = aWindow.gURLBar;
-  const reveal = () => root.setAttribute("firegila-urlbar", "open");
+  const reveal = () => root.setAttribute("varanis-urlbar", "open");
   const collapse = () => {
     if (urlbar.view.isOpen) {
       return;
@@ -1078,7 +1078,7 @@ BROWSER_EDITS = {
     if (document.getElementById("identity-popup")?.state === "open") {
       return;
     }
-    root.removeAttribute("firegila-urlbar");
+    root.removeAttribute("varanis-urlbar");
   };
   const scheduleCollapse = () => aWindow.setTimeout(collapse, 0);
 
@@ -1106,7 +1106,7 @@ function initCornerIcon(aWindow) {
     ],
     "modules/taskbartabs/TaskbarTabsUtils.sys.mjs": [
         ('return `${lazy.ShellService.getGlibPrgname()}.webapp-${aTaskbarTabId}`;',
-         "return `firegila.webapp-${aTaskbarTabId}`;"),
+         "return `varanis.webapp-${aTaskbarTabId}`;"),
     ],
     "modules/taskbartabs/TaskbarTabsPin.sys.mjs": [
         ("""    await lazy.ShellService.createLinuxDesktopEntry(
@@ -1141,12 +1141,12 @@ function initCornerIcon(aWindow) {
         l10nId: "always-check-default",
       },
       {
-        id: "firegilaDataKept",
+        id: "varanisDataKept",
         control: "moz-message-bar",
         controlAttrs: {
           role: "status",
         },
-        l10nId: "firegila-data-kept",
+        l10nId: "varanis-data-kept",
       },
     ],
   };
@@ -1155,7 +1155,7 @@ function initCornerIcon(aWindow) {
         ("""SettingGroupManager.registerGroups({
   defaultBrowser: createDefaultBrowserConfig(),
 """,
-         """Preferences.addSetting({ id: "firegilaDataKept" });
+         """Preferences.addSetting({ id: "varanisDataKept" });
 
 SettingGroupManager.registerGroups({
   defaultBrowser: createDefaultBrowserConfig(),
@@ -1183,7 +1183,7 @@ SettingGroupManager.registerGroups({
       var selectedNode = this._folderTree.selectedNode;
       if (
         containerGuid !==
-          Services.prefs.getStringPref("firegila.bookmarks.folder", "") &&
+          Services.prefs.getStringPref("varanis.bookmarks.folder", "") &&
         (!selectedNode ||
           PlacesUtils.getConcreteItemGuid(selectedNode) != containerGuid)
       ) {
@@ -1200,9 +1200,9 @@ SettingGroupManager.registerGroups({
     if (
       guid &&
       (guid ===
-        Services.prefs.getStringPref("firegila.bookmarks.folder", "") ||
+        Services.prefs.getStringPref("varanis.bookmarks.folder", "") ||
         guid ===
-          Services.prefs.getStringPref("firegila.bookmarks.shortcuts", ""))
+          Services.prefs.getStringPref("varanis.bookmarks.shortcuts", ""))
     ) {
       return true;
     }
@@ -1212,16 +1212,16 @@ SettingGroupManager.registerGroups({
     var menupopup = this._folderMenuList.menupopup;
 """,
          """  async _initFolderMenuList(aSelectedFolderGuid) {
-    const firegilaBookmarks = Services.prefs.getStringPref(
-      "firegila.bookmarks.folder",
+    const varanisBookmarks = Services.prefs.getStringPref(
+      "varanis.bookmarks.folder",
       ""
     );
-    const firegilaShortcuts = Services.prefs.getStringPref(
-      "firegila.bookmarks.shortcuts",
+    const varanisShortcuts = Services.prefs.getStringPref(
+      "varanis.bookmarks.shortcuts",
       ""
     );
     if (
-      firegilaBookmarks &&
+      varanisBookmarks &&
       [
         PlacesUtils.bookmarks.toolbarGuid,
         PlacesUtils.bookmarks.menuGuid,
@@ -1229,7 +1229,7 @@ SettingGroupManager.registerGroups({
         PlacesUtils.bookmarks.mobileGuid,
       ].includes(aSelectedFolderGuid)
     ) {
-      aSelectedFolderGuid = firegilaBookmarks;
+      aSelectedFolderGuid = varanisBookmarks;
     }
     // clean up first
     var menupopup = this._folderMenuList.menupopup;
@@ -1257,11 +1257,11 @@ SettingGroupManager.registerGroups({
       let unfiledItem = this._element("unfiledRootItem");
       unfiledItem.label = "Bookmarks";
       unfiledItem.folderGuid =
-        firegilaBookmarks || PlacesUtils.bookmarks.unfiledGuid;
+        varanisBookmarks || PlacesUtils.bookmarks.unfiledGuid;
       let bmMenuItem = this._element("bmRootItem");
       bmMenuItem.label = "Shortcuts";
       bmMenuItem.folderGuid =
-        firegilaShortcuts || PlacesUtils.bookmarks.menuGuid;
+        varanisShortcuts || PlacesUtils.bookmarks.menuGuid;
       let toolbarItem = this._element("toolbarFolderItem");
       toolbarItem.hidden = true;
       this._staticFoldersListBuilt = true;
@@ -1282,8 +1282,8 @@ SettingGroupManager.registerGroups({
       PlacesUtils.bookmarks.menuGuid,
       PlacesUtils.bookmarks.unfiledGuid,
       PlacesUtils.bookmarks.mobileGuid,
-      firegilaBookmarks,
-      firegilaShortcuts,
+      varanisBookmarks,
+      varanisShortcuts,
     ]);
     for (let guid of lastUsedFolderGuids) {
       if (skipGuids.has(guid)) {
@@ -1297,7 +1297,7 @@ SettingGroupManager.registerGroups({
     }
     if (!aSelectedFolderGuid) {
       aSelectedFolderGuid =
-        firegilaBookmarks || PlacesUtils.bookmarks.unfiledGuid;
+        varanisBookmarks || PlacesUtils.bookmarks.unfiledGuid;
     }
 """),
         ("""  _onFolderListSelected() {
@@ -1319,7 +1319,7 @@ SettingGroupManager.registerGroups({
       this._folderMenuList.removeAttribute("selectedGuid");
     }
     const shortcuts = Services.prefs.getStringPref(
-      "firegila.bookmarks.shortcuts",
+      "varanis.bookmarks.shortcuts",
       ""
     );
     const isShortcuts = !!shortcuts && folderGuid === shortcuts;
@@ -1350,12 +1350,12 @@ SettingGroupManager.registerGroups({
       this._folderTree.selectItems([this._bookmarkState.parentGuid]);
       this._folderTree.focus();
 """,
-         """      const firegilaBookmarks = Services.prefs.getStringPref(
-        "firegila.bookmarks.folder",
+         """      const varanisBookmarks = Services.prefs.getStringPref(
+        "varanis.bookmarks.folder",
         ""
       );
-      const FOLDER_TREE_PLACE_URI = firegilaBookmarks
-        ? `place:parent=${firegilaBookmarks}&excludeItems=1&excludeQueries=1`
+      const FOLDER_TREE_PLACE_URI = varanisBookmarks
+        ? `place:parent=${varanisBookmarks}&excludeItems=1&excludeQueries=1`
         : "place:excludeItems=1&excludeQueries=1&type=" +
           Ci.nsINavHistoryQueryOptions.RESULTS_AS_ROOTS_QUERY;
       this._folderTree.place = FOLDER_TREE_PLACE_URI;
@@ -1363,7 +1363,7 @@ SettingGroupManager.registerGroups({
       this._element("chooseFolderSeparator").hidden = this._element(
         "chooseFolderMenuItem"
       ).hidden = true;
-      if (this._bookmarkState.parentGuid !== firegilaBookmarks) {
+      if (this._bookmarkState.parentGuid !== varanisBookmarks) {
         this._folderTree.selectItems([this._bookmarkState.parentGuid]);
       }
       this._folderTree.focus();
@@ -1421,11 +1421,11 @@ SettingGroupManager.registerGroups({
         return;
       }
       const bookmarks = Services.prefs.getStringPref(
-        "firegila.bookmarks.folder",
+        "varanis.bookmarks.folder",
         ""
       );
       const shortcuts = Services.prefs.getStringPref(
-        "firegila.bookmarks.shortcuts",
+        "varanis.bookmarks.shortcuts",
         ""
       );
       const isRoot = guid === bookmarks || guid === shortcuts;
@@ -1469,19 +1469,19 @@ SettingGroupManager.registerGroups({
   },
 """,
          """  _initFolderTree() {
-    const firegilaContainer = Services.prefs.getStringPref(
-      "firegila.bookmarks.container",
+    const varanisContainer = Services.prefs.getStringPref(
+      "varanis.bookmarks.container",
       ""
     );
-    this._places.place = firegilaContainer
-      ? `place:parent=${firegilaContainer}&excludeItems=1&expandQueries=0`
+    this._places.place = varanisContainer
+      ? `place:parent=${varanisContainer}&excludeItems=1&expandQueries=0`
       : `place:type=${Ci.nsINavHistoryQueryOptions.RESULTS_AS_LEFT_PANE_QUERY}&excludeItems=1&expandQueries=0`;
   },
 """),
         ("""    var leftPaneSelection = "AllBookmarks"; // default to all-bookmarks
 """,
          """    var leftPaneSelection =
-      Services.prefs.getStringPref("firegila.bookmarks.folder", "") ||
+      Services.prefs.getStringPref("varanis.bookmarks.folder", "") ||
       "AllBookmarks";
 """),
     ],
@@ -1490,12 +1490,12 @@ SettingGroupManager.registerGroups({
     var organizer = Services.wm.getMostRecentWindow("Places:Organizer");
 """,
          """  showPlacesOrganizer(item) {
-    const firegilaBookmarks = Services.prefs.getStringPref(
-      "firegila.bookmarks.folder",
+    const varanisBookmarks = Services.prefs.getStringPref(
+      "varanis.bookmarks.folder",
       ""
     );
     if (
-      firegilaBookmarks &&
+      varanisBookmarks &&
       [
         "AllBookmarks",
         "BookmarksMenu",
@@ -1503,7 +1503,7 @@ SettingGroupManager.registerGroups({
         "UnfiledBookmarks",
       ].includes(item)
     ) {
-      item = firegilaBookmarks;
+      item = varanisBookmarks;
     }
     var organizer = Services.wm.getMostRecentWindow("Places:Organizer");
 """),
@@ -1547,7 +1547,7 @@ SettingGroupManager.registerGroups({
          '<splitter orient="vertical" id="vertical-pinned-tabs-splitter" hidden="true"/>'),
         ('    <command id="Browser:OpenLocation" />\n',
          '    <command id="Browser:OpenLocation" />\n'
-         '    <command id="firegila-install-app" />\n'),
+         '    <command id="varanis-install-app" />\n'),
         ("""      <toolbarbutton id="appMenu-save-file-button2"
                      class="subviewbutton"
                      data-l10n-id="appmenuitem-save-page"
@@ -1562,7 +1562,7 @@ SettingGroupManager.registerGroups({
       <toolbarbutton id="appMenu-install-app"
                      class="subviewbutton"
                      data-l10n-id="appmenuitem-install-app"
-                     command="firegila-install-app"
+                     command="varanis-install-app"
                      hidden="true"/>
 """),
         ("""  <menupopup id="sidebar-bookmarks-context-menu">
@@ -1672,10 +1672,10 @@ SettingGroupManager.registerGroups({
                      />
       <toolbarbutton id="panelMenu_bookmarksFolder"
                      class="subviewbutton"
-                     data-l10n-id="firegila-bookmarks-folder"/>
+                     data-l10n-id="varanis-bookmarks-folder"/>
       <toolbarbutton id="panelMenu_shortcutsFolder"
                      class="subviewbutton"
-                     data-l10n-id="firegila-shortcuts-folder"/>
+                     data-l10n-id="varanis-shortcuts-folder"/>
 """),
         ("""        <menu id="BMB_bookmarksToolbar"
               class="bookmark-item menu-iconic"
@@ -1703,10 +1703,10 @@ SettingGroupManager.registerGroups({
       <!-- Bookmarks menu items -->
 """,
          """      <menuseparator id="bookmarksMenuItemsSeparator"/>
-      <menuitem id="firegilaBookmarksMenuFolder"
-                data-l10n-id="firegila-bookmarks-folder"/>
-      <menuitem id="firegilaShortcutsMenuFolder"
-                data-l10n-id="firegila-shortcuts-folder"/>
+      <menuitem id="varanisBookmarksMenuFolder"
+                data-l10n-id="varanis-bookmarks-folder"/>
+      <menuitem id="varanisShortcutsMenuFolder"
+                data-l10n-id="varanis-shortcuts-folder"/>
       <!-- Bookmarks menu items -->
 """),
         ("""  <box context="sidebar-context-menu" id="sidebar-container" class="chrome-block" hidden="true">
@@ -1721,8 +1721,8 @@ SettingGroupManager.registerGroups({
     </html:sidebar-main>
   </box>
   <splitter id="sidebar-launcher-splitter" class="chromeclass-extrachrome sidebar-splitter" resizebefore="sibling" resizeafter="none" hidden="true"/>
-  <box id="firegila-tabs-sensor"/>
-  <box id="firegila-tabs-slot">
+  <box id="varanis-tabs-sensor"/>
+  <box id="varanis-tabs-slot">
     <box id="vertical-tabs-container">
       <box id="vertical-tabs" customizable="true" contextmenu="toolbar-context-menu"></box>
     </box>
@@ -1734,12 +1734,12 @@ SettingGroupManager.registerGroups({
       <browser id="sidebar" autoscroll="false" disablehistory="true" disablefullscreen="true" tooltip="aHTMLTooltip"/>
     </stack>
 """,
-         """    <hbox id="firegila-webpanel-header" align="center" hidden="true">
-      <label id="firegila-webpanel-title" crop="end" flex="1"/>
-      <toolbarbutton id="firegila-webpanel-back" class="tabbable" data-l10n-id="firegila-webpanel-back"/>
-      <toolbarbutton id="firegila-webpanel-forward" class="tabbable" data-l10n-id="firegila-webpanel-forward"/>
-      <toolbarbutton id="firegila-webpanel-reload" class="tabbable" data-l10n-id="firegila-webpanel-reload"/>
-      <toolbarbutton id="firegila-webpanel-close" class="tabbable" data-l10n-id="sidebar-panel-header-close-button"/>
+         """    <hbox id="varanis-webpanel-header" align="center" hidden="true">
+      <label id="varanis-webpanel-title" crop="end" flex="1"/>
+      <toolbarbutton id="varanis-webpanel-back" class="tabbable" data-l10n-id="varanis-webpanel-back"/>
+      <toolbarbutton id="varanis-webpanel-forward" class="tabbable" data-l10n-id="varanis-webpanel-forward"/>
+      <toolbarbutton id="varanis-webpanel-reload" class="tabbable" data-l10n-id="varanis-webpanel-reload"/>
+      <toolbarbutton id="varanis-webpanel-close" class="tabbable" data-l10n-id="sidebar-panel-header-close-button"/>
     </hbox>
     <stack class="sidebar-browser-stack">
       <browser id="sidebar" autoscroll="false" disablehistory="true" disablefullscreen="true" tooltip="aHTMLTooltip"/>
@@ -1750,44 +1750,44 @@ SettingGroupManager.registerGroups({
 """,
          """  <script src="chrome://browser/content/main-popupset.js" />
 
-  <panel id="firegila-webpanel-add-popup" type="arrow" orient="vertical" hidden="true">
+  <panel id="varanis-webpanel-add-popup" type="arrow" orient="vertical" hidden="true">
     <vbox class="fg-webpanel-form">
-      <label data-l10n-id="firegila-webpanel-add-heading"/>
-      <html:input id="firegila-webpanel-url" type="text" data-l10n-id="firegila-webpanel-url-field"/>
-      <html:input id="firegila-webpanel-name" type="text" data-l10n-id="firegila-webpanel-name-field"/>
-      <label id="firegila-webpanel-error" class="fg-webpanel-error" hidden="true"/>
+      <label data-l10n-id="varanis-webpanel-add-heading"/>
+      <html:input id="varanis-webpanel-url" type="text" data-l10n-id="varanis-webpanel-url-field"/>
+      <html:input id="varanis-webpanel-name" type="text" data-l10n-id="varanis-webpanel-name-field"/>
+      <label id="varanis-webpanel-error" class="fg-webpanel-error" hidden="true"/>
       <hbox class="fg-webpanel-buttons">
-        <button id="firegila-webpanel-cancel" data-l10n-id="firegila-webpanel-cancel"/>
-        <button id="firegila-webpanel-ok" class="primary" data-l10n-id="firegila-webpanel-add"/>
+        <button id="varanis-webpanel-cancel" data-l10n-id="varanis-webpanel-cancel"/>
+        <button id="varanis-webpanel-ok" class="primary" data-l10n-id="varanis-webpanel-add"/>
       </hbox>
     </vbox>
   </panel>
 
-  <menupopup id="firegila-webpanel-menu">
-    <menuitem id="firegila-webpanel-menu-reload" data-l10n-id="firegila-webpanel-menu-reload"/>
-    <menuitem id="firegila-webpanel-menu-open-tab" data-l10n-id="firegila-webpanel-menu-open-tab"/>
+  <menupopup id="varanis-webpanel-menu">
+    <menuitem id="varanis-webpanel-menu-reload" data-l10n-id="varanis-webpanel-menu-reload"/>
+    <menuitem id="varanis-webpanel-menu-open-tab" data-l10n-id="varanis-webpanel-menu-open-tab"/>
     <menuseparator/>
-    <menuitem id="firegila-webpanel-menu-remove" data-l10n-id="firegila-webpanel-menu-remove"/>
+    <menuitem id="varanis-webpanel-menu-remove" data-l10n-id="varanis-webpanel-menu-remove"/>
   </menupopup>
 
-  <panel id="firegila-workspace-name-popup" type="arrow" orient="vertical" hidden="true">
+  <panel id="varanis-workspace-name-popup" type="arrow" orient="vertical" hidden="true">
     <vbox class="fg-webpanel-form">
-      <label id="firegila-workspace-name-heading"/>
-      <html:input id="firegila-workspace-name-input" type="text" maxlength="24"/>
-      <label id="firegila-workspace-name-error" class="fg-webpanel-error" hidden="true"/>
+      <label id="varanis-workspace-name-heading"/>
+      <html:input id="varanis-workspace-name-input" type="text" maxlength="24"/>
+      <label id="varanis-workspace-name-error" class="fg-webpanel-error" hidden="true"/>
       <hbox class="fg-webpanel-buttons">
-        <button id="firegila-workspace-name-cancel" data-l10n-id="firegila-webpanel-cancel"/>
-        <button id="firegila-workspace-name-ok" class="primary" data-l10n-id="firegila-workspace-save"/>
+        <button id="varanis-workspace-name-cancel" data-l10n-id="varanis-webpanel-cancel"/>
+        <button id="varanis-workspace-name-ok" class="primary" data-l10n-id="varanis-workspace-save"/>
       </hbox>
     </vbox>
   </panel>
 
-  <panel id="firegila-workspace-confirm-popup" type="arrow" orient="vertical" hidden="true">
+  <panel id="varanis-workspace-confirm-popup" type="arrow" orient="vertical" hidden="true">
     <vbox class="fg-webpanel-form">
-      <label id="firegila-workspace-confirm-text"/>
+      <label id="varanis-workspace-confirm-text"/>
       <hbox class="fg-webpanel-buttons">
-        <button id="firegila-workspace-confirm-cancel" data-l10n-id="firegila-webpanel-cancel"/>
-        <button id="firegila-workspace-confirm-ok" class="primary" data-l10n-id="firegila-workspace-delete-button"/>
+        <button id="varanis-workspace-confirm-cancel" data-l10n-id="varanis-webpanel-cancel"/>
+        <button id="varanis-workspace-confirm-ok" class="primary" data-l10n-id="varanis-workspace-delete-button"/>
       </hbox>
     </vbox>
   </panel>
@@ -1799,16 +1799,16 @@ SettingGroupManager.registerGroups({
 """,
          """    <hbox flex="1" align="end" class="toolbar-items">
       <toolbartabstop/>
-      <toolbarbutton id="firegila-workspaces" type="menu" class="firegila-workspace-switcher" hidden="true">
-        <box class="firegila-workspace-arrow-box">
-          <box class="firegila-workspace-audio"/>
-          <image class="firegila-workspace-arrow"/>
+      <toolbarbutton id="varanis-workspaces" type="menu" class="varanis-workspace-switcher" hidden="true">
+        <box class="varanis-workspace-arrow-box">
+          <box class="varanis-workspace-audio"/>
+          <image class="varanis-workspace-arrow"/>
         </box>
-        <menupopup id="firegila-workspace-menu">
-          <menuseparator id="firegila-workspace-separator"/>
-          <menuitem id="firegila-workspace-new" class="menuitem-iconic" data-l10n-id="firegila-workspace-new"/>
-          <menuitem id="firegila-workspace-rename" class="menuitem-iconic" data-l10n-id="firegila-workspace-rename"/>
-          <menuitem id="firegila-workspace-delete" class="menuitem-iconic" data-l10n-id="firegila-workspace-delete"/>
+        <menupopup id="varanis-workspace-menu">
+          <menuseparator id="varanis-workspace-separator"/>
+          <menuitem id="varanis-workspace-new" class="menuitem-iconic" data-l10n-id="varanis-workspace-new"/>
+          <menuitem id="varanis-workspace-rename" class="menuitem-iconic" data-l10n-id="varanis-workspace-rename"/>
+          <menuitem id="varanis-workspace-delete" class="menuitem-iconic" data-l10n-id="varanis-workspace-delete"/>
         </menupopup>
       </toolbarbutton>
 """),
@@ -1824,12 +1824,12 @@ SettingGroupManager.registerGroups({
         ("""    <command id="Browser:DuplicateTab" />
 """,
          """    <command id="Browser:DuplicateTab" />
-    <command id="firegila-cmd-copy-page-link" />
+    <command id="varanis-cmd-copy-page-link" />
 """),
         ("""<key id="key_duplicateTab" command="Browser:DuplicateTab"/>
 """,
          """<key id="key_duplicateTab" command="Browser:DuplicateTab"/>
-<key id="key_firegilaCopyPageLink" command="firegila-cmd-copy-page-link" key="L" modifiers="accel,shift"/>
+<key id="key_varanisCopyPageLink" command="varanis-cmd-copy-page-link" key="L" modifiers="accel,shift"/>
 """),
         ("""      <menuitem id="context-selectall"
                 data-l10n-id="text-action-select-all"
@@ -1838,10 +1838,10 @@ SettingGroupManager.registerGroups({
          """      <menuitem id="context-selectall"
                 data-l10n-id="text-action-select-all"
                 command="cmd_selectAll"/>
-      <menuseparator id="firegila-context-sep-page-link"/>
-      <menuitem id="firegila-context-copy-page-link"
-                data-l10n-id="firegila-context-copy-page-link"
-                command="firegila-cmd-copy-page-link"/>
+      <menuseparator id="varanis-context-sep-page-link"/>
+      <menuitem id="varanis-context-copy-page-link"
+                data-l10n-id="varanis-context-copy-page-link"
+                command="varanis-cmd-copy-page-link"/>
 """),
     ],
     # Dragging never turns a tab into a pinned tab. The pin drop section is
@@ -1889,14 +1889,14 @@ SettingGroupManager.registerGroups({
 """),
         ("""      dt.setDragImage(toDrag, dragImageOffset, dragImageOffset);
 """,
-         """      const firegilaOwnImage =
-        !!window.FiregilaTabDrag &&
+         """      const varanisOwnImage =
+        !!window.VaranisTabDrag &&
         !fromTabList &&
         isTab(tab) &&
         !tab.multiselected &&
         !tab.splitview &&
         !document.documentElement.hasAttribute("taskbartab");
-      if (!firegilaOwnImage) {
+      if (!varanisOwnImage) {
         dt.setDragImage(toDrag, dragImageOffset, dragImageOffset);
       }
 """),
@@ -1936,12 +1936,12 @@ SettingGroupManager.registerGroups({
       if (tabAxisPos > tabAxisStart && tabAxisPos < tabAxisEnd) {
 """,
          """      var draggedTab = dt.mozGetDataAt(TAB_DROP_TYPE, 0);
-      var firegilaDrag = draggedTab?._dragData;
-      if (firegilaDrag?.firegilaHandled) {
+      var varanisDrag = draggedTab?._dragData;
+      if (varanisDrag?.varanisHandled) {
         delete draggedTab._dragData;
         return;
       }
-      var firegilaDetach = !!firegilaDrag?.firegilaDetach;
+      var varanisDetach = !!varanisDrag?.varanisDetach;
 
       // Prevent this code from running if a tabdrop animation is
       // running since calling finishAnimateTabMove would clear
@@ -1959,7 +1959,7 @@ SettingGroupManager.registerGroups({
       this._resetTabsAfterDrop(draggedTab.ownerDocument);
 
       if (
-        firegilaDetach
+        varanisDetach
           ? !Services.prefs.getBoolPref("browser.tabs.allowTabDetach") ||
             this._tabbrowserTabs._isCustomizing
           : dt.mozUserCancelled ||
@@ -1977,7 +1977,7 @@ SettingGroupManager.registerGroups({
         ? [event.screenY, window.screenY, window.screenY + window.outerHeight]
         : [event.screenX, window.screenX, window.screenX + window.outerWidth];
 
-      if (!firegilaDetach && tabAxisPos > tabAxisStart && tabAxisPos < tabAxisEnd) {
+      if (!varanisDetach && tabAxisPos > tabAxisStart && tabAxisPos < tabAxisEnd) {
 """),
     ],
     # The sidebar menu belongs to the strip in vertical tabs mode too. Stock
@@ -2041,7 +2041,7 @@ SettingGroupManager.registerGroups({
     /* Add 1 to tools and extensions count for "Customize sidebar" option */
 """,
          """  webPanelActions() {
-    const panels = window.FiregilaWebPanels;
+    const panels = window.VaranisWebPanels;
     if (!panels?.enabled) {
       return nothing;
     }
@@ -2136,10 +2136,10 @@ SettingGroupManager.registerGroups({
                   type="checkbox"
                   id="auto-hide-tabs"
                   name="autoHideTabs"
-                  data-l10n-id="firegila-auto-hide-tabs"
+                  data-l10n-id="varanis-auto-hide-tabs"
                   @change=${this.#toggleAutoHideTabs}
                   ?checked=${Services.prefs.getBoolPref(
-                    "firegila.sidebar.autoHideTabs",
+                    "varanis.sidebar.autoHideTabs",
                     false
                   )}
                 ></moz-checkbox>
@@ -2147,10 +2147,10 @@ SettingGroupManager.registerGroups({
                   type="checkbox"
                   id="auto-collapse-tabs"
                   name="autoCollapseTabs"
-                  data-l10n-id="firegila-auto-collapse-tabs"
+                  data-l10n-id="varanis-auto-collapse-tabs"
                   @change=${this.#toggleAutoCollapseTabs}
                   ?checked=${Services.prefs.getBoolPref(
-                    "firegila.sidebar.autoCollapseTabs",
+                    "varanis.sidebar.autoCollapseTabs",
                     false
                   )}
                 ></moz-checkbox>
@@ -2169,10 +2169,10 @@ SettingGroupManager.registerGroups({
               type="checkbox"
               id="tabs-opposite"
               name="tabsOpposite"
-              data-l10n-id="firegila-tabs-opposite"
+              data-l10n-id="varanis-tabs-opposite"
               @change=${this.#toggleTabsOpposite}
               ?checked=${Services.prefs.getBoolPref(
-                "firegila.sidebar.tabsOpposite",
+                "varanis.sidebar.tabsOpposite",
                 false
               )}
             ></moz-checkbox>
@@ -2180,10 +2180,10 @@ SettingGroupManager.registerGroups({
               type="checkbox"
               id="web-panels-enabled"
               name="webPanelsEnabled"
-              data-l10n-id="firegila-webpanels-toggle"
+              data-l10n-id="varanis-webpanels-toggle"
               @change=${this.#toggleWebPanels}
               ?checked=${Services.prefs.getBoolPref(
-                "firegila.sidebar.webPanelsEnabled",
+                "varanis.sidebar.webPanelsEnabled",
                 false
               )}
             ></moz-checkbox>
@@ -2204,12 +2204,12 @@ SettingGroupManager.registerGroups({
          """  #toggleAutoHideTabs(e) {
     e.stopPropagation();
     Services.prefs.setBoolPref(
-      "firegila.sidebar.autoHideTabs",
+      "varanis.sidebar.autoHideTabs",
       e.target.checked
     );
     if (e.target.checked) {
       Services.prefs.setBoolPref(
-        "firegila.sidebar.autoCollapseTabs",
+        "varanis.sidebar.autoCollapseTabs",
         false
       );
     }
@@ -2219,12 +2219,12 @@ SettingGroupManager.registerGroups({
   #toggleAutoCollapseTabs(e) {
     e.stopPropagation();
     Services.prefs.setBoolPref(
-      "firegila.sidebar.autoCollapseTabs",
+      "varanis.sidebar.autoCollapseTabs",
       e.target.checked
     );
     if (e.target.checked) {
       Services.prefs.setBoolPref(
-        "firegila.sidebar.autoHideTabs",
+        "varanis.sidebar.autoHideTabs",
         false
       );
     }
@@ -2234,7 +2234,7 @@ SettingGroupManager.registerGroups({
   #toggleTabsOpposite(e) {
     e.stopPropagation();
     Services.prefs.setBoolPref(
-      "firegila.sidebar.tabsOpposite",
+      "varanis.sidebar.tabsOpposite",
       e.target.checked
     );
   }
@@ -2242,7 +2242,7 @@ SettingGroupManager.registerGroups({
   #toggleWebPanels(e) {
     e.stopPropagation();
     Services.prefs.setBoolPref(
-      "firegila.sidebar.webPanelsEnabled",
+      "varanis.sidebar.webPanelsEnabled",
       e.target.checked
     );
   }
@@ -2252,37 +2252,37 @@ SettingGroupManager.registerGroups({
     # panel strings live here too, the add popup and strip read them.
     "localization/en-US/browser/sidebar.ftl": [
         ("expand-sidebar-on-hover =\n  .label = Expand sidebar on hover",
-         "firegila-auto-hide-tabs =\n  .label = Auto-hide tabs\n\n"
-         "firegila-auto-collapse-tabs =\n  .label = Auto-collapse tabs\n\n"
-         "firegila-tabs-opposite =\n  .label = Tabs on the opposite side\n\n"
-         "firegila-webpanels-toggle =\n  .label = Add websites to sidebar\n\n"
-         "firegila-webpanel-add-heading = Add website to sidebar\n\n"
-         "firegila-webpanel-url-field =\n  .placeholder = https://example.com\n\n"
-         "firegila-webpanel-name-field =\n  .placeholder = Name (optional)\n\n"
-         "firegila-webpanel-add =\n  .label = Add\n\n"
-         "firegila-webpanel-cancel =\n  .label = Cancel\n\n"
-         "firegila-webpanel-menu-reload =\n  .label = Reload\n\n"
-         "firegila-webpanel-menu-open-tab =\n  .label = Open in a new tab\n\n"
-         "firegila-webpanel-menu-remove =\n  .label = Remove website\n\n"
-         "firegila-webpanel-error-invalid = Enter a website address that starts with http or https.\n\n"
-         "firegila-webpanel-error-limit = You can add up to 8 websites.\n\n"
-         "firegila-webpanel-add-tooltip = Add website\n\n"
-         "firegila-webpanel-back =\n  .tooltiptext = Back\n\n"
-         "firegila-webpanel-forward =\n  .tooltiptext = Forward\n\n"
-         "firegila-webpanel-reload =\n  .tooltiptext = Reload\n\n"
-         "firegila-workspace-new =\n  .label = New\n\n"
-         "firegila-workspace-rename =\n  .label = Rename\n\n"
-         "firegila-workspace-delete =\n  .label = Delete\n\n"
-         "firegila-workspace-delete-button =\n  .label = Delete\n\n"
-         "firegila-workspace-save =\n  .label = Save\n\n"
-         "firegila-workspace-new-heading = New workspace\n\n"
-         "firegila-workspace-rename-heading = Rename workspace\n\n"
-         "firegila-workspace-name-empty = Enter a name.\n\n"
-         "firegila-workspace-name-taken = That name is already used.\n\n"
-         "firegila-workspace-limit = You can add up to 12 workspaces.\n\n"
-         "firegila-workspace-delete-text = Delete \"{ $name }\" and close its { $count } tabs?\n\n"
-         "firegila-tab-drop-split = Split view\n\n"
-         "firegila-tab-drop-window = New window"),
+         "varanis-auto-hide-tabs =\n  .label = Auto-hide tabs\n\n"
+         "varanis-auto-collapse-tabs =\n  .label = Auto-collapse tabs\n\n"
+         "varanis-tabs-opposite =\n  .label = Tabs on the opposite side\n\n"
+         "varanis-webpanels-toggle =\n  .label = Add websites to sidebar\n\n"
+         "varanis-webpanel-add-heading = Add website to sidebar\n\n"
+         "varanis-webpanel-url-field =\n  .placeholder = https://example.com\n\n"
+         "varanis-webpanel-name-field =\n  .placeholder = Name (optional)\n\n"
+         "varanis-webpanel-add =\n  .label = Add\n\n"
+         "varanis-webpanel-cancel =\n  .label = Cancel\n\n"
+         "varanis-webpanel-menu-reload =\n  .label = Reload\n\n"
+         "varanis-webpanel-menu-open-tab =\n  .label = Open in a new tab\n\n"
+         "varanis-webpanel-menu-remove =\n  .label = Remove website\n\n"
+         "varanis-webpanel-error-invalid = Enter a website address that starts with http or https.\n\n"
+         "varanis-webpanel-error-limit = You can add up to 8 websites.\n\n"
+         "varanis-webpanel-add-tooltip = Add website\n\n"
+         "varanis-webpanel-back =\n  .tooltiptext = Back\n\n"
+         "varanis-webpanel-forward =\n  .tooltiptext = Forward\n\n"
+         "varanis-webpanel-reload =\n  .tooltiptext = Reload\n\n"
+         "varanis-workspace-new =\n  .label = New\n\n"
+         "varanis-workspace-rename =\n  .label = Rename\n\n"
+         "varanis-workspace-delete =\n  .label = Delete\n\n"
+         "varanis-workspace-delete-button =\n  .label = Delete\n\n"
+         "varanis-workspace-save =\n  .label = Save\n\n"
+         "varanis-workspace-new-heading = New workspace\n\n"
+         "varanis-workspace-rename-heading = Rename workspace\n\n"
+         "varanis-workspace-name-empty = Enter a name.\n\n"
+         "varanis-workspace-name-taken = That name is already used.\n\n"
+         "varanis-workspace-limit = You can add up to 12 workspaces.\n\n"
+         "varanis-workspace-delete-text = Delete \"{ $name }\" and close its { $count } tabs?\n\n"
+         "varanis-tab-drop-split = Split view\n\n"
+         "varanis-tab-drop-window = New window"),
     ],
     # Bookmarks use the same card surface as history, open tabs and the
     # customizer. The stock page drops the list straight into the panel.
@@ -2356,13 +2356,13 @@ SettingGroupManager.registerGroups({
 """,
          """  async getBookmarksList() {
     const win = Services.wm.getMostRecentWindow("navigator:browser");
-    await win?.FiregilaBookmarks?.ready;
+    await win?.VaranisBookmarks?.ready;
     const container = Services.prefs.getStringPref(
-      "firegila.bookmarks.container",
+      "varanis.bookmarks.container",
       ""
     );
     const bookmarksGuid = Services.prefs.getStringPref(
-      "firegila.bookmarks.folder",
+      "varanis.bookmarks.folder",
       ""
     );
     if (container) {
@@ -2396,11 +2396,11 @@ SettingGroupManager.registerGroups({
          """    openInPrivateWindow.hidden =
       !isBookmark || !lazy.PrivateBrowsingUtils.enabled;
     const fixedBookmarks = Services.prefs.getStringPref(
-      "firegila.bookmarks.folder",
+      "varanis.bookmarks.folder",
       ""
     );
     const fixedShortcuts = Services.prefs.getStringPref(
-      "firegila.bookmarks.shortcuts",
+      "varanis.bookmarks.shortcuts",
       ""
     );
     const isFixedFolder =
@@ -2625,8 +2625,8 @@ SettingGroupManager.registerGroups({
          '  { id: "privacy.userContext.ui.enabled", type: "bool" },\n\n'
          '  { id: "privacy.userContext.enabled", type: "bool" },\n\n',
          '  { id: "browser.tabs.groups.smart.enabled", type: "bool" },\n'
-         '  { id: "firegila.workspaces.enabled", type: "bool" },\n'
-         '  { id: "firegila.workspaces.scrollSwitch", type: "bool" },\n'
+         '  { id: "varanis.workspaces.enabled", type: "bool" },\n'
+         '  { id: "varanis.workspaces.scrollSwitch", type: "bool" },\n'
          '  { id: "toolkit.tabbox.switchByScrolling", type: "bool" },\n\n'),
         ("""// "Containers" tabs settings
 Preferences.addSetting({
@@ -2735,20 +2735,20 @@ Preferences.addSetting({
         ("""SettingGroupManager.registerGroups({
 """,
          """Preferences.addSetting({
-  id: "firegilaWorkspaces",
+  id: "varanisWorkspaces",
 });
 Preferences.addSetting({
-  id: "firegilaWorkspacesEnabled",
-  pref: "firegila.workspaces.enabled",
+  id: "varanisWorkspacesEnabled",
+  pref: "varanis.workspaces.enabled",
 });
 Preferences.addSetting({
-  id: "firegilaWorkspaceScroll",
-  pref: "firegila.workspaces.scrollSwitch",
-  deps: ["firegilaWorkspacesEnabled"],
-  disabled: ({ firegilaWorkspacesEnabled }) => !firegilaWorkspacesEnabled.value,
+  id: "varanisWorkspaceScroll",
+  pref: "varanis.workspaces.scrollSwitch",
+  deps: ["varanisWorkspacesEnabled"],
+  disabled: ({ varanisWorkspacesEnabled }) => !varanisWorkspacesEnabled.value,
 });
 Preferences.addSetting({
-  id: "firegilaTabScroll",
+  id: "varanisTabScroll",
   pref: "toolkit.tabbox.switchByScrolling",
 });
 
@@ -2769,24 +2769,24 @@ SettingGroupManager.registerGroups({
         ],
       },
       {
-        id: "firegilaWorkspaces",
+        id: "varanisWorkspaces",
         control: "moz-fieldset",
-        l10nId: "firegila-workspaces-heading",
+        l10nId: "varanis-workspaces-heading",
         controlAttrs: {
           headingLevel: 3,
         },
         items: [
           {
-            id: "firegilaWorkspacesEnabled",
-            l10nId: "firegila-workspaces-enabled",
+            id: "varanisWorkspacesEnabled",
+            l10nId: "varanis-workspaces-enabled",
           },
           {
-            id: "firegilaWorkspaceScroll",
-            l10nId: "firegila-workspaces-scroll",
+            id: "varanisWorkspaceScroll",
+            l10nId: "varanis-workspaces-scroll",
           },
           {
-            id: "firegilaTabScroll",
-            l10nId: "firegila-tabs-scroll",
+            id: "varanisTabScroll",
+            l10nId: "varanis-tabs-scroll",
           },
         ],
       },
@@ -2865,6 +2865,8 @@ Preferences.addSetting({
 """),
     ],
     "chrome/browser/content/browser/preferences/preferences.xhtml": [
+        ('  <link rel="shortcut icon" href="chrome://global/skin/icons/settings.svg"/>',
+         '  <link rel="shortcut icon" type="image/svg+xml" href="chrome://branding/content/favicon.svg"/>'),
         ("""      <html:moz-page-nav-button id="category-tabs-browsing"
         view="paneTabsBrowsing"
         iconsrc="chrome://global/skin/icons/cursor-arrow.svg"
@@ -2879,7 +2881,7 @@ Preferences.addSetting({
       <html:moz-page-nav-button id="category-shortcuts"
         view="paneShortcuts"
         iconsrc="chrome://global/skin/icons/settings.svg"
-        data-l10n-id="firegila-shortcuts-section">
+        data-l10n-id="varanis-shortcuts-section">
       </html:moz-page-nav-button>
 """),
     ],
@@ -2887,11 +2889,11 @@ Preferences.addSetting({
         ("""  tabsBrowsing: {
     l10nId: "tabs-browsing-section",
 """, """  shortcuts: {
-    l10nId: "firegila-shortcuts-section",
+    l10nId: "varanis-shortcuts-section",
     iconSrc: "chrome://global/skin/icons/settings.svg",
-    groupIds: ["firegilaShortcuts"],
+    groupIds: ["varanisShortcuts"],
     module:
-      "chrome://browser/content/preferences/config/firegila-shortcuts.mjs",
+      "chrome://browser/content/preferences/config/varanis-shortcuts.mjs",
     visible: () => true,
   },
   tabsBrowsing: {
@@ -2977,7 +2979,7 @@ Preferences.addSetting({
 const TOP_SITES_MAX_SITES_PER_ROW = 8;""",
          """const TOP_SITES_DEFAULT_ROWS = 1;
 const TOP_SITES_MAX_SITES_PER_ROW = 8;
-function firegilaShortcutLimit(value) {
+function varanisShortcutLimit(value) {
   const limit = Number(value) || 24;
   return Math.max(24, Math.floor(limit / 24) * 24);
 }"""),
@@ -3038,13 +3040,13 @@ function firegilaShortcutLimit(value) {
          """  _getVisibleTopSites() {
     return this.props.TopSites.rows.slice(
       0,
-      firegilaShortcutLimit(this.props.FiregilaShortcutsMax)
+      varanisShortcutLimit(this.props.VaranisShortcutsMax)
     );
   }"""),
         ("""    let topSites = this.props.TopSites.rows.slice();
     topSites.length = (this.props.TopSitesRows ?? 0) * (this.props.topSitesMaxSitesPerRow ?? TOP_SITES_MAX_SITES_PER_ROW);""",
-         """    const maxShortcuts = firegilaShortcutLimit(
-      this.props.FiregilaShortcutsMax
+         """    const maxShortcuts = varanisShortcutLimit(
+      this.props.VaranisShortcutsMax
     );
     let topSites = this.props.TopSites.rows
       .filter(site => !site?.isAddButton)
@@ -3053,14 +3055,14 @@ function firegilaShortcutLimit(value) {
         ("""    TopSitesRows: prefs.topSitesRows,
     TopSitesMaxSitesPerRow: prefs.topSitesMaxSitesPerRow ?? TOP_SITES_MAX_SITES_PER_ROW
   };""",
-         """    FiregilaShortcutsMax: prefs.firegilaShortcutsMax ?? 24,
+         """    VaranisShortcutsMax: prefs.varanisShortcutsMax ?? 24,
     TopSitesMaxSitesPerRow: prefs.topSitesMaxSitesPerRow ?? TOP_SITES_MAX_SITES_PER_ROW
   };"""),
         ("""      TopSites: props.TopSites,
       TopSitesRows: props.TopSitesRows,
       topSitesMaxSitesPerRow: props.TopSitesMaxSitesPerRow,""",
          """      TopSites: props.TopSites,
-      FiregilaShortcutsMax: props.FiregilaShortcutsMax,
+      VaranisShortcutsMax: props.VaranisShortcutsMax,
       topSitesMaxSitesPerRow: props.TopSitesMaxSitesPerRow,"""),
         # Rows are gone. The one Shortcuts toggle stays, and the limit select
         # replaces the row count. Both limits are a multiple of 3, 6 and 8.
@@ -3092,7 +3094,7 @@ function firegilaShortcutLimit(value) {
       id: "shortcut-limit",
       className: "selector",
       name: "shortcut-limit",
-      "data-preference": "firegilaShortcutsMax",
+      "data-preference": "varanisShortcutsMax",
       value: String(shortcutsMax),
       "aria-label": "Maximum shortcuts",
       onChange: this.onPreferenceSelect
@@ -3105,7 +3107,7 @@ function firegilaShortcutLimit(value) {
       topSitesRowsCount: prefs.topSitesRows,
       weatherEnabled:""",
          """      showInferredPersonalizationEnabled: prefs[Base_PREF_INFERRED_PERSONALIZATION_USER],
-      shortcutsMax: Number(prefs.firegilaShortcutsMax) || 24,
+      shortcutsMax: Number(prefs.varanisShortcutsMax) || 24,
       weatherEnabled:"""),
         ("""      showInferredPersonalizationEnabled,
       topSitesRowsCount
@@ -3118,7 +3120,7 @@ function firegilaShortcutLimit(value) {
         # close transition to animate. fgDeferDialogClose puts .fg-closing on
         # the dialog, waits for the transition, and only then lets the state go.
         ("class _TopSites extends (external_React_default()).PureComponent {",
-         """// Firegila. Hold a newtab dialog on screen long enough to fade out.
+         """// Varanis. Hold a newtab dialog on screen long enough to fade out.
 function fgDeferDialogClose(selector, done) {
   var dialog = globalThis.document?.querySelector(selector);
   if (!dialog || dialog.fgClosing) {
@@ -3362,7 +3364,7 @@ class _TopSites extends (external_React_default()).PureComponent {"""),
         }))
       ] : colorPickerInput)))))"""),
     ],
-    # New tab wallpapers. Firegila offers only the custom upload from the PC,
+    # New tab wallpapers. Varanis offers only the custom upload from the PC,
     # so the stock wallpaper records are not read. The category dispatch below
     # the removed block still runs, and that is what adds the upload entry.
     "chrome/browser/builtin-addons/newtab/lib/Wallpapers/WallpaperFeed.sys.mjs": [
@@ -3696,7 +3698,7 @@ const PREF_WALLPAPERS_CUSTOM_WALLPAPER_MAX =
     },
   ],
   [
-    "firegilaShortcutsMax",
+    "varanisShortcutsMax",
     {
       title: "Maximum number of shortcuts on the New Tab page",
       value: 24,
@@ -3709,7 +3711,7 @@ const PREF_WALLPAPERS_CUSTOM_WALLPAPER_MAX =
          ""),
         ('''const ROWS_PREF = "topSitesRows";
 const PREF_MAX_SITES_PER_ROW = "topSitesMaxSitesPerRow";''',
-         '''const SHORTCUTS_MAX_PREF = "firegilaShortcutsMax";'''),
+         '''const SHORTCUTS_MAX_PREF = "varanisShortcutsMax";'''),
         ('''function getTopSitesCount(prefValues) {
   return (
     prefValues[ROWS_PREF] *
@@ -3718,13 +3720,13 @@ const PREF_MAX_SITES_PER_ROW = "topSitesMaxSitesPerRow";''',
       TOP_SITES_MAX_SITES_PER_ROW)
   );
 }''',
-         '''function firegilaShortcutLimit(value) {
+         '''function varanisShortcutLimit(value) {
   const limit = Number(value) || 24;
   return Math.max(24, Math.floor(limit / 24) * 24);
 }
 
 function getTopSitesCount(prefValues) {
-  return firegilaShortcutLimit(prefValues[SHORTCUTS_MAX_PREF]) + 8;
+  return varanisShortcutLimit(prefValues[SHORTCUTS_MAX_PREF]) + 8;
 }'''),
         ('''          case ROWS_PREF:
           case FILTER_DEFAULT_SEARCH_PREF:''',
@@ -3740,14 +3742,14 @@ function getTopSitesCount(prefValues) {
 ''',
          '''    Services.obs.addObserver(this, "browser-search-engine-modified");
     Services.obs.addObserver(this, "browser-region-updated");
-    Services.obs.addObserver(this, "firegila-shortcuts-changed");
+    Services.obs.addObserver(this, "varanis-shortcuts-changed");
 '''),
         ('''    Services.obs.removeObserver(this, "browser-search-engine-modified");
     Services.obs.removeObserver(this, "browser-region-updated");
 ''',
          '''    Services.obs.removeObserver(this, "browser-search-engine-modified");
     Services.obs.removeObserver(this, "browser-region-updated");
-    Services.obs.removeObserver(this, "firegila-shortcuts-changed");
+    Services.obs.removeObserver(this, "varanis-shortcuts-changed");
 '''),
         ('''  observe(subj, topic, data) {
     switch (topic) {
@@ -3755,7 +3757,7 @@ function getTopSitesCount(prefValues) {
 ''',
          '''  observe(subj, topic, data) {
     switch (topic) {
-      case "firegila-shortcuts-changed":
+      case "varanis-shortcuts-changed":
         lazy.NewTabUtils.pinnedLinks.resetCache();
         this._broadcastPinnedSitesUpdated();
         break;
@@ -3765,17 +3767,17 @@ function getTopSitesCount(prefValues) {
     # Home settings sections. Sponsored content and recent activity rows
     # are removed from Settings and the new tab customize panel.
     "chrome/en-US/locale/browser/appstrings.properties": [
-        ("Firefox", "Firegila"),
+        ("Firefox", "Varanis"),
     ],
     "localization/en-US/browser/preferences/preferences.ftl": [
         (".tooltiptext = Extensions and themes for Firefox desktop",
-         ".tooltiptext = Extensions and themes for Firegila desktop"),
+         ".tooltiptext = Extensions and themes for Varanis desktop"),
         ("tabs-group-header2 =\n  .label = Tabs",
          "tabs-group-header2 =\n  .label = Tabs\n\n"
-         "firegila-workspaces-heading =\n  .label = Workspaces\n\n"
-         "firegila-workspaces-enabled =\n  .label = Enable workspaces\n\n"
-         "firegila-workspaces-scroll =\n  .label = Switch workspaces by scrolling\n\n"
-         "firegila-tabs-scroll =\n  .label = Switch tabs by scrolling"),
+         "varanis-workspaces-heading =\n  .label = Workspaces\n\n"
+         "varanis-workspaces-enabled =\n  .label = Enable workspaces\n\n"
+         "varanis-workspaces-scroll =\n  .label = Switch workspaces by scrolling\n\n"
+         "varanis-tabs-scroll =\n  .label = Switch tabs by scrolling"),
         ("""preferences-etp-level-standard =
     .label = Standard (default)
 """,
@@ -3799,13 +3801,13 @@ function getTopSitesCount(prefValues) {
     ],
     "localization/en-US/browser/profile/default-bookmarks.ftl": [
         ("default-bookmarks-firefox-heading = Mozilla Firefox",
-         "default-bookmarks-firefox-heading = Firegila"),
+         "default-bookmarks-firefox-heading = Varanis"),
         ("default-bookmarks-firefox-customize = Customize Firefox",
-         "default-bookmarks-firefox-customize = Customize Firegila"),
+         "default-bookmarks-firefox-customize = Customize Varanis"),
     ],
     "localization/en-US/devtools/client/application.ftl": [
         ("manifest-loaded-devtools-error = Firefox DevTools error",
-         "manifest-loaded-devtools-error = Firegila DevTools error"),
+         "manifest-loaded-devtools-error = Varanis DevTools error"),
     ],
     "chrome/browser/builtin-addons/newtab/lib/AboutPreferences.sys.mjs": [
         ('''    const allSections = [...PREFS_FOR_SETTINGS(), highlights];''',
@@ -4075,7 +4077,7 @@ function getTopSitesCount(prefValues) {
     },""",
          """    /** @param {string} val */
     set(val) {
-      // Firegila links website scheme to the browser theme.
+      // Varanis links website scheme to the browser theme.
       const themes = {
         dark: "firefox-compact-dark@mozilla.org",
         light: "firefox-compact-light@mozilla.org",
@@ -4093,7 +4095,7 @@ function getTopSitesCount(prefValues) {
     ],
     "chrome/browser/skin/classic/browser/preferences/preferences.css": [
         (".nav-separator {",
-         "/* Firegila hides AI and Labs nav entries. Prefs gate the panes. */\n"
+         "/* Varanis hides AI and Labs nav entries. Prefs gate the panes. */\n"
          "      #category-ai-features,\n"
          "      #category-experimental {\n"
          "        display: none;\n"
@@ -4177,13 +4179,48 @@ function getTopSitesCount(prefValues) {
 """, ""),
     ],
     "chrome/browser/content/builtin-themes/privatewindow/manifest.json": [
-        ('"name": "Firefox Nova Private Window"', '"name": "Firegila Private Window"'),
+        ('"name": "Firefox Nova Private Window"', '"name": "Varanis Private Window"'),
         ("#180e30", "#1f1f1f"), ("#281d44", "#262626"), ("#584a7d", "#3d3d3d"),
         ("#9687c0", "#454545"), ("#75669f", "#333333"), ("#d4c1ff", "#fafafa"),
         ("#e7e1f8", "#fafafa"), ("#1d1b1f", "#333333"), ("#131215", "#1f1f1f"),
         ("#d6d5da", "#454545"), ("rgba(182, 170, 217, 0.4)", "#4a4a4a"),
         ("rgba(54,53,57,0.9)", "#1f1f1f"),
         ("rgba(251, 251, 254, 0.7)", "#9f9f9f"),
+    ],
+    "chrome/browser/content/browser/tabbrowser/tabbrowser.js": [
+        ("""      let animate =
+        !skipAnimation &&
+        !pinned &&
+        !this.tabContainer.verticalMode &&
+        !this.tabContainer.overflowing &&
+        !gReduceMotion;
+""",
+         """      let animate =
+        !skipAnimation &&
+        !pinned &&
+        !this.tabContainer.overflowing &&
+        !gReduceMotion;
+"""),
+        ("""        this.tabContainer.verticalMode ||
+        this._removingTabs.size >
+""",
+         """        this._removingTabs.size >
+"""),
+    ],
+    "chrome/browser/content/browser/tabbrowser/tabs.js": [
+        ("""    on_transitionend(event) {
+      if (event.propertyName != "max-width") {
+        return;
+      }
+""",
+         """    on_transitionend(event) {
+      if (
+        event.propertyName != "max-width" &&
+        !(event.propertyName == "max-height" && this.verticalMode)
+      ) {
+        return;
+      }
+"""),
     ],
 }
 
@@ -4357,6 +4394,40 @@ TAB_GROUP_CSS = """
   --fg-group-tint-hover: 26%;
   --fg-group-tint-active: 32%;
   --fg-tab-row-height: calc(var(--tab-min-height) + 2 * var(--fg-tabs-tab-padding));
+}
+
+/* Internal page favicons follow the tab bar theme. The SVG artwork is black,
+ * so the dark theme inverts it to white. */
+@media (prefers-color-scheme: dark) {
+  .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image,
+  .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-throbber {
+    filter: invert(1);
+  }
+}
+
+:root[lwtheme-brighttext] .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image,
+:root[lwtheme-brighttext] .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-throbber {
+  filter: invert(1);
+}
+
+/* Vertical tabs use the same open and close motion as horizontal tabs.
+ * The row collapses or expands on the height axis. */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not([pinned]) {
+  min-height: 0;
+  max-height: var(--fg-tab-row-height);
+  transition: max-height 100ms ease-out, opacity 100ms ease-out;
+}
+
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not([pinned]):not([fadein]) {
+  max-height: 0.1px;
+  opacity: 0;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not([pinned]) {
+    transition: none;
+  }
 }
 
 /* Drag motion. The stock 200ms transition leaves the rows behind the pointer
@@ -4989,7 +5060,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   --fg-tab-drag-motion: 80ms;
 }
 
-#firegila-tab-drop-placeholder {
+#varanis-tab-drop-placeholder {
   position: fixed;
   z-index: 7;
   box-sizing: border-box;
@@ -4997,6 +5068,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   border: 1px solid AccentColor;
   border-radius: var(--fg-radius);
   background-color: color-mix(in srgb, AccentColor 10%, transparent);
+  will-change: left, top, width, height;
   transition:
     left var(--fg-tab-drag-motion) var(--fg-ease),
     top var(--fg-tab-drag-motion) var(--fg-ease),
@@ -5004,19 +5076,19 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
     height var(--fg-tab-drag-motion) var(--fg-ease);
 }
 
-#firegila-tab-drop-placeholder[hidden],
-#firegila-tab-drop-placeholder.fg-no-transition {
+#varanis-tab-drop-placeholder[hidden],
+#varanis-tab-drop-placeholder.fg-no-transition {
   transition: none !important;
 }
 
-#firegila-tab-drop-placeholder[hidden] {
+#varanis-tab-drop-placeholder[hidden] {
   display: none !important;
 }
 
 /* A cross-window drop adds one tab. The invisible spacer reserves that slot
  * in the destination row, so the existing tabs shrink instead of running
  * under the window controls. */
-.firegila-tab-drag-spacer {
+.varanis-tab-drag-spacer {
   display: block;
   flex: 0 0 auto;
   min-width: 0;
@@ -5036,7 +5108,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   display: none !important;
 }
 
-.firegila-tab-drag-image {
+.varanis-tab-drag-image {
   position: fixed;
   z-index: 8;
   pointer-events: none;
@@ -5044,7 +5116,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   opacity: 0.85;
 }
 
-.firegila-tab-drag-surface {
+.varanis-tab-drag-surface {
   position: absolute;
   display: flex;
   align-items: center;
@@ -5056,13 +5128,13 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   border-radius: var(--fg-radius);
 }
 
-.firegila-tab-drag-icon {
+.varanis-tab-drag-icon {
   width: 16px;
   height: 16px;
   flex: none;
 }
 
-.firegila-tab-drag-label {
+.varanis-tab-drag-label {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -5070,7 +5142,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   white-space: nowrap;
 }
 
-.firegila-tab-drag-badge {
+.varanis-tab-drag-badge {
   flex: none;
   display: flex;
   align-items: center;
@@ -5085,19 +5157,19 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   line-height: 1;
 }
 
-#firegila-tab-drag-shield {
+#varanis-tab-drag-shield {
   position: fixed;
   z-index: 3;
   pointer-events: auto;
 }
 
-#firegila-tab-drag-shield[fg-active] {
+#varanis-tab-drag-shield[fg-active] {
   outline: 1px solid color-mix(in srgb, AccentColor 55%, transparent);
   outline-offset: -1px;
   background-color: color-mix(in srgb, AccentColor 4%, transparent);
 }
 
-.firegila-tab-drag-hint {
+.varanis-tab-drag-hint {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -5114,13 +5186,13 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   pointer-events: none;
 }
 
-.firegila-tab-drag-hint[hidden] {
+.varanis-tab-drag-hint[hidden] {
   display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #firegila-tab-drop-placeholder,
-  .firegila-tab-drag-spacer,
+  #varanis-tab-drop-placeholder,
+  .varanis-tab-drag-spacer,
   #tabbrowser-tabs[fg-custom-tab-drag] :is(.tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper) {
     transition: none !important;
   }
@@ -5152,8 +5224,20 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* Links and text use the same placeholder as tab drags. */
+:root[fg-external-tab-drag] .tab-drop-indicator {
+  display: none !important;
+}
+
+:root[fg-external-tab-drag] #tabs-newtab-button,
+:root[fg-external-tab-drag] #vertical-tabs-newtab-button,
+:root[fg-external-tab-drag] #new-tab-button {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 """# Flat content area. Stock draws a hairline outline around the page and rounds
-# the corner next to the sidebar. Firegila keeps it square and borderless.
+# the corner next to the sidebar. Varanis keeps it square and borderless.
 CONTENT_AREA_CSS = """
 .browserContainer {
   box-sizing: border-box;
@@ -5382,7 +5466,15 @@ NEWTAB_TWEAKS_CSS = """
 .logo-and-wordmark .logo {
   width: 150px !important;
   height: 150px !important;
+  background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   background-size: 150px 150px !important;
+  -moz-context-properties: fill;
+  fill: #000000;
+  fill: AccentColor;
+}
+.darkWallpaper .logo-and-wordmark .logo {
+  fill: #ffffff;
+  fill: AccentColor;
 }
 .logo-and-wordmark .wordmark {
   display: none !important;
@@ -5486,19 +5578,29 @@ def patch_jar(jar, edits, remove_dirs=(), art=(), appends=(), sweep=False,
                     full.write_text(new_text)
                     n_swept += 1
         print(f"{jar.name} swept {n_swept} stylesheets")
+    n_favicons = 0
+    for dirpath, dirnames, filenames in os.walk(work):
+        for fn in sorted(filenames):
+            if not fn.endswith((".js", ".mjs", ".jsm", ".css", ".html", ".xhtml",
+                                ".ftl", ".xml", ".json", ".properties")):
+                continue
+            full = Path(dirpath) / fn
+            try:
+                text = full.read_text()
+            except UnicodeDecodeError:
+                continue
+            if FAVICON_ICON in text:
+                full.write_text(text.replace(FAVICON_ICON, FAVICON_SVG))
+                n_favicons += 1
+    if n_favicons:
+        print(f"{jar.name} favicon refs {n_favicons}x")
     for d in remove_dirs:
         shutil.rmtree(work / d, ignore_errors=True)
         print(f"{jar.name} removed {d}")
     if art:
-        master = Image.open(ROOT / "assets/icons" / "firegila-2048.png").convert("RGBA")
-        buf = io.BytesIO()
-        master.resize((256, 256), Image.LANCZOS).save(buf, "PNG", optimize=True)
-        svg = (
-            '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">'
-            '<image width="256" height="256" href="data:image/png;base64,'
-            + base64.b64encode(buf.getvalue()).decode()
-            + '"/></svg>'
-        )
+        svg = LOGO_SVG.read_text()
+        svg = re.sub(r'width="[0-9]+" height="[0-9]+"',
+                     'width="256" height="256"', svg, count=1)
         for rel in art:
             (work / rel).write_text(svg)
             print(f"{jar.name} art {rel}")
@@ -5633,7 +5735,7 @@ SB_CHROME_CSS = """
 
 /* Drop targets for a tab drag. They overlay the empty end of the column so
  * the strip never grows or shifts while a drag is active. */
-#firegila-tab-dropzones {
+#varanis-tab-dropzones {
   display: none;
   position: absolute;
   inset-inline: var(--fg-tabs-margin);
@@ -5644,12 +5746,12 @@ SB_CHROME_CSS = """
   pointer-events: none;
 }
 
-:root:has(#tabbrowser-tabs[movingtab]) #firegila-tab-dropzones,
-:root[fg-tab-drag-hover] #firegila-tab-dropzones {
+:root:has(#tabbrowser-tabs[movingtab]) #varanis-tab-dropzones,
+:root[fg-tab-drag-hover] #varanis-tab-dropzones {
   display: flex;
 }
 
-.firegila-tab-dropzone {
+.varanis-tab-dropzone {
   display: flex;
   align-items: center;
   gap: var(--fg-tabs-inset);
@@ -5667,13 +5769,13 @@ SB_CHROME_CSS = """
     border-color var(--fg-motion-fast) var(--fg-ease);
 }
 
-.firegila-tab-dropzone:hover,
-.firegila-tab-dropzone[dragover] {
+.varanis-tab-dropzone:hover,
+.varanis-tab-dropzone[dragover] {
   border-color: AccentColor;
   background-color: var(--fg-hover);
 }
 
-.firegila-tab-dropzone > image {
+.varanis-tab-dropzone > image {
   width: 16px;
   height: 16px;
   -moz-context-properties: fill;
@@ -5748,7 +5850,7 @@ SB_CHROME_CSS = """
 /* The slot is a real flex item so the stock position code can order it. A
  * display:contents wrapper ignores its own order and moves the tabs to the
  * far edge. */
-#firegila-tabs-slot {
+#varanis-tabs-slot {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -5757,7 +5859,7 @@ SB_CHROME_CSS = """
 /* Without vertical tabs the stock strip lives in the toolbar. The held slot
  * must not keep an empty column in layout. */
 @media not -moz-pref("sidebar.verticalTabs") {
-  #firegila-tabs-slot {
+  #varanis-tabs-slot {
     display: none !important;
   }
 }
@@ -5907,7 +6009,7 @@ SB_CHROME_CSS = """
     min-inline-size: var(--fg-tabs-width);
   }
 
-  :root[fg-autohide-tabs] #firegila-tabs-sensor {
+  :root[fg-autohide-tabs] #varanis-tabs-sensor {
     display: block;
     position: absolute;
     inset-block: 0;
@@ -5916,17 +6018,17 @@ SB_CHROME_CSS = """
     z-index: var(--browser-area-z-index-sidebar-expand-on-hover);
   }
 
-  :root[fg-autohide-tabs]:has(#sidebar-container[sidebar-positionend]) #firegila-tabs-sensor {
+  :root[fg-autohide-tabs]:has(#sidebar-container[sidebar-positionend]) #varanis-tabs-sensor {
     inset-inline-start: auto;
     inset-inline-end: 0;
   }
 
-  :root[fg-autohide-tabs][fg-tabs-opposite] #firegila-tabs-sensor {
+  :root[fg-autohide-tabs][fg-tabs-opposite] #varanis-tabs-sensor {
     inset-inline-start: auto;
     inset-inline-end: 0;
   }
 
-  :root[fg-autohide-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #firegila-tabs-sensor {
+  :root[fg-autohide-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #varanis-tabs-sensor {
     inset-inline-start: 0;
     inset-inline-end: auto;
   }
@@ -5937,7 +6039,7 @@ SB_CHROME_CSS = """
  * bar, the tabs and the workspace row. Margins stay fixed, so the text is
  * clipped with an ellipsis at every point instead of being hidden or moved. */
 @media -moz-pref("sidebar.verticalTabs") {
-  :root[fg-autocollapse-tabs] #firegila-tabs-slot {
+  :root[fg-autocollapse-tabs] #varanis-tabs-slot {
     display: block;
     position: relative;
     flex: 0 0 var(--fg-tabs-collapsed-width);
@@ -5979,11 +6081,11 @@ SB_CHROME_CSS = """
   }
 
   /* Clicks wait for the open motion, so the menu anchor never moves. */
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #firegila-workspaces {
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces {
     pointer-events: none;
   }
 
-  :root[fg-autocollapse-tabs][fg-tabs-open] #vertical-tabs-container > #firegila-workspaces {
+  :root[fg-autocollapse-tabs][fg-tabs-open] #vertical-tabs-container > #varanis-workspaces {
     pointer-events: auto;
   }
 
@@ -6008,8 +6110,8 @@ SB_CHROME_CSS = """
  * elements. Nothing may be revealed from the top or the sides. */
 :root[inDOMFullscreen] #navigator-toolbox,
 :root[inDOMFullscreen] #fullscr-toggler,
-:root[inDOMFullscreen] #firegila-tabs-sensor,
-:root[inDOMFullscreen] #firegila-tabs-slot,
+:root[inDOMFullscreen] #varanis-tabs-sensor,
+:root[inDOMFullscreen] #varanis-tabs-slot,
 :root[inDOMFullscreen] #vertical-tabs-container {
   display: none !important;
 }
@@ -6060,7 +6162,7 @@ SB_CHROME_CSS = """
  * Snap the tabs surface for one frame so F11 does not animate the column from
  * expanded to collapsed while the window is already back. */
 :root[fg-tabs-settling] #vertical-tabs-container,
-:root[fg-tabs-settling] #firegila-tabs-slot,
+:root[fg-tabs-settling] #varanis-tabs-slot,
 :root[fg-tabs-settling] #pinned-tabs-container[orient="vertical"]::part(items-wrapper) {
   transition: none !important;
 }
@@ -6086,18 +6188,18 @@ SB_CHROME_CSS = """
   :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
   :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
   :root[fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #firegila-workspaces > .toolbarbutton-text {
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
     max-width: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     opacity: 0;
   }
 
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #firegila-workspaces {
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces {
     justify-content: center;
   }
 
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #firegila-workspaces > .firegila-workspace-arrow-box {
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .varanis-workspace-arrow-box {
     max-width: 12px !important;
     margin-inline: 0 !important;
     opacity: 1;
@@ -6216,11 +6318,11 @@ SB_CHROME_CSS = """
   }
 }
 
-:root[fg-tabs-opposite]:not(:has(#sidebar-container[sidebar-positionend])) #firegila-tabs-slot {
+:root[fg-tabs-opposite]:not(:has(#sidebar-container[sidebar-positionend])) #varanis-tabs-slot {
   order: 9999 !important;
 }
 
-:root[fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #firegila-tabs-slot {
+:root[fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #varanis-tabs-slot {
   order: -1 !important;
 }
 
@@ -6242,7 +6344,7 @@ SB_CHROME_CSS = """
   min-height: 0;
 }
 
-#firegila-webpanel-header {
+#varanis-webpanel-header {
   display: flex;
   align-items: center;
   gap: var(--space-small);
@@ -6252,12 +6354,12 @@ SB_CHROME_CSS = """
   fill: currentColor;
 }
 
-#firegila-webpanel-header[hidden],
-.firegila-webpanel-browser[hidden] {
+#varanis-webpanel-header[hidden],
+.varanis-webpanel-browser[hidden] {
   display: none;
 }
 
-#firegila-webpanel-title {
+#varanis-webpanel-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -6267,7 +6369,7 @@ SB_CHROME_CSS = """
   font-weight: 600;
 }
 
-#firegila-webpanel-header > toolbarbutton {
+#varanis-webpanel-header > toolbarbutton {
   appearance: none;
   min-width: 24px;
   min-height: 24px;
@@ -6278,31 +6380,31 @@ SB_CHROME_CSS = """
   fill: currentColor;
 }
 
-#firegila-webpanel-header > toolbarbutton:hover:not([disabled]) {
+#varanis-webpanel-header > toolbarbutton:hover:not([disabled]) {
   background-color: var(--fg-hover);
 }
 
-#firegila-webpanel-header > toolbarbutton:hover:active:not([disabled]) {
+#varanis-webpanel-header > toolbarbutton:hover:active:not([disabled]) {
   background-color: var(--fg-active);
 }
 
-#firegila-webpanel-header > toolbarbutton[disabled] {
+#varanis-webpanel-header > toolbarbutton[disabled] {
   opacity: 0.5;
 }
 
-#firegila-webpanel-back {
+#varanis-webpanel-back {
   list-style-image: url("chrome://browser/skin/back.svg");
 }
 
-#firegila-webpanel-forward {
+#varanis-webpanel-forward {
   list-style-image: url("chrome://browser/skin/forward.svg");
 }
 
-#firegila-webpanel-reload {
+#varanis-webpanel-reload {
   list-style-image: url("chrome://global/skin/icons/reload.svg");
 }
 
-#firegila-webpanel-close {
+#varanis-webpanel-close {
   list-style-image: url("chrome://global/skin/icons/close.svg");
 }
 
@@ -6315,7 +6417,7 @@ SB_CHROME_CSS = """
     transition: transform var(--fg-press-up) var(--fg-press-ease);
   }
 
-  .toolbarbutton-1:not(#firegila-workspaces, #unified-extensions-button, #PanelUI-menu-button, #downloads-button, #library-button, [type="menu"], [aria-haspopup]) .toolbarbutton-icon {
+  .toolbarbutton-1:not(#varanis-workspaces, #unified-extensions-button, #PanelUI-menu-button, #downloads-button, #library-button, [type="menu"], [aria-haspopup]) .toolbarbutton-icon {
     transition:
       transform var(--fg-press-up) var(--fg-press-ease),
       background-color var(--fg-motion-fast) var(--fg-ease),
@@ -6329,7 +6431,7 @@ SB_CHROME_CSS = """
 
   .tab-close-button:active,
   button:active > .button-icon,
-  .toolbarbutton-1:active:not([disabled]):not(#firegila-workspaces, #unified-extensions-button, #PanelUI-menu-button, #downloads-button, #library-button, [type="menu"], [aria-haspopup]) .toolbarbutton-icon,
+  .toolbarbutton-1:active:not([disabled]):not(#varanis-workspaces, #unified-extensions-button, #PanelUI-menu-button, #downloads-button, #library-button, [type="menu"], [aria-haspopup]) .toolbarbutton-icon,
   .urlbar-page-action:active:not([disabled]):not([aria-haspopup]) .urlbar-icon,
   .tabbrowser-tab:active .tab-icon-image {
     transform: scale(0.9);
@@ -6338,13 +6440,13 @@ SB_CHROME_CSS = """
   }
 }
 
-.firegila-webpanel-browser {
+.varanis-webpanel-browser {
   flex: 1;
 }
 
-#firegila-webpanel-add-popup,
-#firegila-workspace-name-popup,
-#firegila-workspace-confirm-popup {
+#varanis-webpanel-add-popup,
+#varanis-workspace-name-popup,
+#varanis-workspace-confirm-popup {
   --panel-padding: 12px;
   --panel-background-color: var(--fg-bg);
   --panel-border-color: var(--fg-border);
@@ -6364,9 +6466,9 @@ SB_CHROME_CSS = """
   font-weight: 600;
 }
 
-#firegila-webpanel-url,
-#firegila-webpanel-name,
-#firegila-workspace-name-input {
+#varanis-webpanel-url,
+#varanis-webpanel-name,
+#varanis-workspace-name-input {
   box-sizing: border-box;
   height: 32px;
   min-height: 32px;
@@ -6378,16 +6480,16 @@ SB_CHROME_CSS = """
   color: var(--fg-text);
 }
 
-#firegila-webpanel-url:focus,
-#firegila-webpanel-name:focus,
-#firegila-workspace-name-input:focus {
+#varanis-webpanel-url:focus,
+#varanis-webpanel-name:focus,
+#varanis-workspace-name-input:focus {
   border-color: AccentColor;
   outline: none;
 }
 
-#firegila-webpanel-url::placeholder,
-#firegila-webpanel-name::placeholder,
-#firegila-workspace-name-input::placeholder {
+#varanis-webpanel-url::placeholder,
+#varanis-webpanel-name::placeholder,
+#varanis-workspace-name-input::placeholder {
   color: var(--fg-text-dim);
 }
 
@@ -6457,7 +6559,7 @@ SB_CHROME_CSS = """
  * the vertical tabs. The fill, border and radius are the background tab set,
  * so the two controls read as one row. */
 
-#firegila-workspaces {
+#varanis-workspaces {
   appearance: none;
   -moz-appearance: none;
   -moz-box-orient: horizontal;
@@ -6477,17 +6579,17 @@ SB_CHROME_CSS = """
   color: var(--fg-text);
 }
 
-#firegila-workspaces:hover {
+#varanis-workspaces:hover {
   background-color: var(--fg-tab-bg-hover);
 }
 
 /* Same shift as the background tabs when the strip sits on the other side. */
 
-:root[fg-tabs-opposite] .toolbar-items > #firegila-workspaces {
+:root[fg-tabs-opposite] .toolbar-items > #varanis-workspaces {
   background-color: var(--fg-tab-bg-opposite);
 }
 
-:root[fg-tabs-opposite] .toolbar-items > #firegila-workspaces:hover {
+:root[fg-tabs-opposite] .toolbar-items > #varanis-workspaces:hover {
   background-color: var(--fg-tab-bg-hover);
 }
 
@@ -6495,11 +6597,11 @@ SB_CHROME_CSS = """
  * tab icon and label. */
 
 /* The switcher shows its label and chevron only. The folder icon is gone. */
-#firegila-workspaces > .toolbarbutton-icon {
+#varanis-workspaces > .toolbarbutton-icon {
   display: none !important;
 }
 
-#firegila-workspaces > .toolbarbutton-text {
+#varanis-workspaces > .toolbarbutton-text {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
@@ -6515,9 +6617,9 @@ SB_CHROME_CSS = """
 
 /* The row itself carries the hover and open fill. Stock also paints the icon
  * and label boxes, which adds inner squares and shifts the glyph on click. */
-#firegila-workspaces > .toolbarbutton-icon,
-#firegila-workspaces > .toolbarbutton-text,
-#firegila-workspaces > .firegila-workspace-arrow-box {
+#varanis-workspaces > .toolbarbutton-icon,
+#varanis-workspaces > .toolbarbutton-text,
+#varanis-workspaces > .varanis-workspace-arrow-box {
   background-color: transparent !important;
   outline: none !important;
 }
@@ -6525,7 +6627,7 @@ SB_CHROME_CSS = """
 /* Chevron. A real image in currentColor, so it follows the text in both
  * modes. The box is ordered after the label. */
 
-#firegila-workspaces > .firegila-workspace-arrow-box {
+#varanis-workspaces > .varanis-workspace-arrow-box {
   order: -1;
   display: flex;
   flex: 0 0 12px;
@@ -6543,7 +6645,7 @@ SB_CHROME_CSS = """
 /* One audio dot style everywhere: 6px, neutral theme color, round. On the workspace
  * button it is a corner badge, so the label and chevron never move. */
 
-#firegila-workspaces .firegila-workspace-audio {
+#varanis-workspaces .varanis-workspace-audio {
   display: none;
   position: absolute;
   inset-block-start: 4px;
@@ -6555,11 +6657,11 @@ SB_CHROME_CSS = """
   background-color: var(--fg-audio);
 }
 
-#firegila-workspaces[firegila-audio] .firegila-workspace-audio {
+#varanis-workspaces[varanis-audio] .varanis-workspace-audio {
   display: block;
 }
 
-#firegila-workspaces .firegila-workspace-arrow {
+#varanis-workspaces .varanis-workspace-arrow {
   width: 12px;
   height: 12px;
   -moz-context-properties: fill;
@@ -6569,13 +6671,13 @@ SB_CHROME_CSS = """
 }
 
 /* The switcher does not scale on press. The label and chevron stay fixed. */
-#firegila-workspaces,
-#firegila-workspaces > .toolbarbutton-text,
-#firegila-workspaces > .firegila-workspace-arrow-box {
+#varanis-workspaces,
+#varanis-workspaces > .toolbarbutton-text,
+#varanis-workspaces > .varanis-workspace-arrow-box {
   transform: none !important;
 }
 
-#vertical-tabs-container > #firegila-workspaces {
+#vertical-tabs-container > #varanis-workspaces {
   position: relative;
   display: flex !important;
   align-items: center;
@@ -6594,14 +6696,14 @@ SB_CHROME_CSS = """
   background-color: var(--fg-tab-bg);
 }
 
-#vertical-tabs-container > #firegila-workspaces:hover {
+#vertical-tabs-container > #varanis-workspaces:hover {
   background-color: var(--fg-tab-bg-hover);
 }
 
 /* The workspace list uses the app surfaces, not the GTK menu colors, so it
- * matches the popups that belong to Firegila. */
+ * matches the popups that belong to Varanis. */
 
-#firegila-workspace-menu {
+#varanis-workspace-menu {
   --panel-padding: 4px;
   --panel-background-color: var(--fg-bg);
   --panel-border-color: var(--fg-border);
@@ -6616,48 +6718,48 @@ SB_CHROME_CSS = """
 
 /* Workspace rows have no icon slot. Action items keep one for their icon. */
 
-#firegila-workspace-menu > menuitem.firegila-workspace-item > .menu-icon {
+#varanis-workspace-menu > menuitem.varanis-workspace-item > .menu-icon {
   display: none;
 }
 
-#firegila-workspace-menu > menuitem.menuitem-iconic > .menu-icon {
+#varanis-workspace-menu > menuitem.menuitem-iconic > .menu-icon {
   -moz-context-properties: fill;
   fill: var(--menuitem-icon-fill, currentColor);
 }
 
-#firegila-workspace-menu > menuitem {
+#varanis-workspace-menu > menuitem {
   min-height: 32px;
 }
 
-#firegila-workspace-new {
+#varanis-workspace-new {
   --menuitem-icon: url("chrome://global/skin/icons/plus.svg");
 }
 
-#firegila-workspace-rename {
+#varanis-workspace-rename {
   --menuitem-icon: url("chrome://global/skin/icons/edit.svg");
 }
 
-#firegila-workspace-delete {
+#varanis-workspace-delete {
   --menuitem-icon: url("chrome://global/skin/icons/delete.svg");
 }
 
-#firegila-workspace-menu > menuitem[_moz-menuactive]:not([disabled]) {
+#varanis-workspace-menu > menuitem[_moz-menuactive]:not([disabled]) {
   background-color: var(--fg-hover);
   color: var(--fg-text);
 }
 
-#firegila-workspace-menu > menuseparator {
+#varanis-workspace-menu > menuseparator {
   margin-block: 4px;
 }
 
 /* Current workspace: bold text and a check at the end. The accent stays on the
  * check only, because accent text on a menu surface can be too low contrast. */
 
-#firegila-workspace-menu .firegila-workspace-item[checked] {
+#varanis-workspace-menu .varanis-workspace-item[checked] {
   font-weight: 600;
 }
 
-#firegila-workspace-menu .firegila-workspace-item[checked]::after {
+#varanis-workspace-menu .varanis-workspace-item[checked]::after {
   content: "";
   order: 3;
   flex: 0 0 auto;
@@ -6674,7 +6776,7 @@ SB_CHROME_CSS = """
 
 /* Audio dot in a row, same size and color as the button and the sidebar. */
 
-#firegila-workspace-menu .firegila-workspace-item[firegila-audio]::before {
+#varanis-workspace-menu .varanis-workspace-item[varanis-audio]::before {
   content: "";
   order: 2;
   flex: 0 0 auto;
@@ -6692,7 +6794,7 @@ SB_CHROME_CSS = """
   position: relative;
 }
 
-#sidebar-button[firegila-audio]::after {
+#sidebar-button[varanis-audio]::after {
   content: "";
   position: absolute;
   inset-block-start: 5px;
@@ -6787,17 +6889,17 @@ SB_BOOTSTRAP_JS = """
 // and publishes them for the sidebar CSS and animation. Neither metric has a
 // token, so ResizeObserver covers density and window changes.
 (function () {
-  const PANEL_WIDTH_PREF = "firegila.sidebar.width";
-  const AUTO_HIDE_PREF = "firegila.sidebar.autoHideTabs";
-  const AUTO_COLLAPSE_PREF = "firegila.sidebar.autoCollapseTabs";
-  const OPPOSITE_PREF = "firegila.sidebar.tabsOpposite";
+  const PANEL_WIDTH_PREF = "varanis.sidebar.width";
+  const AUTO_HIDE_PREF = "varanis.sidebar.autoHideTabs";
+  const AUTO_COLLAPSE_PREF = "varanis.sidebar.autoCollapseTabs";
+  const OPPOSITE_PREF = "varanis.sidebar.tabsOpposite";
   const { SessionStore } = ChromeUtils.importESModule(
     "resource:///modules/sessionstore/SessionStore.sys.mjs"
   );
   const { ShortcutUtils } = ChromeUtils.importESModule(
     "resource://gre/modules/ShortcutUtils.sys.mjs"
   );
-  const SHORTCUTS_PREF = "firegila.shortcuts";
+  const SHORTCUTS_PREF = "varanis.shortcuts";
   const REVEAL_DELAY = 100;
   const POINTER_RELEASE_DELAY = 80;
   const COLLAPSE_SETTLE_DELAY = 40;
@@ -6815,11 +6917,11 @@ SB_BOOTSTRAP_JS = """
   let shortcutDefaultLabels = null;
   let tabsRestored = false;
   let pinnedColumns = 0;
-  const DEFAULT_BOOKMARKS_PREF = "firegila.migration.defaultBookmarks";
-  const STRICT_TRACKING_PREF = "firegila.migration.strictTracking.v2";
-  const GPC_PREF = "firegila.migration.globalPrivacyControl";
-  const WEBAPP_DESKTOP_PREF = "firegila.migration.webappDesktopEntries.v1";
-  const DEVTOOLS_HOST_PREF = "firegila.migration.devtoolsHost.v1";
+  const DEFAULT_BOOKMARKS_PREF = "varanis.migration.defaultBookmarks";
+  const STRICT_TRACKING_PREF = "varanis.migration.strictTracking.v2";
+  const GPC_PREF = "varanis.migration.globalPrivacyControl";
+  const WEBAPP_DESKTOP_PREF = "varanis.migration.webappDesktopEntries.v1";
+  const DEVTOOLS_HOST_PREF = "varanis.migration.devtoolsHost.v1";
   const STOCK_DEFAULT_BOOKMARKS = [
     ["Get Help", "https://support.mozilla.org/products/firefox"],
     [
@@ -6833,10 +6935,10 @@ SB_BOOTSTRAP_JS = """
   // One profile schema drives every migration. Steps are never repeated.
   // Deprecated migration guards are inputs for the first 1.4 run and are
   // removed after the steps complete.
-  const SCHEMA_PREF = "firegila.schema";
+  const SCHEMA_PREF = "varanis.schema";
   const SCHEMA = 2;
   const LEGACY_MIGRATION_PREFS = [
-    "firegila.migration.strictTracking",
+    "varanis.migration.strictTracking",
     STRICT_TRACKING_PREF,
     GPC_PREF,
     DEVTOOLS_HOST_PREF,
@@ -6858,6 +6960,55 @@ SB_BOOTSTRAP_JS = """
         Services.prefs.clearUserPref(name);
       } catch (e) {}
     }
+  }
+
+  // Move user settings from the former Firegila pref namespace once. The
+  // launcher moves the old profile directory before this runs.
+  function importRenamedPrefs() {
+    const DONE = "varanis.migration.rename.v1";
+    try {
+      if (Services.prefs.getBoolPref(DONE, false)) {
+        return;
+      }
+      const prefix = "firegila.";
+      for (const name of Services.prefs.getChildList(prefix)) {
+        if (!Services.prefs.prefHasUserValue(name)) {
+          continue;
+        }
+        if (name === prefix + "version" || name === prefix + "build") {
+          continue;
+        }
+        const target = "varanis." + name.slice(prefix.length);
+        if (Services.prefs.prefHasUserValue(target)) {
+          continue;
+        }
+        const type = Services.prefs.getPrefType(name);
+        if (type === Services.prefs.PREF_STRING) {
+          Services.prefs.setStringPref(
+            target,
+            Services.prefs.getStringPref(name)
+          );
+        } else if (type === Services.prefs.PREF_INT) {
+          Services.prefs.setIntPref(target, Services.prefs.getIntPref(name));
+        } else if (type === Services.prefs.PREF_BOOL) {
+          Services.prefs.setBoolPref(target, Services.prefs.getBoolPref(name));
+        }
+      }
+      const oldShortcut =
+        "browser.newtabpage.activity-stream.firegilaShortcutsMax";
+      const newShortcut =
+        "browser.newtabpage.activity-stream.varanisShortcutsMax";
+      if (
+        Services.prefs.prefHasUserValue(oldShortcut) &&
+        !Services.prefs.prefHasUserValue(newShortcut)
+      ) {
+        Services.prefs.setIntPref(
+          newShortcut,
+          Services.prefs.getIntPref(oldShortcut, 24)
+        );
+      }
+      Services.prefs.setBoolPref(DONE, true);
+    } catch (e) {}
   }
 
   // Profiles made before the default bookmarks patch still carry the four
@@ -7045,7 +7196,7 @@ SB_BOOTSTRAP_JS = """
       }
       Services.prefs.setIntPref(SCHEMA_PREF, 1);
       clearLegacyMigrationPrefs([
-        "firegila.migration.strictTracking",
+        "varanis.migration.strictTracking",
         STRICT_TRACKING_PREF,
         GPC_PREF,
         DEVTOOLS_HOST_PREF,
@@ -7158,6 +7309,7 @@ SB_BOOTSTRAP_JS = """
   }
 
   function start() {
+    importRenamedPrefs();
     publishMotion();
     publishNavbarMetrics();
     persistPanelWidth();
@@ -7181,7 +7333,7 @@ SB_BOOTSTRAP_JS = """
     watchExternalDrag();
     createTabDropZones();
     watchTabGroupPanels();
-    watchFiregilaCommands();
+    watchVaranisCommands();
     watchPinnedTabs();
     watchPinnedColumn();
     Services.prefs.addObserver("sidebar.verticalTabs", syncTabStripExpanded);
@@ -7535,26 +7687,26 @@ SB_BOOTSTRAP_JS = """
 
   function createTabDropZones() {
     const container = document.getElementById("vertical-tabs-container");
-    if (!container || document.getElementById("firegila-tab-dropzones")) {
+    if (!container || document.getElementById("varanis-tab-dropzones")) {
       return;
     }
     const zones = document.createXULElement("box");
-    zones.id = "firegila-tab-dropzones";
+    zones.id = "varanis-tab-dropzones";
     const items = [
       [
         "split",
-        "firegila-tab-drop-split",
+        "varanis-tab-drop-split",
         "chrome://browser/skin/split-view-left-16.svg",
       ],
       [
         "window",
-        "firegila-tab-drop-window",
+        "varanis-tab-drop-window",
         "chrome://global/skin/icons/open-in-new.svg",
       ],
     ];
     for (const [action, l10nId, icon] of items) {
       const zone = document.createXULElement("box");
-      zone.className = "firegila-tab-dropzone";
+      zone.className = "varanis-tab-dropzone";
       zone.setAttribute("data-action", action);
       const image = document.createXULElement("image");
       image.setAttribute("src", icon);
@@ -7839,7 +7991,7 @@ SB_BOOTSTRAP_JS = """
         ["key_findPrevious2", "Find previous"],
         ["key_viewSource", "View page source"],
         ["key_viewInfo", "View page info"],
-        ["key_firegilaCopyPageLink", "Copy page link"],
+        ["key_varanisCopyPageLink", "Copy page link"],
         ["key_fullZoomEnlarge", "Zoom in"],
         ["key_fullZoomReduce", "Zoom out"],
         ["key_fullZoomReset", "Reset zoom"],
@@ -7925,7 +8077,7 @@ SB_BOOTSTRAP_JS = """
     let index = 0;
     for (const key of keyset.querySelectorAll("key")) {
       if (!key.id) {
-        key.id = `firegila-key-${index}`;
+        key.id = `varanis-key-${index}`;
       }
       index++;
       shortcutDefaults.set(key.id, shortcutBinding(key));
@@ -8028,7 +8180,7 @@ SB_BOOTSTRAP_JS = """
   }
 
   function installShortcutApi() {
-    window.FiregilaShortcuts = {
+    window.VaranisShortcuts = {
       async entries() {
         return shortcutEntries();
       },
@@ -8075,9 +8227,9 @@ SB_BOOTSTRAP_JS = """
     } catch (e) {}
   }
 
-  function watchFiregilaCommands() {
+  function watchVaranisCommands() {
     document
-      .getElementById("firegila-cmd-copy-page-link")
+      .getElementById("varanis-cmd-copy-page-link")
       ?.addEventListener("command", copyPageLink);
   }
 
@@ -8160,7 +8312,7 @@ SB_BOOTSTRAP_JS = """
     if (isCompactWindow()) {
       return;
     }
-    const sensor = document.getElementById("firegila-tabs-sensor");
+    const sensor = document.getElementById("varanis-tabs-sensor");
     if (!sensor) {
       return;
     }
@@ -8708,11 +8860,11 @@ SB_ANIM_JS = """
 
 # Website panels. Saved sites get a strip button and their own content browser
 # next to the stock sidebar browser. The strip block is rendered by
-# sidebar-main through window.FiregilaWebPanels.
+# sidebar-main through window.VaranisWebPanels.
 SB_WEBPANELS_JS = """
 (function () {
-  const ENABLED_PREF = "firegila.sidebar.webPanelsEnabled";
-  const PANELS_PREF = "firegila.sidebar.webPanels";
+  const ENABLED_PREF = "varanis.sidebar.webPanelsEnabled";
+  const PANELS_PREF = "varanis.sidebar.webPanels";
   const MAX_PANELS = 8;
   const MAX_URL = 2048;
   const MAX_LABEL = 60;
@@ -8915,7 +9067,7 @@ SB_WEBPANELS_JS = """
   function updateSidebarAudio() {
     const button = document.getElementById("sidebar-button");
     if (button) {
-      button.toggleAttribute("firegila-audio", audioPanels.size > 0);
+      button.toggleAttribute("varanis-audio", audioPanels.size > 0);
     }
   }
 
@@ -8935,12 +9087,12 @@ SB_WEBPANELS_JS = """
   function elements() {
     return {
       box: document.getElementById("sidebar-box"),
-      header: document.getElementById("firegila-webpanel-header"),
-      title: document.getElementById("firegila-webpanel-title"),
-      back: document.getElementById("firegila-webpanel-back"),
-      forward: document.getElementById("firegila-webpanel-forward"),
-      reload: document.getElementById("firegila-webpanel-reload"),
-      close: document.getElementById("firegila-webpanel-close"),
+      header: document.getElementById("varanis-webpanel-header"),
+      title: document.getElementById("varanis-webpanel-title"),
+      back: document.getElementById("varanis-webpanel-back"),
+      forward: document.getElementById("varanis-webpanel-forward"),
+      reload: document.getElementById("varanis-webpanel-reload"),
+      close: document.getElementById("varanis-webpanel-close"),
       stack: document.querySelector(".sidebar-browser-stack"),
       stock: document.getElementById("sidebar"),
     };
@@ -8962,7 +9114,7 @@ SB_WEBPANELS_JS = """
       return null;
     }
     const browser = document.createXULElement("browser");
-    browser.className = "firegila-webpanel-browser";
+    browser.className = "varanis-webpanel-browser";
     browser.setAttribute("type", "content");
     browser.setAttribute("remote", "true");
     browser.setAttribute("remoteType", "web");
@@ -9227,12 +9379,12 @@ SB_WEBPANELS_JS = """
 
   function addElements() {
     return {
-      panel: document.getElementById("firegila-webpanel-add-popup"),
-      url: document.getElementById("firegila-webpanel-url"),
-      name: document.getElementById("firegila-webpanel-name"),
-      error: document.getElementById("firegila-webpanel-error"),
-      ok: document.getElementById("firegila-webpanel-ok"),
-      cancel: document.getElementById("firegila-webpanel-cancel"),
+      panel: document.getElementById("varanis-webpanel-add-popup"),
+      url: document.getElementById("varanis-webpanel-url"),
+      name: document.getElementById("varanis-webpanel-name"),
+      error: document.getElementById("varanis-webpanel-error"),
+      ok: document.getElementById("varanis-webpanel-ok"),
+      cancel: document.getElementById("varanis-webpanel-cancel"),
     };
   }
 
@@ -9329,7 +9481,7 @@ SB_WEBPANELS_JS = """
     const el = addElements();
     const normalized = normalize(el.url.value);
     if (!normalized) {
-      showError("firegila-webpanel-error-invalid");
+      showError("varanis-webpanel-error-invalid");
       return;
     }
     const list = readPanels();
@@ -9340,7 +9492,7 @@ SB_WEBPANELS_JS = """
       return;
     }
     if (list.length >= MAX_PANELS) {
-      showError("firegila-webpanel-error-limit");
+      showError("varanis-webpanel-error-limit");
       return;
     }
     const panel = {
@@ -9367,10 +9519,10 @@ SB_WEBPANELS_JS = """
     event.preventDefault();
     event.stopPropagation();
     contextId = id;
-    const reload = document.getElementById("firegila-webpanel-menu-reload");
+    const reload = document.getElementById("varanis-webpanel-menu-reload");
     reload.disabled = !(controller().isOpen && controller().currentID === id);
     document
-      .getElementById("firegila-webpanel-menu")
+      .getElementById("varanis-webpanel-menu")
       .openPopupAtScreen(event.screenX, event.screenY, true);
   }
 
@@ -9446,13 +9598,13 @@ SB_WEBPANELS_JS = """
     });
 
     document
-      .getElementById("firegila-webpanel-menu-reload")
+      .getElementById("varanis-webpanel-menu-reload")
       .addEventListener("command", reloadPanel);
     document
-      .getElementById("firegila-webpanel-menu-open-tab")
+      .getElementById("varanis-webpanel-menu-open-tab")
       .addEventListener("command", openPanelTab);
     document
-      .getElementById("firegila-webpanel-menu-remove")
+      .getElementById("varanis-webpanel-menu-remove")
       .addEventListener("command", removePanel);
 
     Services.prefs.addObserver(ENABLED_PREF, applyPrefs);
@@ -9465,7 +9617,7 @@ SB_WEBPANELS_JS = """
     return true;
   }
 
-  window.FiregilaWebPanels = {
+  window.VaranisWebPanels = {
     get enabled() {
       return prefEnabled();
     },
@@ -9481,7 +9633,7 @@ SB_WEBPANELS_JS = """
 
   function start() {
     panels = readPanels();
-    addTooltip = message("firegila-webpanel-add-tooltip");
+    addTooltip = message("varanis-webpanel-add-tooltip");
     if (!wire()) {
       window.addEventListener(
         "load",
@@ -9509,13 +9661,14 @@ SB_WEBPANELS_JS = """
 # SessionStore custom values so it survives a restart.
 SB_WORKSPACES_JS = """
 (function () {
-  const ENABLED_PREF = "firegila.workspaces.enabled";
-  const SCROLL_PREF = "firegila.workspaces.scrollSwitch";
-  const LIST_PREF = "firegila.workspaces.list";
-  const DISCARD_PREF = "firegila.workspaces.discardHidden";
-  const DISCARD_DELAY_PREF = "firegila.workspaces.discardDelaySec";
-  const TAB_VALUE = "firegila.workspace";
-  const HIDDEN_SOURCE = "firegila-workspace";
+  const ENABLED_PREF = "varanis.workspaces.enabled";
+  const SCROLL_PREF = "varanis.workspaces.scrollSwitch";
+  const LIST_PREF = "varanis.workspaces.list";
+  const DISCARD_PREF = "varanis.workspaces.discardHidden";
+  const DISCARD_DELAY_PREF = "varanis.workspaces.discardDelaySec";
+  const TAB_VALUE = "varanis.workspace";
+  const LEGACY_TAB_VALUE = "firegila.workspace";
+  const HIDDEN_SOURCE = "varanis-workspace";
   const MAX_WORKSPACES = 12;
   const MAX_NAME = 24;
   const SCROLL_DELAY = 160;
@@ -9557,7 +9710,7 @@ SB_WORKSPACES_JS = """
     root.setAttribute("fg-tabs-revealed", "");
     root.setAttribute("fg-tabs-open", "");
     // Flush the snapped layout before a popup reads the anchor box.
-    const button = document.getElementById("firegila-workspaces");
+    const button = document.getElementById("varanis-workspaces");
     if (button) {
       button.getBoundingClientRect();
     }
@@ -9691,14 +9844,19 @@ SB_WORKSPACES_JS = """
     if (!tab) {
       return "";
     }
-    const id = tab.getAttribute(TAB_VALUE);
-    if (workspace(id)) {
-      return id;
-    }
-    const saved = SessionStore.getCustomTabValue(tab, TAB_VALUE);
-    if (workspace(saved)) {
-      tab.setAttribute(TAB_VALUE, saved);
-      return saved;
+    for (const name of [TAB_VALUE, LEGACY_TAB_VALUE]) {
+      const id = tab.getAttribute(name);
+      if (workspace(id)) {
+        if (name !== TAB_VALUE) {
+          assignTab(tab, id);
+        }
+        return id;
+      }
+      const saved = SessionStore.getCustomTabValue(tab, name);
+      if (workspace(saved)) {
+        assignTab(tab, saved);
+        return saved;
+      }
     }
     return "";
   }
@@ -9969,7 +10127,7 @@ SB_WORKSPACES_JS = """
   }
 
   function syncUI() {
-    const button = document.getElementById("firegila-workspaces");
+    const button = document.getElementById("varanis-workspaces");
     const current = active();
     if (!button || !current) {
       return;
@@ -9977,27 +10135,27 @@ SB_WORKSPACES_JS = """
     button.hidden = !enabled();
     button.setAttribute("label", current.name);
     button.setAttribute("tooltiptext", current.name);
-    button.toggleAttribute("firegila-audio", otherWorkspaceAudio());
+    button.toggleAttribute("varanis-audio", otherWorkspaceAudio());
   }
 
   function buildMenu() {
-    const menu = document.getElementById("firegila-workspace-menu");
-    const separator = document.getElementById("firegila-workspace-separator");
+    const menu = document.getElementById("varanis-workspace-menu");
+    const separator = document.getElementById("varanis-workspace-separator");
     if (!menu || !separator) {
       return;
     }
-    for (const node of menu.querySelectorAll(".firegila-workspace-item")) {
+    for (const node of menu.querySelectorAll(".varanis-workspace-item")) {
       node.remove();
     }
     for (const item of workspaces) {
       const menuitem = document.createXULElement("menuitem");
-      menuitem.className = "firegila-workspace-item";
+      menuitem.className = "varanis-workspace-item";
       menuitem.setAttribute("type", "radio");
-      menuitem.setAttribute("name", "firegila-workspace");
+      menuitem.setAttribute("name", "varanis-workspace");
       menuitem.setAttribute("label", item.name);
       menuitem.setAttribute("value", item.id);
       menuitem.toggleAttribute(
-        "firegila-audio",
+        "varanis-audio",
         workspaceHasAudio(item.id)
       );
       menuitem.checked = item.id === activeId;
@@ -10007,14 +10165,14 @@ SB_WORKSPACES_JS = """
       menuitem.addEventListener("command", () => switchTo(item.id));
       menu.insertBefore(menuitem, separator);
     }
-    const remove = document.getElementById("firegila-workspace-delete");
+    const remove = document.getElementById("varanis-workspace-delete");
     if (remove) {
       remove.disabled = workspaces.length <= 1;
     }
   }
 
   function placeSwitcher() {
-    const button = document.getElementById("firegila-workspaces");
+    const button = document.getElementById("varanis-workspaces");
     if (!button) {
       return;
     }
@@ -10036,21 +10194,21 @@ SB_WORKSPACES_JS = """
 
   function nameElements() {
     return {
-      panel: document.getElementById("firegila-workspace-name-popup"),
-      heading: document.getElementById("firegila-workspace-name-heading"),
-      input: document.getElementById("firegila-workspace-name-input"),
-      error: document.getElementById("firegila-workspace-name-error"),
-      cancel: document.getElementById("firegila-workspace-name-cancel"),
-      ok: document.getElementById("firegila-workspace-name-ok"),
+      panel: document.getElementById("varanis-workspace-name-popup"),
+      heading: document.getElementById("varanis-workspace-name-heading"),
+      input: document.getElementById("varanis-workspace-name-input"),
+      error: document.getElementById("varanis-workspace-name-error"),
+      cancel: document.getElementById("varanis-workspace-name-cancel"),
+      ok: document.getElementById("varanis-workspace-name-ok"),
     };
   }
 
   function confirmElements() {
     return {
-      panel: document.getElementById("firegila-workspace-confirm-popup"),
-      text: document.getElementById("firegila-workspace-confirm-text"),
-      cancel: document.getElementById("firegila-workspace-confirm-cancel"),
-      ok: document.getElementById("firegila-workspace-confirm-ok"),
+      panel: document.getElementById("varanis-workspace-confirm-popup"),
+      text: document.getElementById("varanis-workspace-confirm-text"),
+      cancel: document.getElementById("varanis-workspace-confirm-cancel"),
+      ok: document.getElementById("varanis-workspace-confirm-ok"),
     };
   }
 
@@ -10066,8 +10224,8 @@ SB_WORKSPACES_JS = """
     const current = active();
     el.heading.textContent = message(
       mode === "new"
-        ? "firegila-workspace-new-heading"
-        : "firegila-workspace-rename-heading"
+        ? "varanis-workspace-new-heading"
+        : "varanis-workspace-rename-heading"
     );
     el.input.value = mode === "rename" && current ? current.name : "";
     el.error.hidden = true;
@@ -10076,7 +10234,7 @@ SB_WORKSPACES_JS = """
     pinReveal();
     el.panel.addEventListener("popuphidden", unpinReveal, { once: true });
     el.panel.openPopup(
-      document.getElementById("firegila-workspaces"),
+      document.getElementById("varanis-workspaces"),
       "bottomleft topleft",
       0,
       4
@@ -10102,7 +10260,7 @@ SB_WORKSPACES_JS = """
     const el = nameElements();
     const value = cleanName(el.input.value);
     if (!value) {
-      showNameError("firegila-workspace-name-empty");
+      showNameError("varanis-workspace-name-empty");
       return;
     }
     const current = active();
@@ -10112,12 +10270,12 @@ SB_WORKSPACES_JS = """
         item => item.id !== keepId && item.name.toLowerCase() === value.toLowerCase()
       )
     ) {
-      showNameError("firegila-workspace-name-taken");
+      showNameError("varanis-workspace-name-taken");
       return;
     }
     if (nameMode === "new") {
       if (workspaces.length >= MAX_WORKSPACES) {
-        showNameError("firegila-workspace-limit");
+        showNameError("varanis-workspace-limit");
         return;
       }
       const item = { id: "ws-" + crypto.randomUUID(), name: value };
@@ -10141,7 +10299,7 @@ SB_WORKSPACES_JS = """
       return;
     }
     const el = confirmElements();
-    el.text.textContent = message("firegila-workspace-delete-text", {
+    el.text.textContent = message("varanis-workspace-delete-text", {
       name: current.name,
       count: tabsIn(current.id).length,
     });
@@ -10149,7 +10307,7 @@ SB_WORKSPACES_JS = """
     pinReveal();
     el.panel.addEventListener("popuphidden", unpinReveal, { once: true });
     el.panel.openPopup(
-      document.getElementById("firegila-workspaces"),
+      document.getElementById("varanis-workspaces"),
       "bottomleft topleft",
       0,
       4
@@ -10337,7 +10495,7 @@ SB_WORKSPACES_JS = """
 
   function wire() {
     const gb = tabsBrowser();
-    const button = document.getElementById("firegila-workspaces");
+    const button = document.getElementById("varanis-workspaces");
     if (!gb || !button) {
       return;
     }
@@ -10354,7 +10512,7 @@ SB_WORKSPACES_JS = """
     window.addEventListener("TabGroupExpand", onGroupChanged);
     button.addEventListener("wheel", onWheel, { passive: false });
 
-    const menu = document.getElementById("firegila-workspace-menu");
+    const menu = document.getElementById("varanis-workspace-menu");
     menu.addEventListener("popupshowing", () => {
       pinReveal();
       menu.style.setProperty(
@@ -10365,13 +10523,13 @@ SB_WORKSPACES_JS = """
     });
     menu.addEventListener("popuphidden", unpinReveal);
     document
-      .getElementById("firegila-workspace-new")
+      .getElementById("varanis-workspace-new")
       .addEventListener("command", () => openNamePanel("new"));
     document
-      .getElementById("firegila-workspace-rename")
+      .getElementById("varanis-workspace-rename")
       .addEventListener("command", () => openNamePanel("rename"));
     document
-      .getElementById("firegila-workspace-delete")
+      .getElementById("varanis-workspace-delete")
       .addEventListener("command", openDeletePanel);
 
     const name = nameElements();
@@ -10577,6 +10735,58 @@ NEWTAB_CSS = (
     + NEWTAB_PATTERN_CSS
 )
 
+# Dark surfaces use the inverted logo so the black badge does not disappear.
+ABOUT_DIALOG_LOGO_CSS = """
+@media not ((prefers-contrast) and (prefers-color-scheme: light)) {
+  #leftBox {
+    background-image: url("chrome://branding/content/about-logo-accent.svg");
+    -moz-context-properties: fill;
+    fill: #ffffff;
+    fill: AccentColor;
+  }
+}
+"""
+
+PRIVATE_LOGO_CSS = """
+/* Private browsing logo follows the accent color, with white as fallback. */
+.logo {
+  background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
+  -moz-context-properties: fill;
+  fill: #ffffff;
+  fill: AccentColor;
+}
+"""
+
+PROFILE_SELECTOR_LOGO_CSS = """
+@media (prefers-color-scheme: dark) {
+  .logo {
+    filter: invert(1);
+  }
+}
+"""
+
+PAGE_NAV_LOGO_CSS = """
+/* Settings, policies and other page navigation use the in-app logo. */
+.logo {
+  background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
+  -moz-context-properties: fill;
+  fill: #000000;
+  fill: AccentColor;
+}
+
+@media (prefers-color-scheme: dark) {
+  .logo {
+    fill: #ffffff;
+    fill: AccentColor;
+  }
+}
+
+:host-context([lwtheme-brighttext]) .logo {
+  fill: #ffffff;
+  fill: AccentColor;
+}
+"""
+
 # Default bookmarks ship Mozilla links that surface in the urlbar and add
 # noise. An empty folder keeps new profiles clean, added bookmarks still
 # suggest and sync normally.
@@ -10601,8 +10811,8 @@ DEFAULT_BOOKMARKS = """<!-- This Source Code Form is subject to the terms of the
 </html>
 """
 
-FIREGILA_SHORTCUTS_MJS = r"""/* Firegila shortcut editor. Lists common browser shortcuts and stores
- * overrides in firegila.shortcuts. */
+VARANIS_SHORTCUTS_MJS = r"""/* Varanis shortcut editor. Lists common browser shortcuts and stores
+ * overrides in varanis.shortcuts. */
 import { SettingGroupManager } from "chrome://browser/content/preferences/config/SettingGroupManager.mjs";
 
 const NAMED_KEYS = {
@@ -10669,13 +10879,13 @@ function captureBinding(event) {
   return { key: event.key, modifiers: mods };
 }
 
-class FiregilaShortcutsList extends HTMLElement {
+class VaranisShortcutsList extends HTMLElement {
   connectedCallback() {
     if (this._started) {
       return;
     }
     this._started = true;
-    this.classList.add("firegila-shortcuts");
+    this.classList.add("varanis-shortcuts");
     this.build();
   }
 
@@ -10691,52 +10901,52 @@ class FiregilaShortcutsList extends HTMLElement {
     const win = browserWindow();
     this.replaceChildren();
     const status = document.createElement("p");
-    status.className = "firegila-shortcuts-status";
+    status.className = "varanis-shortcuts-status";
     this.append(status);
 
-    if (!win?.FiregilaShortcuts) {
-      status.textContent = await this.message("firegila-shortcuts-no-window");
+    if (!win?.VaranisShortcuts) {
+      status.textContent = await this.message("varanis-shortcuts-no-window");
       return;
     }
 
-    status.textContent = await this.message("firegila-shortcuts-loading");
-    const entries = await win.FiregilaShortcuts.entries();
+    status.textContent = await this.message("varanis-shortcuts-loading");
+    const entries = await win.VaranisShortcuts.entries();
     status.remove();
 
     const description = document.createElement("p");
-    description.className = "firegila-shortcuts-description";
+    description.className = "varanis-shortcuts-description";
     description.textContent = await this.message(
-      "firegila-shortcuts-description"
+      "varanis-shortcuts-description"
     );
     this.append(description);
 
-    const empty = await this.message("firegila-shortcuts-empty");
-    const resetLabel = await this.message("firegila-shortcuts-reset");
-    const duplicateText = await this.message("firegila-shortcuts-duplicate");
-    const orText = await this.message("firegila-shortcuts-or");
+    const empty = await this.message("varanis-shortcuts-empty");
+    const resetLabel = await this.message("varanis-shortcuts-reset");
+    const duplicateText = await this.message("varanis-shortcuts-duplicate");
+    const orText = await this.message("varanis-shortcuts-or");
     const categoryLabels = {
-      tabs: await this.message("firegila-shortcuts-category-tabs"),
-      navigation: await this.message("firegila-shortcuts-category-navigation"),
-      page: await this.message("firegila-shortcuts-category-page"),
-      tools: await this.message("firegila-shortcuts-category-tools"),
-      window: await this.message("firegila-shortcuts-category-window"),
-      editing: await this.message("firegila-shortcuts-category-editing"),
+      tabs: await this.message("varanis-shortcuts-category-tabs"),
+      navigation: await this.message("varanis-shortcuts-category-navigation"),
+      page: await this.message("varanis-shortcuts-category-page"),
+      tools: await this.message("varanis-shortcuts-category-tools"),
+      window: await this.message("varanis-shortcuts-category-window"),
+      editing: await this.message("varanis-shortcuts-category-editing"),
     };
 
     const toolbar = document.createElement("div");
-    toolbar.className = "firegila-shortcuts-toolbar";
+    toolbar.className = "varanis-shortcuts-toolbar";
 
     const filter = document.createElement("moz-input-search");
-    filter.className = "firegila-shortcuts-filter";
-    filter.setAttribute("data-l10n-id", "firegila-shortcuts-filter");
+    filter.className = "varanis-shortcuts-filter";
+    filter.setAttribute("data-l10n-id", "varanis-shortcuts-filter");
     filter.setAttribute("data-l10n-attrs", "placeholder");
 
     const resetAll = document.createElement("button");
     resetAll.type = "button";
-    resetAll.className = "firegila-shortcuts-reset-all";
-    resetAll.textContent = await this.message("firegila-shortcuts-reset-all");
+    resetAll.className = "varanis-shortcuts-reset-all";
+    resetAll.textContent = await this.message("varanis-shortcuts-reset-all");
     resetAll.addEventListener("click", () => {
-      win.FiregilaShortcuts.resetAll();
+      win.VaranisShortcuts.resetAll();
       this.build();
     });
 
@@ -10744,10 +10954,10 @@ class FiregilaShortcutsList extends HTMLElement {
     this.append(toolbar);
 
     const list = document.createElement("div");
-    list.className = "firegila-shortcuts-list";
+    list.className = "varanis-shortcuts-list";
     const noResults = document.createElement("p");
-    noResults.className = "firegila-shortcuts-empty";
-    noResults.textContent = await this.message("firegila-shortcuts-no-results");
+    noResults.className = "varanis-shortcuts-empty";
+    noResults.textContent = await this.message("varanis-shortcuts-no-results");
     noResults.hidden = true;
 
     const groups = new Map();
@@ -10776,7 +10986,7 @@ class FiregilaShortcutsList extends HTMLElement {
       }
     }
 
-    const categories = win.FiregilaShortcuts.categories();
+    const categories = win.VaranisShortcuts.categories();
     const sections = [];
     for (const category of categories) {
       const rows = [...groups.values()]
@@ -10787,32 +10997,32 @@ class FiregilaShortcutsList extends HTMLElement {
       }
 
       const section = document.createElement("section");
-      section.className = "firegila-shortcuts-group";
+      section.className = "varanis-shortcuts-group";
       const heading = document.createElement("h3");
-      heading.className = "firegila-shortcuts-group-title";
+      heading.className = "varanis-shortcuts-group-title";
       heading.textContent = categoryLabels[category];
       section.append(heading);
 
       for (const group of rows) {
         const row = document.createElement("div");
-        row.className = "firegila-shortcut-row";
+        row.className = "varanis-shortcut-row";
 
         const label = document.createElement("span");
-        label.className = "firegila-shortcut-label";
+        label.className = "varanis-shortcut-label";
         label.textContent = group.label;
 
         const keys = document.createElement("span");
-        keys.className = "firegila-shortcut-keys";
+        keys.className = "varanis-shortcut-keys";
         const inputs = [];
         for (const [index, entry] of group.entries.entries()) {
           if (index > 0) {
             const or = document.createElement("span");
-            or.className = "firegila-shortcut-or";
+            or.className = "varanis-shortcut-or";
             or.textContent = orText;
             keys.append(or);
           }
           const input = document.createElement("input");
-          input.className = "firegila-shortcut-input";
+          input.className = "varanis-shortcut-input";
           input.type = "text";
           input.readOnly = true;
           input.autocomplete = "off";
@@ -10827,7 +11037,7 @@ class FiregilaShortcutsList extends HTMLElement {
 
         const reset = document.createElement("button");
         reset.type = "button";
-        reset.className = "firegila-shortcut-reset";
+        reset.className = "varanis-shortcut-reset";
         reset.textContent = resetLabel;
         reset.setAttribute("aria-label", `${resetLabel} ${group.label}`);
         const modified = () =>
@@ -10839,7 +11049,7 @@ class FiregilaShortcutsList extends HTMLElement {
         reset.hidden = !modified();
         reset.addEventListener("click", () => {
           for (const item of inputs) {
-            win.FiregilaShortcuts.reset(item.entry.id);
+            win.VaranisShortcuts.reset(item.entry.id);
           }
           this.build();
         });
@@ -10860,7 +11070,7 @@ class FiregilaShortcutsList extends HTMLElement {
             }
             event.preventDefault();
             event.stopPropagation();
-            const result = win.FiregilaShortcuts.set(item.entry.id, binding);
+            const result = win.VaranisShortcuts.set(item.entry.id, binding);
             item.input.dataset.shortcut = result.shortcut || "";
             item.input.value = result.shortcut || empty;
             item.input.classList.toggle("duplicate", !!result.duplicate);
@@ -10884,10 +11094,10 @@ class FiregilaShortcutsList extends HTMLElement {
       let visible = 0;
       for (const section of sections) {
         let sectionVisible = false;
-        for (const row of section.querySelectorAll(".firegila-shortcut-row")) {
+        for (const row of section.querySelectorAll(".varanis-shortcut-row")) {
           const label =
-            row.querySelector(".firegila-shortcut-label")?.textContent || "";
-          const keys = [...row.querySelectorAll(".firegila-shortcut-input")]
+            row.querySelector(".varanis-shortcut-label")?.textContent || "";
+          const keys = [...row.querySelectorAll(".varanis-shortcut-input")]
             .map(input => input.value)
             .join(" ");
           const match =
@@ -10906,11 +11116,11 @@ class FiregilaShortcutsList extends HTMLElement {
   }
 }
 
-customElements.define("firegila-shortcuts-list", FiregilaShortcutsList);
+customElements.define("varanis-shortcuts-list", VaranisShortcutsList);
 
 SettingGroupManager.registerGroups({
-  firegilaShortcuts: {
-    l10nId: "firegila-shortcuts-heading",
+  varanisShortcuts: {
+    l10nId: "varanis-shortcuts-heading",
     headingLevel: 2,
     items: [],
   },
@@ -10923,8 +11133,8 @@ function mountShortcutList() {
   if (!pane) {
     return false;
   }
-  if (!pane.querySelector("firegila-shortcuts-list")) {
-    const list = document.createElement("firegila-shortcuts-list");
+  if (!pane.querySelector("varanis-shortcuts-list")) {
+    const list = document.createElement("varanis-shortcuts-list");
     pane.append(list);
   }
   return true;
@@ -10940,7 +11150,7 @@ if (!mountShortcutList()) {
 }
 """
 
-FIREGILA_SHORTCUTS_CSS = """
+VARANIS_SHORTCUTS_CSS = """
 /* The new tab page has its own customization. The legacy Home content
  * section only shows the sponsor message in this build. */
 #homeContentsGroup {
@@ -10954,7 +11164,7 @@ FIREGILA_SHORTCUTS_CSS = """
   display: none !important;
 }
 
-.firegila-shortcuts {
+.varanis-shortcuts {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -10962,25 +11172,25 @@ FIREGILA_SHORTCUTS_CSS = """
   margin-block: 4px 12px;
 }
 
-.firegila-shortcuts-description,
-.firegila-shortcuts-status {
+.varanis-shortcuts-description,
+.varanis-shortcuts-status {
   margin: 0;
   color: var(--text-color-deemphasized);
 }
 
-.firegila-shortcuts-toolbar {
+.varanis-shortcuts-toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-block: 2px 4px;
 }
 
-.firegila-shortcuts-filter {
+.varanis-shortcuts-filter {
   flex: 1 1 auto;
   min-width: 12em;
 }
 
-.firegila-shortcuts-reset-all {
+.varanis-shortcuts-reset-all {
   flex: 0 0 auto;
   appearance: none;
   padding: 5px 12px;
@@ -10992,30 +11202,30 @@ FIREGILA_SHORTCUTS_CSS = """
   cursor: pointer;
 }
 
-.firegila-shortcuts-reset-all:hover {
+.varanis-shortcuts-reset-all:hover {
   background: var(--button-background-color-hover);
 }
 
-.firegila-shortcuts-list {
+.varanis-shortcuts-list {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.firegila-shortcuts-group {
+.varanis-shortcuts-group {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
 
-.firegila-shortcuts-group-title {
+.varanis-shortcuts-group-title {
   margin: 0 0 4px;
   color: var(--text-color);
   font-size: 1em;
   font-weight: 600;
 }
 
-.firegila-shortcut-row {
+.varanis-shortcut-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -11025,11 +11235,11 @@ FIREGILA_SHORTCUTS_CSS = """
   border-bottom: 1px solid var(--border-color);
 }
 
-.firegila-shortcuts-group .firegila-shortcut-row:last-child {
+.varanis-shortcuts-group .varanis-shortcut-row:last-child {
   border-bottom: 0;
 }
 
-.firegila-shortcut-label {
+.varanis-shortcut-label {
   min-width: 0;
   overflow: hidden;
   color: var(--text-color);
@@ -11037,7 +11247,7 @@ FIREGILA_SHORTCUTS_CSS = """
   white-space: nowrap;
 }
 
-.firegila-shortcut-keys {
+.varanis-shortcut-keys {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -11045,12 +11255,12 @@ FIREGILA_SHORTCUTS_CSS = """
   flex-wrap: wrap;
 }
 
-.firegila-shortcut-or {
+.varanis-shortcut-or {
   color: var(--text-color-deemphasized);
   font-size: 0.9em;
 }
 
-.firegila-shortcut-input {
+.varanis-shortcut-input {
   box-sizing: border-box;
   inline-size: 9.5em;
   padding: 3px 8px;
@@ -11063,16 +11273,16 @@ FIREGILA_SHORTCUTS_CSS = """
   text-align: center;
 }
 
-.firegila-shortcut-input:focus {
+.varanis-shortcut-input:focus {
   outline: 2px solid var(--focus-outline-color);
   outline-offset: 1px;
 }
 
-.firegila-shortcut-input.duplicate {
+.varanis-shortcut-input.duplicate {
   border-color: var(--text-color-error);
 }
 
-.firegila-shortcut-reset {
+.varanis-shortcut-reset {
   appearance: none;
   padding: 0;
   border: 0;
@@ -11082,15 +11292,15 @@ FIREGILA_SHORTCUTS_CSS = """
   cursor: pointer;
 }
 
-.firegila-shortcut-reset:hover {
+.varanis-shortcut-reset:hover {
   text-decoration: underline;
 }
 
-.firegila-shortcut-reset[hidden] {
+.varanis-shortcut-reset[hidden] {
   display: none;
 }
 
-.firegila-shortcuts-empty {
+.varanis-shortcuts-empty {
   margin: 8px 0;
   color: var(--text-color-deemphasized);
 }
@@ -11100,15 +11310,15 @@ SB_BOOKMARKS_JS = """
 // Bookmarks. One visible Bookmarks folder, one flat Shortcuts folder, and
 // the New Tab pinned cache kept in step with the Shortcuts folder.
 (function () {
-  const CONTAINER_PREF = "firegila.bookmarks.container";
-  const BOOKMARKS_PREF = "firegila.bookmarks.folder";
-  const SHORTCUTS_PREF = "firegila.bookmarks.shortcuts";
-  const MIGRATION_PREF = "firegila.migration.bookmarks.v1";
+  const CONTAINER_PREF = "varanis.bookmarks.container";
+  const BOOKMARKS_PREF = "varanis.bookmarks.folder";
+  const SHORTCUTS_PREF = "varanis.bookmarks.shortcuts";
+  const MIGRATION_PREF = "varanis.migration.bookmarks.v1";
   const PINNED_PREF = "browser.newtabpage.pinned";
-  const SHORTCUTS_CHANGED = "firegila-shortcuts-changed";
+  const SHORTCUTS_CHANGED = "varanis-shortcuts-changed";
   const BOOKMARKS_TITLE = "Bookmarks";
   const SHORTCUTS_TITLE = "Shortcuts";
-  const CONTAINER_TITLE = "Firegila Bookmarks";
+  const CONTAINER_TITLE = "Varanis Bookmarks";
   const { PlacesUtils } = ChromeUtils.importESModule(
     "resource://gre/modules/PlacesUtils.sys.mjs"
   );
@@ -11370,7 +11580,7 @@ SB_BOOKMARKS_JS = """
     readyResolve();
   }
 
-  window.FiregilaBookmarks = {
+  window.VaranisBookmarks = {
     ready,
     get bookmarksGuid() {
       return bookmarksGuid;
@@ -11390,13 +11600,13 @@ SB_BOOKMARKS_JS = """
     "command",
     event => {
       if (event.target.id === "panelMenu_bookmarksFolder") {
-        window.FiregilaBookmarks.openFolder("bookmarks");
+        window.VaranisBookmarks.openFolder("bookmarks");
       } else if (event.target.id === "panelMenu_shortcutsFolder") {
-        window.FiregilaBookmarks.openFolder("shortcuts");
-      } else if (event.target.id === "firegilaBookmarksMenuFolder") {
-        window.FiregilaBookmarks.openFolder("bookmarks");
-      } else if (event.target.id === "firegilaShortcutsMenuFolder") {
-        window.FiregilaBookmarks.openFolder("shortcuts");
+        window.VaranisBookmarks.openFolder("shortcuts");
+      } else if (event.target.id === "varanisBookmarksMenuFolder") {
+        window.VaranisBookmarks.openFolder("bookmarks");
+      } else if (event.target.id === "varanisShortcutsMenuFolder") {
+        window.VaranisBookmarks.openFolder("shortcuts");
       }
     },
     true
@@ -11404,7 +11614,7 @@ SB_BOOKMARKS_JS = """
 
   function startBookmarks() {
     init().catch(error => {
-      console.error("Firegila bookmarks:", error);
+      console.error("Varanis bookmarks:", error);
       readyResolve();
     });
   }
@@ -11421,28 +11631,28 @@ SB_BOOKMARKS_JS = """
 })();
 """
 
-FIREGILA_APP_JS = """
-// Firegila app window install entry.
-window.FiregilaInstallApp = async function () {
+VARANIS_APP_JS = """
+// Varanis app window install entry.
+window.VaranisInstallApp = async function () {
   const { TaskbarTabs } = ChromeUtils.importESModule(
     "resource:///modules/taskbartabs/TaskbarTabs.sys.mjs"
   );
   try {
     await TaskbarTabs.moveTabIntoTaskbarTab(gBrowser.selectedTab);
   } catch (e) {
-    console.error("Firegila: app window install failed", e);
+    console.error("Varanis: app window install failed", e);
   }
 };
 
 window.addEventListener("load", () => {
-  const command = document.getElementById("firegila-install-app");
+  const command = document.getElementById("varanis-install-app");
   const button = document.getElementById("taskbar-tabs-button");
   const popup = document.getElementById("appMenu-popup");
   if (!command) {
     return;
   }
   command.addEventListener("command", () => {
-    window.FiregilaInstallApp();
+    window.VaranisInstallApp();
   });
   const update = () => {
     const item = document.getElementById("appMenu-install-app");
@@ -11461,8 +11671,8 @@ window.addEventListener("load", () => {
 });
 """
 
-FIREGILA_TABDRAG_JS = r"""
-// Firegila tab drag.
+VARANIS_TABDRAG_JS = r"""
+// Varanis tab drag.
 // Native DnD stays as the transport. This controller owns the drag image,
 // the placeholder, hit testing, group targets and window drops.
 (function () {
@@ -11481,6 +11691,20 @@ FIREGILA_TABDRAG_JS = r"""
   function isTabDrag(event) {
     const types = event.dataTransfer?.types;
     return !!types && Array.from(types).includes(TAB_DROP_TYPE);
+  }
+
+  function isExternalDrag(event) {
+    const types = event.dataTransfer?.types;
+    if (!types) {
+      return false;
+    }
+    const list = Array.from(types);
+    return (
+      !list.includes(TAB_DROP_TYPE) &&
+      (list.includes("text/uri-list") ||
+        list.includes("text/plain") ||
+        list.includes("text/x-moz-url"))
+    );
   }
 
   function draggedElement(event) {
@@ -11605,7 +11829,7 @@ FIREGILA_TABDRAG_JS = r"""
     }
   }
 
-  class FiregilaTabDragController {
+  class VaranisTabDragController {
     constructor(win) {
       this.win = win;
       this.doc = win.document;
@@ -11715,7 +11939,7 @@ FIREGILA_TABDRAG_JS = r"""
       try {
         this.startMove(element, event, moving);
       } catch (e) {
-        console.error("Firegila tab drag:", e);
+        console.error("Varanis tab drag:", e);
         this.cleanup();
       }
     }
@@ -11879,6 +12103,232 @@ FIREGILA_TABDRAG_JS = r"""
       this.watch();
     }
 
+    startExternal(event) {
+      if (this.active) {
+        this.cleanup();
+      }
+      this.active = true;
+      this.mode = "external";
+      this.tab = null;
+      this.movingElements = [];
+      this.movingCount = 0;
+      this.primaryTab = null;
+      this.movingGroup = null;
+      this.movingPinned = false;
+      this.pinned = false;
+      this.groupDragLabel = null;
+      this.splitDrag = false;
+      this.dt = event.dataTransfer;
+      this.sourceWindow = null;
+      this.tabContainerCache = this.tabContainer();
+      this.vertical = this.tabContainerCache.verticalMode;
+      this.grid = false;
+      this.elements = Array.from(
+        this.tabContainerCache.dragAndDropElements
+      ).filter(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+      this.sourceIndex = -1;
+      this.block = false;
+      this.placeholderFull = true;
+      this.shifts = new Map();
+      this.insertIndex = this.win.gBrowser.pinnedTabCount;
+      this.pendingIndex = null;
+      this.pendingCount = 0;
+      this.groupCandidate = null;
+      this.groupEl = null;
+      this.groupActive = false;
+      this.groupDwellItem = null;
+      this.gridTarget = null;
+      this.detachPending = false;
+      this.handled = false;
+      this.root.setAttribute("fg-external-tab-drag", "");
+      this.tabContainerElement().getBoundingClientRect();
+      this.buildGeometry();
+      this.createPlaceholder();
+      this.setPointer(event);
+      this.updateExternalVisuals(this.inStrip(this.pointerX, this.pointerY));
+      this.watch();
+    }
+
+    onExternalDragOver(event) {
+      if (!this.active || this.mode !== "external") {
+        this.startExternal(event);
+      }
+      this.setPointer(event);
+      if (!this.inStrip(this.pointerX, this.pointerY)) {
+        this.updateExternalVisuals(false);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        event.dataTransfer.dropEffect = "copy";
+      } catch (e) {}
+      this.updateExternalVisuals(true);
+    }
+
+    updateExternalVisuals(overStrip) {
+      if (!this.active || this.mode !== "external") {
+        return;
+      }
+      if (!overStrip) {
+        this.hidePlaceholder();
+        this.clearShifts();
+        return;
+      }
+      const index = this.computeExternalIndex();
+      this.insertIndex = index;
+      this.applyLayout(index);
+      this.showPlaceholder();
+      this.positionPlaceholder(index);
+      this.ensurePlaceholderVisible(index);
+      this.ensureAutoScroll();
+    }
+
+    computeExternalIndex() {
+      const others = this.others();
+      const vertical = this.vertical;
+      const coordinate = vertical ? this.pointerY : this.pointerX;
+      let next = others.length;
+      for (let i = 0; i < others.length; i++) {
+        const item = others[i];
+        const shift = this.shifts.get(item.shiftEl) || 0;
+        const start = item.start + shift;
+        const middle = start + item.size / 2;
+        if (coordinate < middle) {
+          next = i;
+          break;
+        }
+      }
+      return Math.max(next, this.win.gBrowser.pinnedTabCount);
+    }
+
+    commitExternalDrop(event) {
+      if (!this.active || this.mode !== "external") {
+        return;
+      }
+      if (this.placeholder?.hidden) {
+        this.cleanup();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        event.dataTransfer.dropEffect = "copy";
+      } catch (e) {}
+
+      const types = Array.from(event.dataTransfer.types || []);
+      const plainOnly =
+        !types.includes("text/uri-list") &&
+        !types.includes("text/x-moz-url") &&
+        !event.dataTransfer.files.length;
+      let links = [];
+      if (!plainOnly) {
+        try {
+          links = Services.droppedLinkHandler.dropLinks(event, true);
+        } catch (e) {}
+      }
+      let urls = links
+        .map(link => link.url)
+        .filter(url => typeof url === "string" && url.length);
+      let searchText = "";
+      if (!urls.length) {
+        const raw = (
+          event.dataTransfer.getData("text/uri-list") ||
+          event.dataTransfer.getData("text/plain") ||
+          ""
+        )
+          .replace(/\s+/g, " ")
+          .trim();
+        if (raw && !/^\s*(javascript|data):/i.test(raw)) {
+          const flags =
+            Ci.nsIURIFixup.FIXUP_FLAG_FIX_SCHEME_TYPOS |
+            Ci.nsIURIFixup.FIXUP_FLAG_ALLOW_KEYWORD_LOOKUP;
+          let info = null;
+          try {
+            info = Services.uriFixup.getFixupURIInfo(raw, flags);
+          } catch (e) {}
+          if (info?.fixedURI && !info.keywordProviderId) {
+            urls = [info.fixedURI.spec];
+          } else {
+            searchText = raw;
+          }
+        }
+      }
+      if (!urls.length && searchText) {
+        urls = [searchText];
+      }
+      if (!urls.length) {
+        this.cleanup();
+        return;
+      }
+      let inBackground = Services.prefs.getBoolPref(
+        "browser.tabs.loadInBackground"
+      );
+      if (event.shiftKey) {
+        inBackground = !inBackground;
+      }
+      const gb = this.win.gBrowser;
+      const stockElements = Array.from(gb.tabContainer.dragAndDropElements);
+      const target = this.items[this.insertIndex]?.element || null;
+      const lastVisible = this.items.at(-1)?.element || null;
+      let index = target
+        ? stockElements.indexOf(target)
+        : lastVisible
+          ? stockElements.indexOf(lastVisible) + 1
+          : stockElements.length;
+      if (index < 0) {
+        index = stockElements.length;
+      }
+      if (index < gb.pinnedTabCount) {
+        index = gb.pinnedTabCount;
+      }
+      const nextItem = stockElements[index];
+      const tabGroup = isTab(nextItem) && nextItem.group;
+      const userContextId =
+        gb.selectedTab?.getAttribute("usercontextid") || 0;
+      let policyContainer;
+      let triggeringPrincipal;
+      try {
+        policyContainer =
+          Services.droppedLinkHandler.getPolicyContainer(event);
+        triggeringPrincipal =
+          Services.droppedLinkHandler.getTriggeringPrincipal(event);
+      } catch (e) {}
+      if (!triggeringPrincipal) {
+        triggeringPrincipal =
+          Services.scriptSecurityManager.getSystemPrincipal();
+      }
+      this.cleanup();
+      (async () => {
+        if (
+          urls.length >=
+          Services.prefs.getIntPref("browser.tabs.maxOpenBeforeWarn")
+        ) {
+          const answer =
+            await gb.OpenInTabsUtils.promiseConfirmOpenInTabs(
+              urls.length,
+              this.win
+            );
+          if (!answer) {
+            return;
+          }
+        }
+        gb.loadTabs(urls, {
+          inBackground,
+          replace: false,
+          allowThirdPartyFixup: true,
+          elementIndex: index,
+          tabGroup: tabGroup || null,
+          userContextId,
+          triggeringPrincipal,
+          policyContainer,
+        });
+      })();
+    }
+
     tabContainerElement() {
       return this.tabContainerCache || this.tabContainer();
     }
@@ -11921,7 +12371,7 @@ FIREGILA_TABDRAG_JS = r"""
         };
       });
       this.items = items;
-      const primaryRect = this.tab.getBoundingClientRect();
+      const primaryRect = this.tab ? this.tab.getBoundingClientRect() : null;
       const first = this.movingElements[0] || this.tab;
 
       if (this.mode === "move") {
@@ -11956,7 +12406,15 @@ FIREGILA_TABDRAG_JS = r"""
           ) ||
           tabs.find(matches) ||
           tabs[0];
-        const sampleRect = sample ? sample.rect : primaryRect;
+        const scrollBox = this.tabContainerCache.arrowScrollbox.getBoundingClientRect();
+        const fallbackSize = vertical ? 34 : Math.min(160, scrollBox.width);
+        const fallbackRect = {
+          left: scrollBox.left,
+          top: scrollBox.top,
+          width: vertical ? scrollBox.width : fallbackSize,
+          height: vertical ? fallbackSize : scrollBox.height,
+        };
+        const sampleRect = sample ? sample.rect : primaryRect || fallbackRect;
         const sampleBackground = sample
           ? sample.element.querySelector(".tab-background")
           : null;
@@ -11980,9 +12438,13 @@ FIREGILA_TABDRAG_JS = r"""
         return;
       }
       const placeholder = this.doc.createElementNS(XHTML, "div");
-      placeholder.id = "firegila-tab-drop-placeholder";
+      placeholder.id = "varanis-tab-drop-placeholder";
       placeholder.setAttribute("aria-hidden", "true");
       placeholder.hidden = true;
+      placeholder.style.setProperty(
+        "--fg-tab-drag-motion",
+        this.vertical ? "100ms" : "140ms"
+      );
       this.root.appendChild(placeholder);
       this.placeholder = placeholder;
     }
@@ -12001,13 +12463,13 @@ FIREGILA_TABDRAG_JS = r"""
       const bgStyle = getComputedStyle(background || visual || this.tab);
       const colorStyle = getComputedStyle(visual || this.tab);
       const image = this.doc.createElementNS(XHTML, "div");
-      image.className = "firegila-tab-drag-image";
+      image.className = "varanis-tab-drag-image";
       image.setAttribute("aria-hidden", "true");
       image.style.width = `${Math.round(rect.width)}px`;
       image.style.height = `${Math.round(rect.height)}px`;
 
       const surface = this.doc.createElementNS(XHTML, "div");
-      surface.className = "firegila-tab-drag-surface";
+      surface.className = "varanis-tab-drag-surface";
       surface.style.left = `${Math.round(bgRect.left - rect.left)}px`;
       surface.style.top = `${Math.round(bgRect.top - rect.top)}px`;
       surface.style.width = `${Math.round(bgRect.width)}px`;
@@ -12021,16 +12483,22 @@ FIREGILA_TABDRAG_JS = r"""
 
       if (visual) {
         const icon = this.doc.createElementNS(XHTML, "img");
-        icon.className = "firegila-tab-drag-icon";
+        icon.className = "varanis-tab-drag-icon";
         icon.src =
           visual.getAttribute("image") ||
           this.win.gBrowser.getIcon(visual) ||
-          "chrome://branding/content/icon32.png";
+          "chrome://branding/content/favicon.svg";
+        if (
+          icon.src.includes("favicon.svg") &&
+          this.win.matchMedia("(prefers-color-scheme: dark)").matches
+        ) {
+          icon.style.filter = "invert(1)";
+        }
         surface.appendChild(icon);
       }
 
       const label = this.doc.createElementNS(XHTML, "span");
-      label.className = "firegila-tab-drag-label";
+      label.className = "varanis-tab-drag-label";
       if (visual) {
         label.textContent = visual.getAttribute("label") || "";
       } else if (isGroupLabel(this.tab)) {
@@ -12057,7 +12525,7 @@ FIREGILA_TABDRAG_JS = r"""
               : "";
         if (count) {
           const badge = this.doc.createElementNS(XHTML, "span");
-          badge.className = "firegila-tab-drag-badge";
+          badge.className = "varanis-tab-drag-badge";
           badge.textContent = count;
           surface.appendChild(badge);
         }
@@ -12085,7 +12553,7 @@ FIREGILA_TABDRAG_JS = r"""
       try {
         this.dt.setDragImage(native, 0, 0);
       } catch (e) {
-        console.error("Firegila tab drag image:", e);
+        console.error("Varanis tab drag image:", e);
       }
     }
 
@@ -12133,7 +12601,7 @@ FIREGILA_TABDRAG_JS = r"""
       if (this.mode !== "target" || this.dragImage) {
         return;
       }
-      const source = this.sourceWindow?.FiregilaTabDrag?.dragImage;
+      const source = this.sourceWindow?.VaranisTabDrag?.dragImage;
       if (!source) {
         return;
       }
@@ -12154,14 +12622,14 @@ FIREGILA_TABDRAG_JS = r"""
         return;
       }
       const shield = this.doc.createElementNS(XHTML, "div");
-      shield.id = "firegila-tab-drag-shield";
+      shield.id = "varanis-tab-drag-shield";
       shield.setAttribute("aria-hidden", "true");
       shield.style.left = `${rect.left}px`;
       shield.style.top = `${rect.top}px`;
       shield.style.width = `${rect.width}px`;
       shield.style.height = `${rect.height}px`;
       const hint = this.doc.createElementNS(XHTML, "div");
-      hint.className = "firegila-tab-drag-hint";
+      hint.className = "varanis-tab-drag-hint";
       hint.hidden = true;
       hint.textContent =
         this.mode === "target" ? "Move to this window" : "New window";
@@ -12283,11 +12751,18 @@ FIREGILA_TABDRAG_JS = r"""
         return false;
       }
       const target = event.target;
-      return !!target?.closest?.("#firegila-tab-dropzones");
+      return !!target?.closest?.("#varanis-tab-dropzones");
     }
 
     onWindowDragEnter(event) {
-      if (!isTabDrag(event) || this.root.hasAttribute("taskbartab")) {
+      if (this.root.hasAttribute("taskbartab")) {
+        return;
+      }
+      if (isExternalDrag(event)) {
+        this.onExternalDragOver(event);
+        return;
+      }
+      if (!isTabDrag(event)) {
         return;
       }
       if (!this.active) {
@@ -12310,7 +12785,7 @@ FIREGILA_TABDRAG_JS = r"""
         try {
           this.startTarget(element, event);
         } catch (e) {
-          console.error("Firegila tab drag:", e);
+          console.error("Varanis tab drag:", e);
           this.cleanup();
           return;
         }
@@ -12319,6 +12794,10 @@ FIREGILA_TABDRAG_JS = r"""
     }
 
     onWindowDragOver(event) {
+      if (isExternalDrag(event)) {
+        this.onExternalDragOver(event);
+        return;
+      }
       if (!isTabDrag(event)) {
         return;
       }
@@ -12364,7 +12843,14 @@ FIREGILA_TABDRAG_JS = r"""
     }
 
     onWindowDragLeave(event) {
-      if (!isTabDrag(event) || event.relatedTarget) {
+      if (event.relatedTarget) {
+        return;
+      }
+      if (this.mode === "external") {
+        this.cleanup();
+        return;
+      }
+      if (!isTabDrag(event)) {
         return;
       }
       if (this.dragImage) {
@@ -12388,7 +12874,7 @@ FIREGILA_TABDRAG_JS = r"""
         return;
       }
       if (this.inTabDropZone(event) || this.inToolbarDropTarget(event)) {
-        this.tab._dragData.firegilaHandled = true;
+        this.tab._dragData.varanisHandled = true;
         this.handled = true;
         this.win.setTimeout(() => {
           if (this.active) {
@@ -12399,6 +12885,10 @@ FIREGILA_TABDRAG_JS = r"""
     }
 
     onWindowDrop(event) {
+      if (this.mode === "external") {
+        this.commitExternalDrop(event);
+        return;
+      }
       if (!this.active || !isTabDrag(event)) {
         return;
       }
@@ -12795,7 +13285,7 @@ FIREGILA_TABDRAG_JS = r"""
       let changed = false;
       if (!this.spacer) {
         const spacer = this.doc.createElementNS(XHTML, "div");
-        spacer.className = "firegila-tab-drag-spacer";
+        spacer.className = "varanis-tab-drag-spacer";
         spacer.setAttribute("aria-hidden", "true");
         this.spacer = spacer;
         changed = true;
@@ -13131,6 +13621,67 @@ FIREGILA_TABDRAG_JS = r"""
       }, 300);
     }
 
+    captureSettle() {
+      const before = new Map();
+      for (const item of this.items) {
+        const element = item.element;
+        if (!element?.isConnected) {
+          continue;
+        }
+        const rect = element.getBoundingClientRect();
+        if (!rect.width && !rect.height) {
+          continue;
+        }
+        before.set(element, rect);
+      }
+      if (this.tab?.isConnected) {
+        const source =
+          this.dragImage?.getBoundingClientRect() ||
+          this.tab.getBoundingClientRect();
+        before.set(this.tab, source);
+      }
+      return { before, primary: this.tab, vertical: this.vertical };
+    }
+
+    settle(snapshot) {
+      if (
+        !snapshot ||
+        this.win.gReduceMotion ||
+        this.win.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        return;
+      }
+      const duration = snapshot.vertical ? 100 : 140;
+      for (const [element, beforeRect] of snapshot.before) {
+        if (!element.isConnected) {
+          continue;
+        }
+        const after = element.getBoundingClientRect();
+        const dx =
+          beforeRect.left +
+          beforeRect.width / 2 -
+          (after.left + after.width / 2);
+        const dy =
+          beforeRect.top +
+          beforeRect.height / 2 -
+          (after.top + after.height / 2);
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+          continue;
+        }
+        element.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px)` },
+            { transform: "translate(0, 0)" },
+          ],
+          {
+            duration,
+            easing: "cubic-bezier(0.2, 0, 0, 1)",
+            fill: "none",
+          }
+        );
+      }
+    }
+
     commitMove() {
       if (!this.active || this.mode !== "move") {
         return;
@@ -13147,6 +13698,7 @@ FIREGILA_TABDRAG_JS = r"""
       const index = this.insertIndex;
       const moving = this.movingElements;
       const gb = this.win.gBrowser;
+      const snapshot = this.captureSettle();
       const singleTab =
         moving.length === 1 && isTab(moving[0]) ? moving[0] : null;
       let unpin = false;
@@ -13176,12 +13728,13 @@ FIREGILA_TABDRAG_JS = r"""
       } else if (others.length) {
         gb.moveTabsAfter(moving, others[others.length - 1].element);
       }
-      this.finishHandled();
+      this.finishHandled(snapshot);
     }
 
     commitGrid() {
       const tab = this.tab;
       const gb = this.win.gBrowser;
+      const snapshot = this.captureSettle();
       const target = this.items.find(
         item => item.index === this.insertIndex
       );
@@ -13195,7 +13748,7 @@ FIREGILA_TABDRAG_JS = r"""
           gb.moveTabsAfter([tab], lastPinned.element);
         }
       }
-      this.finishHandled();
+      this.finishHandled(snapshot);
     }
 
     commitGroup() {
@@ -13203,6 +13756,7 @@ FIREGILA_TABDRAG_JS = r"""
         this.finishHandled();
         return;
       }
+      const snapshot = this.captureSettle();
       const moving = this.movingElements;
       const target = this.groupEl;
       const gb = this.win.gBrowser;
@@ -13222,15 +13776,16 @@ FIREGILA_TABDRAG_JS = r"""
           telemetryUserCreateSource: "drag",
         });
       }
-      this.finishHandled();
+      this.finishHandled(snapshot);
     }
 
-    finishHandled() {
+    finishHandled(snapshot = null) {
       this.handled = true;
       if (this.tab?._dragData) {
-        this.tab._dragData.firegilaHandled = true;
+        this.tab._dragData.varanisHandled = true;
       }
       this.cleanup();
+      this.settle(snapshot);
     }
 
     prepareDetach() {
@@ -13238,7 +13793,7 @@ FIREGILA_TABDRAG_JS = r"""
         return;
       }
       if (this.tab?._dragData) {
-        this.tab._dragData.firegilaDetach = true;
+        this.tab._dragData.varanisDetach = true;
       }
       this.detachPending = true;
       this.cleanup();
@@ -13270,7 +13825,7 @@ FIREGILA_TABDRAG_JS = r"""
               : { elementIndex: gb.tabs.length }
           );
         } catch (e) {
-          console.error("Firegila tab drag adopt group:", e);
+          console.error("Varanis tab drag adopt group:", e);
         }
       } else {
         let index = target ? target.elementIndex : gb.tabs.length;
@@ -13297,7 +13852,7 @@ FIREGILA_TABDRAG_JS = r"""
               }
             }
           } catch (e) {
-            console.error("Firegila tab drag adopt:", e);
+            console.error("Varanis tab drag adopt:", e);
           }
         }
         if (adopted.length && this.groupActive && this.groupEl) {
@@ -13325,7 +13880,7 @@ FIREGILA_TABDRAG_JS = r"""
         }
       }
       if (primary._dragData) {
-        primary._dragData.firegilaHandled = true;
+        primary._dragData.varanisHandled = true;
       }
       this.win.focus();
       this.finishHandled();
@@ -13333,6 +13888,7 @@ FIREGILA_TABDRAG_JS = r"""
 
     cleanup() {
       this.root.removeAttribute("fg-target-drag");
+      this.root.removeAttribute("fg-external-tab-drag");
       if (!this.active && !this.placeholder && !this.shield && !this.dragImage) {
         return;
       }
@@ -13432,8 +13988,8 @@ FIREGILA_TABDRAG_JS = r"""
   window.addEventListener(
     "load",
     () => {
-      if (!window.FiregilaTabDrag) {
-        window.FiregilaTabDrag = new FiregilaTabDragController(window);
+      if (!window.VaranisTabDrag) {
+        window.VaranisTabDrag = new VaranisTabDragController(window);
       }
     },
     { once: true }
@@ -13526,8 +14082,8 @@ COMPACT_APP_CSS = """
   #TabsToolbar,
   #tabbrowser-tabs,
   #vertical-tabs-container,
-  #firegila-tabs-sensor,
-  #firegila-tabs-slot,
+  #varanis-tabs-sensor,
+  #varanis-tabs-slot,
   #sidebar-container,
   #sidebar-box,
   #sidebar-splitter,
@@ -13557,31 +14113,31 @@ COMPACT_APP_CSS = """
   border: 0 !important;
 }
 
-/* Firegila compact app window. Taskbar Tabs hides the tab strip. Keep the
+/* Varanis compact app window. Taskbar Tabs hides the tab strip. Keep the
  * identity chip and the app action, hide the URL text until Ctrl+L. The title
  * is centered over the whole nav bar, not over the free space after the
  * identity chip. */
-:root[taskbartab][firegila-compact-app] #urlbar-container,
-:root[taskbartab][firegila-compact-app] #urlbar {
+:root[taskbartab][varanis-compact-app] #urlbar-container,
+:root[taskbartab][varanis-compact-app] #urlbar {
   --urlbar-container-min-width: 0;
   min-width: 0;
 }
 
-:root[taskbartab][firegila-compact-app] #nav-bar,
-:root[taskbartab][firegila-compact-app] #navigator-toolbox {
+:root[taskbartab][varanis-compact-app] #nav-bar,
+:root[taskbartab][varanis-compact-app] #navigator-toolbox {
   min-height: 40px;
 }
 
-:root[taskbartab][firegila-compact-app] #nav-bar {
+:root[taskbartab][varanis-compact-app] #nav-bar {
   padding-inline: 8px;
   gap: 8px;
 }
 
-:root[taskbartab][firegila-compact-app] #nav-bar-customization-target {
+:root[taskbartab][varanis-compact-app] #nav-bar-customization-target {
   gap: 8px;
 }
 
-:root[taskbartab][firegila-compact-app] #urlbar-container {
+:root[taskbartab][varanis-compact-app] #urlbar-container {
   flex: 0 0 auto;
   box-sizing: border-box;
   width: 32px;
@@ -13592,7 +14148,7 @@ COMPACT_APP_CSS = """
   align-self: center;
 }
 
-:root[taskbartab][firegila-compact-app] #urlbar {
+:root[taskbartab][varanis-compact-app] #urlbar {
   box-sizing: border-box;
   width: 32px;
   min-height: 32px;
@@ -13601,8 +14157,8 @@ COMPACT_APP_CSS = """
   padding: 0 !important;
 }
 
-:root[taskbartab][firegila-compact-app] #remote-control-box,
-:root[taskbartab][firegila-compact-app] #page-action-buttons {
+:root[taskbartab][varanis-compact-app] #remote-control-box,
+:root[taskbartab][varanis-compact-app] #page-action-buttons {
   display: none !important;
 }
 
@@ -13610,15 +14166,15 @@ COMPACT_APP_CSS = """
  * site identity on this ESR base. The identity and permission boxes are empty
  * in compact mode, and the permission sliders would add a second icon to the
  * 40px app bar. Permissions stay in the identity popup. */
-:root[taskbartab][firegila-compact-app] #identity-box,
-:root[taskbartab][firegila-compact-app] #identity-icon-box,
-:root[taskbartab][firegila-compact-app] #identity-permission-box,
-:root[taskbartab][firegila-compact-app] #tracking-protection-icon-container,
-:root[taskbartab][firegila-compact-app] #notification-popup-box {
+:root[taskbartab][varanis-compact-app] #identity-box,
+:root[taskbartab][varanis-compact-app] #identity-icon-box,
+:root[taskbartab][varanis-compact-app] #identity-permission-box,
+:root[taskbartab][varanis-compact-app] #tracking-protection-icon-container,
+:root[taskbartab][varanis-compact-app] #notification-popup-box {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #trust-icon-container {
+:root[taskbartab][varanis-compact-app] #trust-icon-container {
   box-sizing: border-box;
   width: 32px;
   height: 32px;
@@ -13633,92 +14189,92 @@ COMPACT_APP_CSS = """
   box-shadow: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #trust-icon-container:hover {
+:root[taskbartab][varanis-compact-app] #trust-icon-container:hover {
   background-color: color-mix(in srgb, currentColor 14%, transparent) !important;
 }
 
-:root[taskbartab][firegila-compact-app] #trust-icon-container:active {
+:root[taskbartab][varanis-compact-app] #trust-icon-container:active {
   background-color: color-mix(in srgb, currentColor 22%, transparent) !important;
 }
 
-:root[taskbartab][firegila-compact-app] #trust-icon-container:focus-visible {
+:root[taskbartab][varanis-compact-app] #trust-icon-container:focus-visible {
   outline: 2px solid AccentColor;
   outline-offset: -2px;
 }
 
-:root[taskbartab][firegila-compact-app] #trust-label {
+:root[taskbartab][varanis-compact-app] #trust-label {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #firegila-app-toolbar-space {
+:root[taskbartab][varanis-compact-app] #varanis-app-toolbar-space {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-:root[taskbartab][firegila-compact-app][firegila-urlbar="open"] #firegila-app-toolbar-space {
+:root[taskbartab][varanis-compact-app][varanis-urlbar="open"] #varanis-app-toolbar-space {
   display: none;
 }
 
-:root[taskbartab][firegila-compact-app] #customizableui-special-spring1 {
+:root[taskbartab][varanis-compact-app] #customizableui-special-spring1 {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #customizableui-special-spring2 {
+:root[taskbartab][varanis-compact-app] #customizableui-special-spring2 {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #downloads-button,
-:root[taskbartab][firegila-compact-app] #ublock0_raymondhill_net-browser-action,
-:root[taskbartab][firegila-compact-app] #unified-extensions-button {
+:root[taskbartab][varanis-compact-app] #downloads-button,
+:root[taskbartab][varanis-compact-app] #ublock0_raymondhill_net-browser-action,
+:root[taskbartab][varanis-compact-app] #unified-extensions-button {
   margin-inline-start: auto;
 }
 
-:root[taskbartab][firegila-compact-app]:not([firegila-urlbar="open"]) #urlbar,
-:root[taskbartab][firegila-compact-app]:not([firegila-urlbar="open"]) #urlbar-background {
+:root[taskbartab][varanis-compact-app]:not([varanis-urlbar="open"]) #urlbar,
+:root[taskbartab][varanis-compact-app]:not([varanis-urlbar="open"]) #urlbar-background {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #unified-extensions-button {
+:root[taskbartab][varanis-compact-app] #unified-extensions-button {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] .titlebar-spacer[type="post-tabs"] {
+:root[taskbartab][varanis-compact-app] .titlebar-spacer[type="post-tabs"] {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #urlbar-input,
-:root[taskbartab][firegila-compact-app] #urlbar-go-button,
-:root[taskbartab][firegila-compact-app] #urlbar-searchmode-switcher,
-:root[taskbartab][firegila-compact-app] #page-action-buttons > :not(#taskbar-tabs-button) {
+:root[taskbartab][varanis-compact-app] #urlbar-input,
+:root[taskbartab][varanis-compact-app] #urlbar-go-button,
+:root[taskbartab][varanis-compact-app] #urlbar-searchmode-switcher,
+:root[taskbartab][varanis-compact-app] #page-action-buttons > :not(#taskbar-tabs-button) {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app] #home-button,
-:root[taskbartab][firegila-compact-app] #sidebar-button,
-:root[taskbartab][firegila-compact-app] #save-page-button,
-:root[taskbartab][firegila-compact-app] #print-button,
-:root[taskbartab][firegila-compact-app] #find-button,
-:root[taskbartab][firegila-compact-app] #zoom-controls,
-:root[taskbartab][firegila-compact-app] #edit-controls,
-:root[taskbartab][firegila-compact-app] #characterencoding-button,
-:root[taskbartab][firegila-compact-app] #email-link-button,
-:root[taskbartab][firegila-compact-app] #screenshot-button,
-:root[taskbartab][firegila-compact-app] #fullscreen-button,
-:root[taskbartab][firegila-compact-app] #nav-bar-overflow-button {
+:root[taskbartab][varanis-compact-app] #home-button,
+:root[taskbartab][varanis-compact-app] #sidebar-button,
+:root[taskbartab][varanis-compact-app] #save-page-button,
+:root[taskbartab][varanis-compact-app] #print-button,
+:root[taskbartab][varanis-compact-app] #find-button,
+:root[taskbartab][varanis-compact-app] #zoom-controls,
+:root[taskbartab][varanis-compact-app] #edit-controls,
+:root[taskbartab][varanis-compact-app] #characterencoding-button,
+:root[taskbartab][varanis-compact-app] #email-link-button,
+:root[taskbartab][varanis-compact-app] #screenshot-button,
+:root[taskbartab][varanis-compact-app] #fullscreen-button,
+:root[taskbartab][varanis-compact-app] #nav-bar-overflow-button {
   display: none !important;
 }
 
-:root[taskbartab][firegila-compact-app][firegila-urlbar="open"] #urlbar-container {
+:root[taskbartab][varanis-compact-app][varanis-urlbar="open"] #urlbar-container {
   flex: 1 1 auto;
   max-width: none;
 }
 
-:root[taskbartab][firegila-compact-app][firegila-urlbar="open"] #urlbar-input,
-:root[taskbartab][firegila-compact-app][firegila-urlbar="open"] #urlbar-go-button,
-:root[taskbartab][firegila-compact-app][firegila-urlbar="open"] #urlbar-searchmode-switcher,
-:root[taskbartab][firegila-compact-app][firegila-urlbar="open"] #page-action-buttons > :not(#taskbar-tabs-button) {
+:root[taskbartab][varanis-compact-app][varanis-urlbar="open"] #urlbar-input,
+:root[taskbartab][varanis-compact-app][varanis-urlbar="open"] #urlbar-go-button,
+:root[taskbartab][varanis-compact-app][varanis-urlbar="open"] #urlbar-searchmode-switcher,
+:root[taskbartab][varanis-compact-app][varanis-urlbar="open"] #page-action-buttons > :not(#taskbar-tabs-button) {
   display: revert !important;
 }
 """
@@ -13727,11 +14283,11 @@ ROOT_EDITS = {
     "moz-src/browser/components/places/PlacesUIUtils.sys.mjs": [
         ("""export var PlacesUIUtils = {
 """,
-         """function isFiregilaRoot(guid) {
+         """function isVaranisRoot(guid) {
   return (
     !!guid &&
-    (guid === Services.prefs.getStringPref("firegila.bookmarks.folder", "") ||
-      guid === Services.prefs.getStringPref("firegila.bookmarks.shortcuts", ""))
+    (guid === Services.prefs.getStringPref("varanis.bookmarks.folder", "") ||
+      guid === Services.prefs.getStringPref("varanis.bookmarks.shortcuts", ""))
   );
 }
 
@@ -13741,7 +14297,7 @@ export var PlacesUIUtils = {
     let parentNode = aNode.parent;
 """,
          """  canUserRemove(aNode) {
-    if (isFiregilaRoot(aNode.bookmarkGuid)) {
+    if (isVaranisRoot(aNode.bookmarkGuid)) {
       return false;
     }
     let parentNode = aNode.parent;
@@ -13757,8 +14313,8 @@ export var PlacesUIUtils = {
 """,
          """function canMoveUnwrappedNode(unwrappedNode) {
   if (
-    isFiregilaRoot(unwrappedNode.concreteGuid) ||
-    isFiregilaRoot(unwrappedNode.guid)
+    isVaranisRoot(unwrappedNode.concreteGuid) ||
+    isVaranisRoot(unwrappedNode.guid)
   ) {
     return false;
   }
@@ -13788,7 +14344,7 @@ export var PlacesUIUtils = {
 ) {
   let canMove = true;
   for (let item of items) {
-    if (isFiregilaRoot(item.itemGuid)) {
+    if (isVaranisRoot(item.itemGuid)) {
       return [];
     }
     if (!PlacesUIUtils.SUPPORTED_FLAVORS.includes(item.type)) {
@@ -13802,19 +14358,22 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    # defaults/pref files, so stock wins on any pref both set.
                    # Appending our defaults here makes the intended value
                    # final. customize.sh writes the file before this runs.
-                   ("defaults/preferences/firefox.js", "\n" + FIREGILA_PREFS),
+                   ("defaults/preferences/firefox.js", "\n" + VARANIS_PREFS),
                    ("chrome/browser/skin/classic/browser/tabbrowser/tab.tokens.css", TAB_CSS),
                    ("chrome/browser/skin/classic/browser/tabbrowser/tabs.css", TAB_GROUP_CSS),
                    ("chrome/browser/content/browser/sidebar/sidebar.css", SIDEBAR_PAGE_CSS),
                    ("chrome/browser/skin/classic/browser/tabbrowser/content-area.css", CONTENT_AREA_CSS),
                    ("chrome/browser/skin/classic/browser/sidebar.css", SB_CHROME_CSS),
-                   ("localization/en-US/browser/browserContext.ftl", "\nfiregila-context-copy-page-link =\n  .label = Copy Page Link\n  .accesskey = L\n"),
+                   ("chrome/browser/content/browser/aboutDialog.css", ABOUT_DIALOG_LOGO_CSS),
+                   ("chrome/browser/content/browser/profiles/profile-selector.css", PROFILE_SELECTOR_LOGO_CSS),
+                   ("chrome/browser/skin/classic/browser/privatebrowsing/aboutPrivateBrowsing.css", PRIVATE_LOGO_CSS),
+                   ("localization/en-US/browser/browserContext.ftl", "\nvaranis-context-copy-page-link =\n  .label = Copy Page Link\n  .accesskey = L\n"),
                    ("localization/en-US/browser/appmenu.ftl", "\nappmenuitem-install-app =\n    .label = Install this site as an app\n"),
-                   ("localization/en-US/browser/browser.ftl", "\nfiregila-bookmarks-folder =\n    .label = Bookmarks\nfiregila-shortcuts-folder =\n    .label = Shortcuts\n"),
+                   ("localization/en-US/browser/browser.ftl", "\nvaranis-bookmarks-folder =\n    .label = Bookmarks\nvaranis-shortcuts-folder =\n    .label = Shortcuts\n"),
                    ("localization/en-US/browser/newtab/newtab.ftl", "\nnewtab-menu-delete-shortcut = Delete shortcut\n"),
-                   ("localization/en-US/browser/preferences/preferences.ftl", "\nfiregila-shortcuts-section = Shortcuts\n    .heading = Shortcuts\nfiregila-shortcuts-heading = Keyboard shortcuts\nfiregila-shortcuts-description = Common shortcuts. Select a field and press a new combination.\nfiregila-shortcuts-reset = Reset\nfiregila-shortcuts-reset-all = Reset all shortcuts\nfiregila-shortcuts-empty = No shortcut\nfiregila-shortcuts-duplicate = Already used by another shortcut.\nfiregila-shortcuts-loading = Loading shortcuts...\nfiregila-shortcuts-no-window = Open a browser window to edit shortcuts.\nfiregila-shortcuts-filter =\n    .placeholder = Filter shortcuts\nfiregila-shortcuts-category-tabs = Tabs\nfiregila-shortcuts-category-navigation = Navigation\nfiregila-shortcuts-category-page = Page\nfiregila-shortcuts-category-tools = Tools\nfiregila-shortcuts-category-window = Window\nfiregila-shortcuts-category-editing = Editing\nfiregila-shortcuts-no-results = No shortcuts match.\nfiregila-shortcuts-or = or\nperformance-allow-vaapi =\n    .label = Use hardware video decoding (VA-API)\n    .description = Requires a supported GPU driver. Restart required.\nfiregila-data-kept =\n    .message = Firegila keeps cookies, history, tabs and passwords. Nothing is cleared on exit.\n"),
-                   ("chrome/browser/content/browser/browser.js", FIREGILA_APP_JS),
-                   ("chrome/browser/content/browser/browser.js", FIREGILA_TABDRAG_JS),
+                   ("localization/en-US/browser/preferences/preferences.ftl", "\nvaranis-shortcuts-section = Shortcuts\n    .heading = Shortcuts\nvaranis-shortcuts-heading = Keyboard shortcuts\nvaranis-shortcuts-description = Common shortcuts. Select a field and press a new combination.\nvaranis-shortcuts-reset = Reset\nvaranis-shortcuts-reset-all = Reset all shortcuts\nvaranis-shortcuts-empty = No shortcut\nvaranis-shortcuts-duplicate = Already used by another shortcut.\nvaranis-shortcuts-loading = Loading shortcuts...\nvaranis-shortcuts-no-window = Open a browser window to edit shortcuts.\nvaranis-shortcuts-filter =\n    .placeholder = Filter shortcuts\nvaranis-shortcuts-category-tabs = Tabs\nvaranis-shortcuts-category-navigation = Navigation\nvaranis-shortcuts-category-page = Page\nvaranis-shortcuts-category-tools = Tools\nvaranis-shortcuts-category-window = Window\nvaranis-shortcuts-category-editing = Editing\nvaranis-shortcuts-no-results = No shortcuts match.\nvaranis-shortcuts-or = or\nperformance-allow-vaapi =\n    .label = Use hardware video decoding (VA-API)\n    .description = Requires a supported GPU driver. Restart required.\nvaranis-data-kept =\n    .message = Varanis keeps cookies, history, tabs and passwords. Nothing is cleared on exit.\n"),
+                   ("chrome/browser/content/browser/browser.js", VARANIS_APP_JS),
+                   ("chrome/browser/content/browser/browser.js", VARANIS_TABDRAG_JS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", COMPACT_APP_CSS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", CLEAN_UI_CSS),
                    ("chrome/browser/skin/classic/browser/preferences/preferences.css", CLEAN_UI_CSS),
@@ -13825,13 +14384,22 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/skin/classic/browser/places/sidebar.css", BOOKMARK_UI_CSS),
                    ("chrome/browser/content/browser/places/places.css", BOOKMARK_CONTEXT_CSS),
                    ("chrome/browser/content/browser/sidebar/sidebar-main.css", SB_MAIN_CSS),
-                   ("chrome/browser/skin/classic/browser/preferences/preferences.css", FIREGILA_SHORTCUTS_CSS),
+                   ("chrome/browser/skin/classic/browser/preferences/preferences.css", VARANIS_SHORTCUTS_CSS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_BOOTSTRAP_JS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_ANIM_JS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_WEBPANELS_JS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_WORKSPACES_JS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_BOOKMARKS_JS)],
           overwrites=[("chrome/browser/content/browser/default-bookmarks.html", DEFAULT_BOOKMARKS),
-                      ("chrome/browser/content/browser/preferences/config/firegila-shortcuts.mjs", FIREGILA_SHORTCUTS_MJS)])
+                      ("chrome/browser/content/browser/preferences/config/varanis-shortcuts.mjs", VARANIS_SHORTCUTS_MJS)])
 
-patch_jar(BUILD / "omni.ja", ROOT_EDITS)
+patch_jar(
+    BUILD / "omni.ja",
+    ROOT_EDITS,
+    appends=[
+        (
+            "chrome/toolkit/content/global/elements/moz-page-nav.css",
+            PAGE_NAV_LOGO_CSS,
+        ),
+    ],
+)

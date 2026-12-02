@@ -8,11 +8,11 @@ stage="$1"
 top="$(mktemp -d)"
 trap 'rm -rf "$top"' EXIT
 mkdir -p "$top/BUILD" "$top/RPMS" "$top/SOURCES" "$top/SPECS" "$top/SRPMS"
-src="$top/src/firegila-${VERSION}"
+src="$top/src/varanis-${VERSION}"
 mkdir -p "$src"
 cp -a "$stage"/. "$src/"
-tar -czf "$top/SOURCES/firegila-${VERSION}.tar.gz" \
-  -C "$top/src" "firegila-${VERSION}"
+tar -czf "$top/SOURCES/varanis-${VERSION}.tar.gz" \
+  -C "$top/src" "varanis-${VERSION}"
 
 {
   sed -e "s/@VERSION@/$VERSION/" \
@@ -23,12 +23,12 @@ tar -czf "$top/SOURCES/firegila-${VERSION}.tar.gz" \
       -e "s|@HOMEPAGE@|$HOMEPAGE|" \
       -e "s|@VENDOR@|$VENDOR|" \
       -e "s|@MAINTAINER@|$MAINTAINER|" \
-      "$ROOT/packaging/rpm/firegila.spec.in"
+      "$ROOT/packaging/rpm/varanis.spec.in"
   printf '\n%%changelog\n* %s %s - %s-%s\n' \
     "$(LC_ALL=C date '+%a %b %d %Y')" "$MAINTAINER" "$VERSION" "$REVISION"
   changelog_bullets | sed 's/^/- /'
-} > "$top/SPECS/firegila.spec"
+} > "$top/SPECS/varanis.spec"
 
-rpmbuild --define "_topdir $top" -bb "$top/SPECS/firegila.spec"
-cp "$top"/RPMS/x86_64/firegila-"${VERSION}"-"${REVISION}"*.rpm "$OUT/"
-echo "rpm: $(basename "$OUT"/firegila-"${VERSION}"-"${REVISION}"*.rpm)"
+rpmbuild --define "_topdir $top" -bb "$top/SPECS/varanis.spec"
+cp "$top"/RPMS/x86_64/varanis-"${VERSION}"-"${REVISION}"*.rpm "$OUT/"
+echo "rpm: $(basename "$OUT"/varanis-"${VERSION}"-"${REVISION}"*.rpm)"

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # Patch product brand inside browser/omni.ja.
 # Usage: patch-omni-branding.py ROOT BUILD
-import base64
-import io
+import re
 from pathlib import Path
 
 from PIL import Image
@@ -10,43 +9,60 @@ from PIL import Image
 from omnijar import extract, replace, require_paths
 
 ROOT, BUILD = require_paths()
-MASTER = ROOT / "assets/icons" / "firegila-2048.png"
+ICONS = ROOT / "build" / "icons"
+LOGO_LIGHT = ROOT / "assets" / "icons" / "varanis-logo-inverted-nobg.svg"
 OMNI = BUILD / "browser" / "omni.ja"
 WORK = BUILD / "omni-work"
 
 BRAND_DIR = Path("chrome/browser/content/branding")
 
-BRAND_FTL = """-brand-shorter-name = Firegila
--brand-short-name = Firegila
--brand-shortcut-name = Firegila
--brand-full-name = Firegila
--brand-product-name = Firegila
--vendor-short-name = Firegila
-trademarkInfo = Firegila is based on Firefox ESR.
+BRAND_FTL = """-brand-shorter-name = Varanis
+-brand-short-name = Varanis
+-brand-shortcut-name = Varanis
+-brand-full-name = Varanis
+-brand-product-name = Varanis
+-vendor-short-name = Varanis
+trademarkInfo = Varanis is based on Firefox ESR.
 """
 
-BRAND_PROPERTIES = """brandShorterName=Firegila
-brandShortName=Firegila
-brandFullName=Firegila
-vendorShortName=Firegila
+BRAND_PROPERTIES = """brandShorterName=Varanis
+brandShortName=Varanis
+brandFullName=Varanis
+vendorShortName=Varanis
 """
 
 WORDMARK_SVG = """<!-- This Source Code Form is subject to the terms of the Mozilla Public
    - License, v. 2.0. If a copy of the MPL was not distributed with this
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 359 80">
-  <text x="179.5" y="57" text-anchor="middle" font-family="sans-serif" font-size="52" font-weight="bold" fill="context-fill">Firegila</text>
+  <text x="179.5" y="57" text-anchor="middle" font-family="sans-serif" font-size="52" font-weight="bold" fill="context-fill">Varanis</text>
 </svg>
 """
 
 
-def png_bytes(img, size):
-    buf = io.BytesIO()
-    img.resize((size, size), Image.LANCZOS).save(buf, "PNG", optimize=True)
-    return buf.getvalue()
+def icon(size):
+    return ICONS / f"icon{size}.png"
+
+
+def logo(size, dark=False):
+    name = f"logo-dark{size}.png" if dark else f"logo{size}.png"
+    return ICONS / name
+
+
+def svg_at(path, size):
+    text = path.read_text()
+    return re.sub(r'width="[0-9]+" height="[0-9]+"',
+                  f'width="{size}" height="{size}"', text, count=1)
 
 
 def main():
+    for size in (16, 32, 48, 64, 128, 192, 256, 384):
+        if not icon(size).exists():
+            raise SystemExit(f"omni: missing {icon(size)} (run gen-icons.py)")
+    for size in (192, 384):
+        if not logo(size).exists() or not logo(size, dark=True).exists():
+            raise SystemExit(f"omni: missing in-app logo renders (run gen-icons.py)")
+
     extract(OMNI, WORK, "omni")
     if not (WORK / "localization/en-US/branding/brand.ftl").exists():
         raise SystemExit("omni: extract failed")
@@ -54,27 +70,35 @@ def main():
     (WORK / "localization/en-US/branding/brand.ftl").write_text(BRAND_FTL)
     (WORK / "chrome/en-US/locale/branding/brand.properties").write_text(BRAND_PROPERTIES)
 
-    master = Image.open(MASTER).convert("RGBA")
     bdir = WORK / BRAND_DIR
-    for s in (16, 32, 48, 64, 128):
-        (bdir / f"icon{s}.png").write_bytes(png_bytes(master, s))
-    (bdir / "about-logo.png").write_bytes(png_bytes(master, 192))
-    (bdir / "about-logo@2x.png").write_bytes(png_bytes(master, 384))
-    (bdir / "about-logo-private.png").write_bytes(png_bytes(master, 192))
-    (bdir / "about-logo-private@2x.png").write_bytes(png_bytes(master, 384))
-
-    raw512 = png_bytes(master, 512)
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">'
-        '<image width="512" height="512" href="data:image/png;base64,'
-        + base64.b64encode(raw512).decode()
-        + '"/></svg>'
+    for size in (16, 32, 48, 64, 128):
+        (bdir / f"icon{size}.png").write_bytes(icon(size).read_bytes())
+    for name, size, dark in (
+        ("about-logo.png", 192, False),
+        ("about-logo@2x.png", 384, False),
+        ("about-logo-private.png", 192, True),
+        ("about-logo-private@2x.png", 384, True),
+    ):
+        (bdir / name).write_bytes(logo(size, dark).read_bytes())
+    logo_svg = svg_at(LOGO_LIGHT, 512)
+    (bdir / "about-logo.svg").write_text(logo_svg)
+    accent_svg = logo_svg.replace('fill="#000000"', 'fill="context-fill"', 1)
+    if 'fill="context-fill"' not in accent_svg:
+        raise SystemExit("omni: in-app logo has no fill path")
+    (bdir / "about-logo-accent.svg").write_text(accent_svg)
+    favicon = svg_at(LOGO_LIGHT, 32)
+    favicon = favicon.replace(
+        "<title>Varanis logo (inverted, no background)</title>",
+        "<title>Varanis logo</title>",
+        1,
     )
-    (bdir / "about-logo.svg").write_text(svg)
+    (bdir / "favicon.svg").write_text(favicon)
     (bdir / "about-wordmark.svg").write_text(WORDMARK_SVG)
     (bdir / "firefox-wordmark.svg").write_text(WORDMARK_SVG)
-    master.resize((256, 256), Image.LANCZOS).save(
-        bdir / "document.ico", sizes=[(16, 16), (32, 32), (48, 48), (128, 128), (256, 256)]
+
+    Image.open(icon(256)).save(
+        bdir / "document.ico",
+        sizes=[(16, 16), (32, 32), (48, 48), (128, 128), (256, 256)],
     )
 
     replace(OMNI, WORK)

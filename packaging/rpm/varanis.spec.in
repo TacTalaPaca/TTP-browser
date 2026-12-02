@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 %global _build_id_links none
 
-Name:           firegila
+Name:           varanis
 Version:        @VERSION@
 Release:        @REVISION@%{?dist}
 Summary:        @SUMMARY@
@@ -10,13 +10,13 @@ URL:            @HOMEPAGE@
 Vendor:         @VENDOR@
 Packager:       @MAINTAINER@
 Group:          Applications/Internet
-Source0:        firegila-%{version}.tar.gz
+Source0:        varanis-%{version}.tar.gz
 BuildArch:      x86_64
 AutoReqProv:    no
 Requires:       @DEPENDS@
 
 %description
-Firegila is a repackage of Firefox ESR with a neutral theme,
+Varanis is a repackage of Firefox ESR with a neutral theme,
 a workspace switcher, website panels and no Mozilla telemetry,
 Pocket, VPN or sponsored content.
 
@@ -45,9 +45,9 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 
 %files
-/usr/lib/firegila
-/usr/bin/firegila
-/usr/share/applications/firegila.desktop
+/usr/lib/varanis
+/usr/bin/varanis
+/usr/share/applications/varanis.desktop
 /usr/share/icons/hicolor
-/usr/share/metainfo/org.firegila.Firegila.metainfo.xml
-/usr/share/doc/firegila
+/usr/share/metainfo/org.varanis.Varanis.metainfo.xml
+/usr/share/doc/varanis

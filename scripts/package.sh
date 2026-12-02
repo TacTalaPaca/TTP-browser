@@ -24,23 +24,27 @@ if [ "${ALLOW_DIRTY:-0}" != "1" ]; then
   fi
 fi
 
+old_name=""
 old=""
 if [ -d "$ROOT/dist" ]; then
-  for file in "$ROOT"/dist/firegila_*_amd64.deb; do
+  for file in "$ROOT"/dist/*_*_amd64.deb; do
     [ -e "$file" ] || continue
     base=$(basename "$file")
-    version=${base#firegila_}
-    old=${version%%_*}
+    name=${base%%_*}
+    rest=${base#*_}
+    version=${rest%%_*}
+    old_name=$name
+    old=$version
   done
 fi
-if [ -n "$old" ] && [ "$old" != "$VERSION" ]; then
-  archive="${TTP_PKGS:-$HOME/TacTalaPaca/TTP-pkgs}/pkgs/firegila/$old"
+if [ -n "$old" ] && { [ "$old_name" != "varanis" ] || [ "$old" != "$VERSION" ]; }; then
+  archive="${TTP_PKGS:-$HOME/TacTalaPaca/TTP-pkgs}/pkgs/$old_name/$old"
   if [ ! -d "$archive" ]; then
-    echo "package: previous build $old is not archived in $archive" >&2
+    echo "package: previous build $old_name $old is not archived in $archive" >&2
     echo "package: archive it before building $VERSION" >&2
     exit 1
   fi
-  echo "package: previous build $old is archived, clearing dist"
+  echo "package: previous build $old_name $old is archived, clearing dist"
 fi
 
 prepare_out

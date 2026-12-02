@@ -27,7 +27,7 @@ RPM_DEPENDS="libgtk-3.so.0()(64bit) libdbus-glib-1.so.2()(64bit) libasound.so.2(
 ARCH_DEPENDS="gtk3 dbus-glib alsa-lib libpulse libx11 libxcb libxcomposite libxdamage libxfixes libxrandr libxt mesa libdrm glib2 gcc-libs fontconfig freetype2 harfbuzz sqlite libxkbcommon pango cairo gdk-pixbuf2 atk at-spi2-core libepoxy libseccomp libffi expat bzip2 brotli json-glib libcloudproviders"
 
 require_build() {
-  [ -x "$BUILD/firegila" ] || {
+  [ -x "$BUILD/varanis" ] || {
     echo "package: run customize.sh first" >&2
     exit 1
   }
@@ -53,29 +53,32 @@ stage_root() {
   rm -rf "$dest"
   mkdir -p "$dest/usr/lib" "$dest/usr/bin" \
     "$dest/usr/share/applications" "$dest/usr/share/metainfo" \
-    "$dest/usr/share/doc/firegila"
-  cp -a "$BUILD" "$dest/usr/lib/firegila"
-  rm -f "$dest/usr/lib/firegila/firegila.desktop"
-  rm -rf "$dest/usr/lib/firegila/icons"
-  ln -s ../lib/firegila/firegila "$dest/usr/bin/firegila"
-  cp "$ROOT/assets/firegila.desktop" \
-    "$dest/usr/share/applications/firegila.desktop"
-  for size in 16 32 48 64 128; do
-    icon="$BUILD/browser/chrome/icons/default/default${size}.png"
+    "$dest/usr/share/doc/varanis"
+  cp -a "$BUILD" "$dest/usr/lib/varanis"
+  rm -f "$dest/usr/lib/varanis/varanis.desktop"
+  rm -rf "$dest/usr/lib/varanis/icons"
+  ln -s ../lib/varanis/varanis "$dest/usr/bin/varanis"
+  cp "$ROOT/assets/varanis.desktop" \
+    "$dest/usr/share/applications/varanis.desktop"
+  for size in 16 32 48 64 128 256; do
+    icon="$ROOT/build/icons/icon${size}.png"
     if [ -f "$icon" ]; then
       mkdir -p "$dest/usr/share/icons/hicolor/${size}x${size}/apps"
-      cp "$icon" "$dest/usr/share/icons/hicolor/${size}x${size}/apps/firegila.png"
+      cp "$icon" "$dest/usr/share/icons/hicolor/${size}x${size}/apps/varanis.png"
     fi
   done
-  mkdir -p "$dest/usr/share/icons/hicolor/512x512/apps"
-  cp "$ROOT/assets/icons/firegila-512.png" \
-    "$dest/usr/share/icons/hicolor/512x512/apps/firegila.png"
-  cp "$ROOT/packaging/common/org.firegila.Firegila.metainfo.xml" \
-    "$dest/usr/share/metainfo/org.firegila.Firegila.metainfo.xml"
+  mkdir -p "$dest/usr/share/icons/hicolor/512x512/apps" \
+    "$dest/usr/share/icons/hicolor/scalable/apps"
+  cp "$ROOT/build/icons/icon512.png" \
+    "$dest/usr/share/icons/hicolor/512x512/apps/varanis.png"
+  cp "$ROOT/assets/icons/varanis-logo.svg" \
+    "$dest/usr/share/icons/hicolor/scalable/apps/varanis.svg"
+  cp "$ROOT/packaging/common/org.varanis.Varanis.metainfo.xml" \
+    "$dest/usr/share/metainfo/org.varanis.Varanis.metainfo.xml"
   cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/CHANGELOG.md" \
-    "$dest/usr/share/doc/firegila/"
+    "$dest/usr/share/doc/varanis/"
   cp "$ROOT/packaging/common/copyright" \
-    "$dest/usr/share/doc/firegila/copyright"
+    "$dest/usr/share/doc/varanis/copyright"
 }
 
 write_sums() {

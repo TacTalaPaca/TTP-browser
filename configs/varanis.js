@@ -1,4 +1,4 @@
-/* Firegila defaults.
+/* Varanis defaults.
  * Cookies, history, passwords and sessions are kept.
  * No clear on exit. Unknown prefs are ignored.
  * Locked telemetry prefs are in policies.json.
@@ -20,7 +20,7 @@ pref("extensions.pocket.enabled", false);
 pref("browser.privatebrowsing.vpn.ui.enabled", false);
 pref("browser.contentblocking.report.hide_vpn_banner", true);
 pref("browser.vpn_promo.enabled", false);
-// Firegila starts every profile on Strict tracking protection.
+// Varanis starts every profile on Strict tracking protection.
 pref("browser.contentblocking.category", "strict");
 pref("privacy.globalprivacycontrol.enabled", true);
 pref("privacy.globalprivacycontrol.functionality.enabled", true);
@@ -98,22 +98,22 @@ pref("browser.toolbarbuttons.introduced.sidebar-button", true);
 // Panel width. 0 means nothing stored yet, so the stock default is used as
 // the starting size and not forced on later runs. Written by the theme patch
 // when the splitter is dragged.
-pref("firegila.sidebar.width", 0);
+pref("varanis.sidebar.width", 0);
 // Auto-hide tabs. The column floats at the window edge, collapsed until the
 // pointer reaches the edge. Off by default.
-pref("firegila.sidebar.autoHideTabs", false);
+pref("varanis.sidebar.autoHideTabs", false);
 // Auto-collapse tabs. The column keeps the sidebar strip width, shows tab
 // icons only, and expands to the full vertical bar on hover. Off by default.
-pref("firegila.sidebar.autoCollapseTabs", false);
+pref("varanis.sidebar.autoCollapseTabs", false);
 // Tabs on the opposite side. Works with auto-hide or auto-collapse on. Off by
 // default, so tabs sit next to the strip.
-pref("firegila.sidebar.tabsOpposite", false);
+pref("varanis.sidebar.tabsOpposite", false);
 // Website panels
 // The toggle adds a divider, one button per saved site and a plus button to
 // the strip. The list is JSON, http and https only, eight entries at most.
 // Off by default.
-pref("firegila.sidebar.webPanelsEnabled", false);
-pref("firegila.sidebar.webPanels", "[]");
+pref("varanis.sidebar.webPanelsEnabled", false);
+pref("varanis.sidebar.webPanels", "[]");
 
 // HTTPS only and query stripping
 pref("dom.security.https_only_mode", true);
@@ -188,11 +188,11 @@ pref("privacy.usercontext.about_newtab_segregation.enabled", false);
 // One switcher in the tab bar, tab hiding for the inactive sets, membership
 // kept per tab by SessionStore. Hidden sets are discarded after a grace
 // period. Audible and pinned tabs are kept.
-pref("firegila.workspaces.enabled", true);
-pref("firegila.workspaces.scrollSwitch", true);
-pref("firegila.workspaces.list", "[{\"id\":\"ws-default\",\"name\":\"Default\"}]");
-pref("firegila.workspaces.discardHidden", true);
-pref("firegila.workspaces.discardDelaySec", 60);
+pref("varanis.workspaces.enabled", true);
+pref("varanis.workspaces.scrollSwitch", true);
+pref("varanis.workspaces.list", "[{\"id\":\"ws-default\",\"name\":\"Default\"}]");
+pref("varanis.workspaces.discardHidden", true);
+pref("varanis.workspaces.discardDelaySec", 60);
 
 // DevTools
 // F12 docks the toolbox on the right. The user can still change it.
@@ -233,13 +233,13 @@ pref("extensions.webextensions.uuids", "{\"uBlock0@raymondhill.net\":\"d3f1c2b4-
 // Profile schema
 // Starts at 0 so the first run applies every migration. The runner raises it
 // after the steps complete and removes deprecated migration guards.
-pref("firegila.schema", 0);
+pref("varanis.schema", 0);
 
 // Branding
 // @PRODUCT@ and @ESR@ are replaced by customize.sh from VERSION and
 // ESR_VERSION.
-pref("firegila.version", "@PRODUCT@");
-pref("firegila.build", "@ESR@");
+pref("varanis.version", "@PRODUCT@");
+pref("varanis.build", "@ESR@");
 pref("startup.homepage_welcome_url", "");
 pref("startup.homepage_override_url", "");
 // Updates off. Mozilla builds would replace this package.

@@ -1,14 +1,14 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Firegila
+Name=Varanis
 GenericName=Web Browser
-Comment=Firegila web browser (Firefox ESR based)
-Exec=firegila %u
-Icon=firegila
+Comment=Varanis web browser (Firefox ESR based)
+Exec=varanis %u
+Icon=varanis
 Terminal=false
 Categories=Network;WebBrowser;
 Keywords=firefox;browser;web;internet;
 MimeType=text/html;text/xml;application/xhtml+xml;application/xml;application/vnd.mozilla.xul+xml;application/rss+xml;application/rdf+xml;image/gif;image/jpeg;image/png;x-scheme-handler/http;x-scheme-handler/https;
 StartupNotify=true
-StartupWMClass=Firegila
+StartupWMClass=Varanis

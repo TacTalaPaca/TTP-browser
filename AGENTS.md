@@ -1,4 +1,4 @@
-# AGENTS.md - Firegila
+# AGENTS.md - Varanis
 
 ## 1. Text
 
@@ -8,16 +8,17 @@
 - No AI filler, no first person and no personal notes.
 - Commit messages and release notes: short, mechanical, no personal tone.
 - Shell scripts: one short `#` line per block. Lowercase start is fine.
-- `firegila.js`: section labels like `// Telemetry`. No sentences in labels.
+- `varanis.js`: section labels like `// Telemetry`. No sentences in labels.
 - Docs: short facts only. No marketing copy.
 - Run `grep -rIP '\x{2014}|\x{2013}' .` before finishing. It must print nothing. `-I` skips binary assets.
 
 ## 2. Scope
 
 - Linux x86_64 only. No Windows, no macOS, no Android, no iOS.
-- The product name is Firegila in text. The public repository is `TTP-browser`. Paths, packages and commands stay lowercase.
+- The product name is Varanis in text. The public repository is `TTP-browser`. Paths, packages and commands stay lowercase.
+- Firegila is the former name. Old commits, tags, releases, packages and changelog entries keep it. Do not rewrite them.
 - Binary repackage of Firefox ESR. No source build.
-- `VERSION` is the Firegila release. `ESR_VERSION` is the Firefox base. Keep them separate.
+- `VERSION` is the Varanis release. `ESR_VERSION` is the Firefox base. Keep them separate.
 - Keep the browser usable. Cookies, history, passwords and bookmarks persist. Nothing is cleared on exit.
 - Do not delete user data. A migration may remove exact stock values and nothing else.
 - Changes go in `configs/`, `assets/`, `scripts/` and `packaging/`. `patches/` stays empty until a source build exists.
@@ -25,7 +26,7 @@
 ## 3. Layout
 
 ```
-VERSION              Firegila release
+VERSION              Varanis release
 ESR_VERSION          Firefox base
 CHANGELOG.md         release history
 configs/             prefs, policies, autoconfig, distribution
@@ -38,7 +39,7 @@ packaging/deb/       Debian template
 packaging/rpm/       RPM spec template
 packaging/arch/      Arch PKGBUILD template
 packaging/appimage/  AppImage template and pinned tool
-assets/icons/        icon masters
+assets/icons/        logo SVG source
 dev                  fresh profile launcher, never shipped
 build/               generated tree, ignored
 dist/                generated packages, ignored
@@ -57,7 +58,7 @@ sources/             upstream tarball, ignored
 ./dev --build               rebuild, then run fresh
 ./scripts/package.sh        build every format
 ./scripts/package.sh deb    build only the named formats
-./scripts/install.sh dist/firegila-<version>-linux-x86_64.tar.xz
+./scripts/install.sh dist/varanis-<version>-linux-x86_64.tar.xz
 ```
 
 - Run `./scripts/check-commit.sh` before every commit.
@@ -71,13 +72,13 @@ sources/             upstream tarball, ignored
 - Do not hardcode maintainer, vendor, homepage or license in a format script.
 - Every format carries the same maintainer, homepage, license and description where the format supports it.
 - Debian packages include `copyright` and `changelog.Debian.gz`.
-- Arch packages include `firegila.install` and a real `PACKAGER`.
+- Arch packages include `varanis.install` and a real `PACKAGER`.
 
 ## 5. Repository, versions and commits
 
 ### Repository
 
-- The public GitHub repository is `TTP-browser`. The product name remains Firegila.
+- The public GitHub repository is `TTP-browser`. The product name remains Varanis.
 - Do not add a remote, commit, tag, push or publish anything until the owner explicitly states.
 - Publishing is manual. The owner controls every public action.
 - Do not create or push 0.x tags, releases or packages.
@@ -85,15 +86,15 @@ sources/             upstream tarball, ignored
 
 ### Versioning
 
-- Versions use the 1.x line. Do not create new 0.x versions.
-- The first number is the major line. Change it only when the owner decides, for example to 2.1.
+- Versions use the 2.x line. Do not create new 0.x versions. The 1.x line is the Firegila history.
+- The first number is the major line. Change it only when the owner decides, for example to 3.0.
 - The second number increases by one for every commit.
 - `VERSION` is the single source for the current version.
 - `ESR_VERSION` is the Firefox base. The two files move separately.
 - `CHANGELOG.md` gets an entry for every version.
-- `customize.sh` writes `firegila.version` and `firegila.build`.
+- `customize.sh` writes `varanis.version` and `varanis.build`.
 - Build packages into `dist/`. Only the latest set stays in the repository.
-- Before building a new version, the previous `dist/` must already be archived in `TTP-pkgs/pkgs/firegila/<version>/`.
+- Before building a new version, the previous `dist/` must already be archived in `TTP-pkgs/pkgs/varanis/<version>/`.
 - Build packages only from a committed tree.
 - Tag releases as `v<version>`. Do not create, move or push 0.x tags.
 - GitHub releases follow the version tags.
@@ -101,7 +102,7 @@ sources/             upstream tarball, ignored
 ### Commits
 
 - Every commit bumps `VERSION` by one in the second number.
-- Commit subjects use `Firegila <version>: <summary>`.
+- Commit subjects use `Varanis <version>: <summary>`.
 - The summary is short, mechanical and states what changed.
 - No personal tone, no filler, no em dashes.
 - Keep each commit focused. Do not mix unrelated work.
@@ -120,11 +121,12 @@ sources/             upstream tarball, ignored
 
 ## 6. Defaults and migrations
 
-- Product prefs go in `configs/firegila.js`.
+- Product prefs go in `configs/varanis.js`.
 - UI and theme changes go in `scripts/patch-omni-theme.py`.
 - Branding changes go in `scripts/patch-omni-branding.py`.
 - New profiles must start clean. Old profiles may need a one-time migration.
-- Put migrations in `SB_BOOTSTRAP_JS`, guard them with a `firegila.migration.*` pref, and match exact stock values.
+- Put migrations in `SB_BOOTSTRAP_JS`, guard them with a `varanis.migration.*` pref, and match exact stock values.
+- A rename migration may read the old `firegila.*` prefs and the old `~/.firegila` profile once. Keep that legacy read small.
 - Never clear cookies, history, passwords, bookmarks or tabs on exit.
 
 ## 7. Git hygiene
@@ -140,7 +142,7 @@ sources/             upstream tarball, ignored
 - Use CSS variables for repeated colors, timings, sizes and spacing.
 - Use JS constants for repeated pref names, selectors and values.
 - Keep one definition for a value used in more than one place.
-- Context menus use stock Firefox menu styling. Do not add custom menu background, border, padding or radius. The rest of the chrome stays on the Firegila theme.
+- Context menus use stock Firefox menu styling. Do not add custom menu background, border, padding or radius. The rest of the chrome stays on the Varanis theme.
 - Use the system UI font for chrome. Do not bundle or force a chrome font.
 - Use `AccentColor` for every accent. Do not add a fixed accent fallback.
 - Tab groups use a folder label tinted with the group color. A chevron shows open or closed. Grouped tabs use a matching border and tint, stay aligned with the strip, and use `AccentColor` for drag targets.

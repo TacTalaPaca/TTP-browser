@@ -24,16 +24,17 @@ chmod +x "$tool"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-appdir="$work/Firegila.AppDir"
+appdir="$work/Varanis.AppDir"
 mkdir -p "$appdir"
 cp -a "$stage"/. "$appdir"/
-cp "$ROOT/assets/firegila.desktop" "$appdir/firegila.desktop"
-cp "$ROOT/assets/icons/firegila-512.png" "$appdir/firegila.png"
+cp "$ROOT/assets/varanis.desktop" "$appdir/varanis.desktop"
+cp "$ROOT/build/icons/icon512.png" "$appdir/varanis.png"
+cp "$ROOT/assets/icons/varanis-logo.svg" "$appdir/varanis.svg"
 cp "$ROOT/packaging/appimage/AppRun" "$appdir/AppRun"
 chmod +x "$appdir/AppRun"
-ln -sf firegila.png "$appdir/.DirIcon"
+ln -sf varanis.png "$appdir/.DirIcon"
 
-out="$OUT/Firegila-${VERSION}-x86_64.AppImage"
+out="$OUT/Varanis-${VERSION}-x86_64.AppImage"
 rm -f "$out"
 if ! ARCH=x86_64 "$tool" --no-appstream "$appdir" "$out"; then
   echo "appimage: retrying with an extracted appimagetool"

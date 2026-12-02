@@ -1,6 +1,6 @@
-# Developing Firegila
+# Developing Varanis
 
-Commands for working on Firegila. What the project is, see `README.md`.
+Commands for working on Varanis. What the project is, see `README.md`.
 Rules the code follows, see `AGENTS.md`.
 
 ## All commands
@@ -32,7 +32,7 @@ run starts the same. Anything after the flags goes to the browser.
 
 | variable | default | what it is |
 |---|---|---|
-| `FG_PROFILE` | `/tmp/firegila-dev` | profile directory when you do not name one |
+| `VARANIS_PROFILE` | `/tmp/varanis-dev` | profile directory when you do not name one |
 
 ### Packaging and installing
 
@@ -40,7 +40,7 @@ run starts the same. Anything after the flags goes to the browser.
 |---|---|
 | `./scripts/package.sh` | build every format into `dist/` |
 | `./scripts/package.sh deb rpm` | build only the named formats |
-| `./scripts/install.sh dist/firegila-<version>-linux-x86_64.tar.xz` | install the tarball to a prefix |
+| `./scripts/install.sh dist/varanis-<version>-linux-x86_64.tar.xz` | install the tarball to a prefix |
 | `./scripts/check-commit.sh` | git hygiene before a commit |
 | `./scripts/check-ui.py` | headless UI checks on the built browser |
 
@@ -51,14 +51,15 @@ vendor, homepage, summary and license. Format scripts use the shared values.
 
 `package.sh` requires a clean committed tree and a `CHANGELOG.md` entry for the
 current version. It replaces `dist/` only when the previous version is already
-archived in `TTP-pkgs/pkgs/firegila/<version>/`.
+archived in `TTP-pkgs/pkgs/varanis/<version>/`.
 
 ## Requirements
 
 | need | used by |
 |---|---|
 | `python3` | the two patch scripts |
-| Python `Pillow` | icon generation, both patch scripts |
+| Python `Pillow` | icon composition, both patch scripts |
+| `rsvg-convert` | renders the logo SVG into PNG sizes |
 | `curl`, `sha256sum` | `fetch-esr.sh`, AppImage tool download |
 | `tar` with xz | unpack, tarball and rpm source |
 | `unzip` | reading the omni jars |
@@ -73,21 +74,39 @@ archived in `TTP-pkgs/pkgs/firegila/<version>/`.
 python3 -m pip install --user Pillow
 ```
 
+`rsvg-convert` comes from `librsvg2-bin` on Debian, `librsvg` on Arch and
+`librsvg2-tools` on Fedora.
+
 `update-desktop-database` and `gtk-update-icon-cache` are optional, used by
 the deb and rpm scripts and by `install.sh`, and skipped when missing.
 
+## Logo
+
+Three SVG sources cover the build:
+
+- `varanis-logo.svg`: full badge for window, desktop and AppImage icons.
+- `varanis-logo-inverted-nobg.svg`: artwork that the app tints with `AccentColor`.
+- `varanis-logo-nobg.svg`: white artwork for the private page PNG fallback.
+
+`scripts/gen-icons.py` renders the PNG sizes into `build/icons/` with
+`rsvg-convert`. `patch-omni-branding.py` writes the window icons, about
+logos, dark about logos and `document.ico` into `omni.ja`. Package scripts use
+`build/icons/icon512.png` and install the full SVG for scalable desktop icons.
+
 ## Running the browser
 
-`./dev` wraps `build/firefox/firegila`, which is the launcher that ships. The
+`./dev` wraps `build/firefox/varanis`, which is the launcher that ships. The
 launcher never deletes anything. It creates the profile directory you name,
-and defaults to `$HOME/.firegila` when you name none. The wiping is done by
-`./dev`, not by the launcher, so no profile is ever destroyed by accident.
+and defaults to `$HOME/.varanis` when you name none. On the first default
+launch it moves `$HOME/.firegila` to `$HOME/.varanis` when the new path does
+not exist. The wiping is done by `./dev`, not by the launcher, so no profile
+is ever destroyed by accident.
 
 For a run outside `./dev`:
 
 ```sh
-./build/firefox/firegila --no-remote --profile /tmp/fg-test   # keeps data
-./build/firefox/firegila -P                                    # profile manager
+./build/firefox/varanis --no-remote --profile /tmp/fg-test   # keeps data
+./build/firefox/varanis -P                                    # profile manager
 ```
 
 The real binary, with no wrapper at all. No profile defaulting, no window
@@ -127,22 +146,22 @@ and the string.
 
 ## Packaging and installing
 
-`VERSION` is the Firegila release, `ESR_VERSION` is the Firefox base. The
+`VERSION` is the Varanis release, `ESR_VERSION` is the Firefox base. The
 package version is `VERSION`, the release revision is 1.
 
 `package.sh` refuses to run until `customize.sh` has. It stages one `/usr`
 tree from `build/firefox` and passes that same tree to every format, so
-`/usr/lib/firegila`, the launcher, desktop file, icons, metainfo and docs are
+`/usr/lib/varanis`, the launcher, desktop file, icons, metainfo and docs are
 identical everywhere. Output goes to `dist/` with `SHA256SUMS`. The whole
 `dist/` tree is gitignored.
 
-`install.sh` removes and recreates `$PREFIX/lib/firegila`, then writes the
-symlink, desktop entry and icon. Your real profile in `$HOME/.firegila` is not
+`install.sh` removes and recreates `$PREFIX/lib/varanis`, then writes the
+symlink, desktop entry and icon. Your real profile in `$HOME/.varanis` is not
 touched. Pass a tarball path to install something other than the current
 release:
 
 ```sh
-./scripts/install.sh dist/firegila-<version>-linux-x86_64.tar.xz
+./scripts/install.sh dist/varanis-<version>-linux-x86_64.tar.xz
 ```
 
 The deb uses `dpkg-deb`, the rpm uses `rpmbuild`, Arch uses `makepkg`, and the
@@ -152,20 +171,23 @@ cache lives in `build/tools/`, also gitignored.
 
 ## Versions and releases
 
-- Versions use the 1.x line. Do not create new 0.x versions.
+- Versions use the 2.x line. Do not create new 0.x versions. The 1.x line is
+  the Firegila history.
 - The first number is the major line and changes only when the owner decides.
 - The second number increases by one for every commit.
 - `VERSION` is the single source for the current version.
 - `ESR_VERSION` is the Firefox base.
 - `CHANGELOG.md` gets an entry for every version.
-- Commit subjects use `Firegila <version>: <summary>`.
+- Commit subjects use `Varanis <version>: <summary>`.
 - Only the current release stays in `dist/`. Before bumping the version, commit
   the old release and archive its deb, rpm and Arch package in
-  `TTP-pkgs/pkgs/firegila/<version>/`.
+  `TTP-pkgs/pkgs/varanis/<version>/`.
 - Every release gets an entry in
-  `packaging/common/org.firegila.Firegila.metainfo.xml`.
+  `packaging/common/org.varanis.Varanis.metainfo.xml`.
 - Tag releases as `v<version>`. Do not create or push 0.x tags.
 - Existing 0.x releases are kept in `TTP-pkgs`. Do not rebuild or delete them there.
+- Existing 1.x Firegila tags, releases and packages stay as they are. Do not
+  rename or rebuild them.
 - Do not add a remote, commit, tag, push or publish until the owner explicitly
   states.
 - Do not rewrite history without owner approval.
@@ -202,14 +224,14 @@ The tabs column width is the fixed `--fg-tabs-width` in
 handler in `SB_BOOTSTRAP_JS`.
 
 Which side the tabs sit on comes from the `fg-tabs-opposite` root attribute,
-set from `firegila.sidebar.tabsOpposite`. Stock writes the sidebar order inline
+set from `varanis.sidebar.tabsOpposite`. Stock writes the sidebar order inline
 on every `#browser` child, so the CSS rule that moves the column needs
 `!important`. The auto-hide pointer handler reads the same attribute, so it
 watches the opposite edge too.
 
 Auto-hide does not animate the column width. The column keeps `--fg-tabs-width`
 and slides with `transform: translateX`, so no frame touches layout and the
-background and tabs move together. A separate 3px `#firegila-tabs-sensor`
+background and tabs move together. A separate 3px `#varanis-tabs-sensor`
 element at the edge sits earlier in the DOM than the column, so it takes the
 hover while the column is out and the column takes it once revealed. The
 sensor is the only reveal trigger. Chrome sidebar panels report mousemove
@@ -244,7 +266,7 @@ pins `--card-background-color`, `--card-border-color`,
 `--sidebar-box-background` and `--sidebar-box-border-color` to the palette, so
 every sidebar tool uses the same card fill, border, radius and padding.
 `MEGALIST_CSS` gives the password panel the same panel padding and search
-field. `sidebar.updatedBookmarks.enabled` is on by default in `firegila.js`, so
+field. `sidebar.updatedBookmarks.enabled` is on by default in `varanis.js`, so
 the sidebar loads `sidebar-bookmarks.html`. With the pref off, stock falls back
 to the old `places/bookmarksSidebar.xhtml` tree, which none of this styling
 touches.
@@ -268,9 +290,9 @@ list all tabs button is hidden there too. It stays in the markup after its
 placement is dropped, so the rule is what keeps it out of the strip.
 
 Website panels live in `SB_WEBPANELS_JS`, appended to `browser-sidebar.js` as
-the third Firegila block. The strip block is rendered by `sidebar-main` from
-`window.FiregilaWebPanels`, so the component only gained a template method.
-The sites are stored in `firegila.sidebar.webPanels` as JSON, ids are
+the third Varanis block. The strip block is rendered by `sidebar-main` from
+`window.VaranisWebPanels`, so the component only gained a template method.
+The sites are stored in `varanis.sidebar.webPanels` as JSON, ids are
 `fg-panel-` plus a uuid, eight entries at most, http and https only. Each site
 is a plain entry in `SidebarController.sidebars`, opened in its own content
 browser under `#sidebar-box`; the stock `#sidebar` browser keeps the chrome
@@ -289,11 +311,11 @@ open page can be saved in one step. The add popup and the per site menu are in
 
 Workspaces live in `SB_WORKSPACES_JS`, the fourth block in
 `browser-sidebar.js`. The inactive sets are hidden with `gBrowser.hideTab`
-under the `firegila-workspace` source, membership is the `firegila.workspace`
+under the `varanis-workspace` source, membership is the `varanis.workspace`
 custom tab value, read back by SessionStore on restore. Hidden tabs are
-discarded after `firegila.workspaces.discardDelaySec` seconds. The discard
-skips audible and pinned tabs. `firegila.workspaces.discardHidden` turns it
-off. The list is `firegila.workspaces.list`, JSON, `ws-` plus a uuid, 12 at
+discarded after `varanis.workspaces.discardDelaySec` seconds. The discard
+skips audible and pinned tabs. `varanis.workspaces.discardHidden` turns it
+off. The list is `varanis.workspaces.list`, JSON, `ws-` plus a uuid, 12 at
 most. The switcher is static markup in `browser.xhtml` and is moved between
 `.toolbar-items` and `#vertical-tabs-container` when the pref changes. The
 menu width is the live button width, set from `popupshowing`. The current row
@@ -302,7 +324,7 @@ on the menu surface.
 
 ## Changing prefs
 
-Most go in `configs/firegila.js`, under a short comment label. `@PRODUCT@`
+Most go in `configs/varanis.js`, under a short comment label. `@PRODUCT@`
 and `@ESR@` come from `VERSION` and `ESR_VERSION`; `customize.sh` substitutes
 them.
 
@@ -319,18 +341,18 @@ beats anything the user can set by hand. Some prefs cannot be set from a pref
 file at all, `browser.newtabpage.activity-stream.topSitesMaxSitesPerRow` is
 locked to 8 in the policy and that is what holds the shortcut grid to eight per
 row. The visible shortcut count is
-`browser.newtabpage.activity-stream.firegilaShortcutsMax`, default 24, with a
+`browser.newtabpage.activity-stream.varanisShortcutsMax`, default 24, with a
 24 or 48 choice in the New Tab customize panel. The count is rounded down to a
 multiple of 24 so the 3, 6 and 8 column layouts always have full rows.
 
 Two default pref files load, in this order:
 
-1. `defaults/pref/firegila.js`, from `configs/`
+1. `defaults/pref/varanis.js`, from `configs/`
 2. `defaults/preferences/firefox.js`, upstream
 
 The second wins, so a pref both files set ends up at the stock value. The theme
-patch appends `configs/firegila.js` to the end of the second file, which makes
-the intended value final. Keep prefs in `configs/firegila.js` only, there is no
+patch appends `configs/varanis.js` to the end of the second file, which makes
+the intended value final. Keep prefs in `configs/varanis.js` only, there is no
 need for per pref edits in `BROWSER_EDITS`.
 
 The policy `Preferences` list only accepts a fixed set of prefixes. `app.*`,
@@ -401,7 +423,7 @@ Two scope traps inside a probe. `Preferences` is not defined there, and
 ```js
 const { Preferences } =
   ChromeUtils.importESModule("resource://gre/modules/Preferences.sys.mjs");
-const value = Preferences.get("firegila.build", true);
+const value = Preferences.get("varanis.build", true);
 ```
 
 Always run `./dev --build` after probing, before packaging. A build tree with a
@@ -447,7 +469,7 @@ table.
 
 Things that move between ESR releases: stock default prefs, sidebar and tab
 internals, the customization schema version `currentVersion` in
-`configs/firegila.js`, and policy names.
+`configs/varanis.js`, and policy names.
 
 `fetch-esr.sh` verifies the download against the SHA256SUMS published beside
 the release. Same host, so it catches corruption, not a compromised mirror.
@@ -463,6 +485,6 @@ the release. Same host, so it catches corruption, not a compromised mirror.
 | `theme: extract failed` | the jar did not unpack, re-run `customize.sh` |
 | the theme looks half applied | interrupted run, `./dev --build` rebuilds from scratch |
 | a sidebar width looks stuck | a probe is left in the tree, or an animation was not released. `./dev --build`, then check for `console.log` in the jar |
-| `prefs parse error: unknown keyword` | `configs/firegila.js` used JavaScript. That file is parsed, not evaluated. Only `pref("name", literal)` lines |
+| `prefs parse error: unknown keyword` | `configs/varanis.js` used JavaScript. That file is parsed, not evaluated. Only `pref("name", literal)` lines |
 | a change to `configs/` does nothing | rebuild, upstream `firefox.js` loads after it and wins |
 | layout differs between a clean and a real profile | sync, Nimbus or an account rewriting the toolbar layout |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Headless UI checks for Firegila.
+# Headless UI checks for Varanis.
 # Runs the built browser, drives chrome state and synthetic drag events, and
 # checks drag, groups, pinned tabs, workspaces, session restore, app windows,
 # Sync locks and removed UI. Prints PASS or FAIL for each check.
@@ -21,7 +21,7 @@ BIN = ROOT / "build" / "firefox" / "firefox"
 HOST = "127.0.0.1"
 PORT = 2828
 TAB = "application/x-moz-tabbrowser-tab"
-UBLOCK_VERSION = "1.77.0"
+UBLOCK_VERSION = "1.77.4"
 
 FAILURES = []
 
@@ -84,6 +84,16 @@ def check_static_css():
         rule = f"#{name}" in css or f'[id="{name}"]' in css
         check(f"css hides {name}", rule)
     check("css tab drag motion", "transform var(--fg-tab-drag-motion)" in tabs)
+    check(
+        "css favicon inverts in dark",
+        'image="chrome://branding/content/favicon.svg"' in tabs
+        and "filter: invert(1)" in tabs,
+    )
+    check(
+        "css placeholder glides",
+        "left var(--fg-tab-drag-motion)" in tabs
+        and "top var(--fg-tab-drag-motion)" in tabs,
+    )
     for index, text in enumerate(newtab):
         check(f"newtab {index} panel motion", "--fg-motion-panel: 180ms" in text)
         check(
@@ -98,12 +108,21 @@ def check_static_css():
         tokens = bundle.read(
             "chrome/toolkit/skin/classic/global/design-system/tokens-shared.css"
         ).decode()
+        page_nav = bundle.read(
+            "chrome/toolkit/content/global/elements/moz-page-nav.css"
+        ).decode()
     check("css panel motion token", "--fg-motion-panel: 180ms" in tokens)
+    check(
+        "css page nav logo",
+        "about-logo-accent.svg" in page_nav
+        and "fill: AccentColor" in page_nav
+        and "fill: #ffffff" in page_nav,
+    )
     check(
         "css taskbar app hides tabs sensor",
         "[taskbartab]" in css
-        and "#firegila-tabs-sensor" in css
-        and "#firegila-tabs-slot" in css,
+        and "#varanis-tabs-sensor" in css
+        and "#varanis-tabs-slot" in css,
     )
     check(
         "css popup hides tabs",
@@ -136,7 +155,91 @@ def check_static_css():
         "#ublock0_raymondhill_net-browser-action" in css
         and ".unified-extensions-item" in css,
     )
-    version_file = ROOT / "build" / "firefox" / "firegila.version"
+    for index, text in enumerate(newtab):
+        check(
+            f"newtab {index} logo accent",
+            "fill: #000000" in text and "fill: AccentColor" in text,
+        )
+        check(
+            f"newtab {index} dark logo",
+            ".darkWallpaper .logo-and-wordmark .logo" in text
+            and "fill: #ffffff" in text
+            and "fill: AccentColor" in text,
+        )
+        check(
+            f"newtab {index} accent logo",
+            "about-logo-accent.svg" in text,
+        )
+    with zipfile.ZipFile(jar) as bundle:
+        about_dialog = bundle.read(
+            "chrome/browser/content/browser/aboutDialog.css"
+        ).decode()
+        profile_selector = bundle.read(
+            "chrome/browser/content/browser/profiles/profile-selector.css"
+        ).decode()
+        private_page = bundle.read(
+            "chrome/browser/skin/classic/browser/privatebrowsing/aboutPrivateBrowsing.css"
+        ).decode()
+        about_logo = bundle.read(
+            "chrome/browser/content/branding/about-logo.svg"
+        ).decode()
+        about_logo_accent = bundle.read(
+            "chrome/browser/content/branding/about-logo-accent.svg"
+        ).decode()
+        favicon = bundle.read(
+            "chrome/browser/content/branding/favicon.svg"
+        ).decode()
+        browser_js = bundle.read(
+            "chrome/browser/content/browser/browser.js"
+        ).decode()
+        newtab_html = bundle.read(
+            "chrome/browser/builtin-addons/newtab/prerendered/activity-stream.html"
+        ).decode()
+        preferences = bundle.read(
+            "chrome/browser/content/browser/preferences/preferences.xhtml"
+        ).decode()
+    check(
+        "about dialog accent logo",
+        "about-logo-accent.svg" in about_dialog
+        and "fill: #ffffff" in about_dialog
+        and "fill: AccentColor" in about_dialog,
+    )
+    check(
+        "profile selector dark logo",
+        "filter: invert(1)" in profile_selector,
+    )
+    check(
+        "private page accent logo",
+        "about-logo-accent.svg" in private_page
+        and "fill: #ffffff" in private_page
+        and "fill: AccentColor" in private_page,
+    )
+    check(
+        "about logo is vector",
+        "<svg" in about_logo
+        and "data:image/png" not in about_logo,
+    )
+    check(
+        "about logo accent is context fill",
+        "<svg" in about_logo_accent
+        and 'fill="context-fill"' in about_logo_accent
+        and "data:image/png" not in about_logo_accent,
+    )
+    check(
+        "favicon follows theme",
+        "<svg" in favicon
+        and 'fill="#000000"' in favicon
+        and favicon.count("<path") == 1,
+    )
+    check(
+        "favicon refs",
+        "favicon.svg" in browser_js
+        and "icon32.png" not in browser_js
+        and "favicon.svg" in newtab_html
+        and "icon32.png" not in newtab_html
+        and "favicon.svg" in preferences,
+    )
+    version_file = ROOT / "build" / "firefox" / "varanis.version"
     check(
         "installed version marker",
         version_file.exists()
@@ -144,6 +247,72 @@ def check_static_css():
         str(version_file),
     )
 
+
+
+def check_brand():
+    app_ini = ROOT / "build" / "firefox" / "application.ini"
+    if app_ini.exists():
+        text = app_ini.read_text()
+        check("brand name", "Name=Varanis" in text)
+        check("brand vendor", "Vendor=Varanis" in text)
+        check("brand remote name", "RemotingName=varanis-esr" in text)
+    distribution = ROOT / "build" / "firefox" / "distribution" / "distribution.ini"
+    if distribution.exists():
+        text = distribution.read_text()
+        check("brand distribution id", "id=varanis" in text and "about=Varanis" in text)
+    desktop = ROOT / "assets" / "varanis.desktop"
+    if desktop.exists():
+        text = desktop.read_text()
+        check(
+            "brand desktop entry",
+            "Name=Varanis" in text
+            and "Exec=varanis %u" in text
+            and "Icon=varanis" in text
+            and "StartupWMClass=Varanis" in text,
+        )
+    metainfo = ROOT / "packaging" / "common" / "org.varanis.Varanis.metainfo.xml"
+    if metainfo.exists():
+        text = metainfo.read_text()
+        check(
+            "brand metainfo",
+            "<id>org.varanis.Varanis</id>" in text
+            and '<release version="2.0"' in text
+            and "varanis.desktop" in text,
+        )
+    check(
+        "brand logo source",
+        (ROOT / "assets" / "icons" / "varanis-logo.svg").exists(),
+    )
+    for name in (
+        "varanis-logo.svg",
+        "varanis-logo-nobg.svg",
+        "varanis-logo-inverted-nobg.svg",
+    ):
+        path = ROOT / "assets" / "icons" / name
+        check(f"brand logo source {name}", path.exists())
+        if path.exists():
+            text = path.read_text()
+            check(
+                f"brand logo title {name}",
+                "<title>Varanis" in text
+                and "VARANIS" not in text
+                and "Snake badge" not in text,
+            )
+    check(
+        "brand old icon removed",
+        not (ROOT / "assets" / "icons" / "firegila-512.png").exists(),
+    )
+    check(
+        "brand rendered icon",
+        (ROOT / "build" / "icons" / "icon512.png").exists(),
+    )
+    launcher = ROOT / "assets" / "varanis-launcher.sh"
+    if launcher.exists():
+        text = launcher.read_text()
+        check(
+            "brand launcher profiles",
+            ".varanis" in text and ".firegila" in text,
+        )
 
 
 def check_newtab_shortcuts():
@@ -160,8 +329,8 @@ def check_newtab_shortcuts():
         feed = bundle.read(
             "chrome/browser/builtin-addons/newtab/lib/TopSitesFeed.sys.mjs"
         ).decode()
-    check("newtab shortcut limit pref", "firegilaShortcutsMax" in stream)
-    check("newtab shortcut limit helper", "firegilaShortcutLimit" in js)
+    check("newtab shortcut limit pref", "varanisShortcutsMax" in stream)
+    check("newtab shortcut limit helper", "varanisShortcutLimit" in js)
     check(
         "newtab shortcut limit select",
         'id: "shortcut-limit"' in js and "row-selector" not in js,
@@ -169,7 +338,7 @@ def check_newtab_shortcuts():
     check(
         "newtab shortcut limit cap",
         "maxShortcuts" in js
-        and "FiregilaShortcutsMax" in js
+        and "VaranisShortcutsMax" in js
         and "shortcutsMax" in js
         and "topSitesRowsCount" not in js,
     )
@@ -294,7 +463,7 @@ class Marionette:
 class Browser:
     def __init__(self, prefs, tag):
         self.tag = tag
-        self.temp = Path(tempfile.mkdtemp(prefix=f"firegila-{tag}-"))
+        self.temp = Path(tempfile.mkdtemp(prefix=f"varanis-{tag}-"))
         self.profile = self.temp / "profile"
         self.home = self.temp / "home"
         self.profile.mkdir()
@@ -359,6 +528,7 @@ class Browser:
         ignored = (
             "Certificates.sys.mjs",
             "sourceWin is undefined",
+            "Couldn't build a valid uri",
             "Node.contains: Argument 1 does not implement interface Node",
             "ConduitsChild",
             "PortDisconnect",
@@ -378,7 +548,7 @@ class Browser:
 
 COMMON_PREFS = {
     "browser.startup.page": 1,
-    "firegila.workspaces.enabled": False,
+    "varanis.workspaces.enabled": False,
 }
 
 
@@ -414,19 +584,19 @@ def drag_body(dragged, target_x, target_y, check_during=""):
 
 
 def test_launcher_cache():
-    temp = Path(tempfile.mkdtemp(prefix="firegila launcher "))
+    temp = Path(tempfile.mkdtemp(prefix="varanis launcher "))
     try:
-        launcher = temp / "firegila"
-        shutil.copy(ROOT / "assets" / "firegila-launcher.sh", launcher)
+        launcher = temp / "varanis"
+        shutil.copy(ROOT / "assets" / "varanis-launcher.sh", launcher)
         launcher.chmod(0o755)
-        (temp / "firegila.version").write_text("1.4\n")
+        (temp / "varanis.version").write_text("1.4\n")
         fake = temp / "firefox"
         fake.write_text("#!/bin/sh\nexit 0\n")
         fake.chmod(0o755)
 
         first = temp / "first"
         (first / "startupCache").mkdir(parents=True)
-        (first / ".firegila-version").write_text("1.3\n")
+        (first / ".varanis-version").write_text("1.3\n")
         subprocess.run(
             [str(launcher), "--profile", str(first)],
             check=True,
@@ -435,13 +605,13 @@ def test_launcher_cache():
         check(
             "launcher purges cache on update",
             not (first / "startupCache").exists()
-            and (first / ".firegila-version").read_text().strip() == "1.4",
+            and (first / ".varanis-version").read_text().strip() == "1.4",
             str(first),
         )
 
         second = temp / "second"
         (second / "startupCache").mkdir(parents=True)
-        (second / ".firegila-version").write_text("1.4\n")
+        (second / ".varanis-version").write_text("1.4\n")
         subprocess.run(
             [str(launcher), "--profile", str(second)],
             check=True,
@@ -450,7 +620,7 @@ def test_launcher_cache():
         check(
             "launcher keeps cache on same version",
             (second / "startupCache").exists()
-            and (second / ".firegila-version").read_text().strip() == "1.4",
+            and (second / ".varanis-version").read_text().strip() == "1.4",
             str(second),
         )
 
@@ -464,12 +634,12 @@ def test_launcher_cache():
         check(
             "launcher purges cache without marker",
             not (third / "startupCache").exists()
-            and (third / ".firegila-version").read_text().strip() == "1.4",
+            and (third / ".varanis-version").read_text().strip() == "1.4",
             str(third),
         )
 
         home = temp / "home"
-        default = home / ".firegila"
+        default = home / ".varanis"
         (default / "startupCache").mkdir(parents=True)
         env = dict(os.environ)
         env["HOME"] = str(home)
@@ -482,15 +652,79 @@ def test_launcher_cache():
         check(
             "launcher purges default profile cache",
             not (default / "startupCache").exists()
-            and (default / ".firegila-version").read_text().strip() == "1.4",
+            and (default / ".varanis-version").read_text().strip() == "1.4",
             str(default),
+        )
+
+        legacy_home = temp / "legacy-home"
+        legacy = legacy_home / ".firegila"
+        legacy.mkdir(parents=True)
+        (legacy / "keep.txt").write_text("keep\n")
+        env = dict(os.environ)
+        env["HOME"] = str(legacy_home)
+        subprocess.run([str(launcher)], check=True, timeout=20, env=env)
+        moved = legacy_home / ".varanis"
+        check(
+            "launcher moves old profile",
+            moved.is_dir()
+            and (moved / "keep.txt").read_text() == "keep\n"
+            and not legacy.exists(),
+            str(legacy_home),
+        )
+
+        both_home = temp / "both-home"
+        (both_home / ".varanis").mkdir(parents=True)
+        old = both_home / ".firegila"
+        old.mkdir()
+        (old / "keep.txt").write_text("keep\n")
+        env = dict(os.environ)
+        env["HOME"] = str(both_home)
+        subprocess.run([str(launcher)], check=True, timeout=20, env=env)
+        check(
+            "launcher keeps old profile when new exists",
+            old.is_dir() and (old / "keep.txt").exists(),
+            str(both_home),
         )
     finally:
         shutil.rmtree(temp, ignore_errors=True)
 
 
+def test_rename_migration():
+    version = (ROOT / "VERSION").read_text().strip()
+    b = Browser(
+        {
+            **COMMON_PREFS,
+            "firegila.sidebar.width": 321,
+            "firegila.sidebar.autoHideTabs": True,
+            "firegila.version": "1.5",
+            "browser.newtabpage.activity-stream.firegilaShortcutsMax": 48,
+        },
+        "rename",
+    )
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        done(JSON.stringify({
+          width: Services.prefs.getIntPref("varanis.sidebar.width", 0),
+          autoHide: Services.prefs.getBoolPref("varanis.sidebar.autoHideTabs", false),
+          limit: Services.prefs.getIntPref("browser.newtabpage.activity-stream.varanisShortcutsMax", 0),
+          version: Services.prefs.getStringPref("varanis.version", ""),
+          guard: Services.prefs.getBoolPref("varanis.migration.rename.v1", false),
+        }));
+        """)
+        check("rename imports int pref", result.get("width") == 321, str(result))
+        check("rename imports bool pref", result.get("autoHide") is True, str(result))
+        check("rename imports shortcut limit", result.get("limit") == 48, str(result))
+        check("rename skips version pref", result.get("version") == version, str(result))
+        check("rename guard set", result.get("guard") is True, str(result))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_weather_removed():
-    prefs_file = ROOT / "build" / "firefox" / "defaults" / "pref" / "firegila.js"
+    prefs_file = ROOT / "build" / "firefox" / "defaults" / "pref" / "varanis.js"
     if prefs_file.exists():
         check("weather prefs removed", "weather" not in prefs_file.read_text().lower())
 
@@ -544,8 +778,8 @@ def test_horizontal():
         const tabs = [];
         for (let i = 0; i < 4; i++) tabs.push(mk("about:blank?h" + i));
         await new Promise(r => setTimeout(r, 500));
-        window.FiregilaTabDrag.testMode = true;
-        done(JSON.stringify({ controller: !!window.FiregilaTabDrag, bookmarks: !!window.FiregilaBookmarks }));
+        window.VaranisTabDrag.testMode = true;
+        done(JSON.stringify({ controller: !!window.VaranisTabDrag, bookmarks: !!window.VaranisBookmarks }));
         """)
         check("horizontal controller", state.get("controller") is True)
         check("bookmarks controller", state.get("bookmarks") is True)
@@ -671,9 +905,9 @@ def test_horizontal():
           window.dispatchEvent(ev("dragover", go.x, go.y));
           await new Promise(r => setTimeout(r, 30));
         }
-        const placeholder = document.getElementById("firegila-tab-drop-placeholder");
+        const placeholder = document.getElementById("varanis-tab-drop-placeholder");
         const placeholderHidden = !placeholder || placeholder.hidden;
-        const ghost = window.FiregilaTabDrag.dragImage;
+        const ghost = window.VaranisTabDrag.dragImage;
         const ghostRect = ghost?.getBoundingClientRect();
         const toolbarRect = document.getElementById("TabsToolbar").getBoundingClientRect();
         const ghostStuck = !!ghostRect
@@ -685,7 +919,7 @@ def test_horizontal():
         const after = Array.from(gBrowser.tabs).map(t => t.linkedBrowser?.currentURI?.spec);
         done(JSON.stringify({
           before, after, buttonHidden, placeholderHidden, ghostStuck,
-          active: window.FiregilaTabDrag.active,
+          active: window.VaranisTabDrag.active,
         }));
         """)
         check("new tab button hidden", drag.get("buttonHidden") is True)
@@ -726,7 +960,7 @@ def test_horizontal():
           await new Promise(r => setTimeout(r, 25));
         }
         await new Promise(r => setTimeout(r, 600));
-        const placeholder = document.getElementById("firegila-tab-drop-placeholder");
+        const placeholder = document.getElementById("varanis-tab-drop-placeholder");
         const earlyCandidate = document.querySelector("[fg-group-candidate]");
         const earlyBackground = earlyCandidate?.querySelector(".tab-background");
         const earlyStyle = earlyBackground ? getComputedStyle(earlyBackground) : null;
@@ -734,8 +968,8 @@ def test_horizontal():
         const early = {
           candidate: !!earlyCandidate,
           placeholderHidden: placeholder?.hidden,
-          groupActive: window.FiregilaTabDrag.groupActive,
-          shifts: window.FiregilaTabDrag.shifts.size,
+          groupActive: window.VaranisTabDrag.groupActive,
+          shifts: window.VaranisTabDrag.shifts.size,
           borderColor: earlyStyle?.borderTopColor,
           borderStyle: earlyStyle?.borderTopStyle,
           outlineStyle: earlyStyle?.outlineStyle,
@@ -747,7 +981,7 @@ def test_horizontal():
         const moved = {
           candidate: !!document.querySelector("[fg-group-candidate]"),
           placeholderHidden: placeholder?.hidden,
-          groupActive: window.FiregilaTabDrag.groupActive,
+          groupActive: window.VaranisTabDrag.groupActive,
         };
         window.dispatchEvent(ev("drop", go.x, go.y));
         await new Promise(r => setTimeout(r, 200));
@@ -816,7 +1050,7 @@ def test_horizontal():
         const groups = Array.from(document.querySelectorAll("tab-group")).map(group => ({
           tabs: group.tabs.map(tab => tab.linkedBrowser?.currentURI?.spec),
         }));
-        done(JSON.stringify({ candidate, groups, active: window.FiregilaTabDrag.active }));
+        done(JSON.stringify({ candidate, groups, active: window.VaranisTabDrag.active }));
         """)
         check("group drop candidate", group_drop.get("candidate") is True, str(group_drop))
         groups = group_drop.get("groups", [])
@@ -857,8 +1091,8 @@ def test_horizontal():
         gBrowser.tabContainer.dispatchEvent(ev("dragstart", lr.left + lr.width / 2, lr.top + lr.height / 2));
         await new Promise(r => setTimeout(r, 80));
         const during = {
-          active: window.FiregilaTabDrag.active,
-          block: window.FiregilaTabDrag.block,
+          active: window.VaranisTabDrag.active,
+          block: window.VaranisTabDrag.block,
           dragging: group.isBeingDragged,
           collapsed: group.collapsed,
           moving: group.hasAttribute("movingtabgroup"),
@@ -882,7 +1116,7 @@ def test_horizontal():
           during,
           order,
           dragging: group.isBeingDragged,
-          active: window.FiregilaTabDrag.active,
+          active: window.VaranisTabDrag.active,
           collapsed: group.collapsed,
           groupTabs: group.tabs.map(t => t.linkedBrowser?.currentURI?.spec),
           visibleTabs: group.tabs.filter(t => {
@@ -942,16 +1176,16 @@ def test_horizontal():
         gBrowser.tabContainer.dispatchEvent(ev("dragstart", wr.left + wr.width / 2, wr.top + wr.height / 2));
         await new Promise(r => setTimeout(r, 80));
         const during = {
-          active: window.FiregilaTabDrag.active,
-          block: window.FiregilaTabDrag.block,
-          full: window.FiregilaTabDrag.placeholderFull,
+          active: window.VaranisTabDrag.active,
+          block: window.VaranisTabDrag.block,
+          full: window.VaranisTabDrag.placeholderFull,
         };
         const go = { x: tr.left + 6, y: tr.top + tr.height / 2 };
         for (let i = 0; i < 5; i++) {
           window.dispatchEvent(ev("dragover", go.x, go.y));
           await new Promise(r => setTimeout(r, 30));
         }
-        const placeholder = document.getElementById("firegila-tab-drop-placeholder");
+        const placeholder = document.getElementById("varanis-tab-drop-placeholder");
         const placeholderHidden = !placeholder || placeholder.hidden;
         window.dispatchEvent(ev("drop", go.x, go.y));
         await new Promise(r => setTimeout(r, 200));
@@ -959,7 +1193,7 @@ def test_horizontal():
         await new Promise(r => setTimeout(r, 120));
         const order = Array.from(gBrowser.tabs).map(t => t.linkedBrowser?.currentURI?.spec);
         done(JSON.stringify({
-          during, order, active: window.FiregilaTabDrag.active,
+          during, order, active: window.VaranisTabDrag.active,
           placeholderHidden,
           wrapperVisible: wrapper.style.visibility,
           split: wrapper.tabs.map(t => t.linkedBrowser?.currentURI?.spec),
@@ -1024,10 +1258,10 @@ def test_horizontal_geometry():
           bubbles: true, cancelable: true, clientX: x, clientY: y, screenX: x, screenY: y, dataTransfer: dt,
         });
         gBrowser.tabContainer.dispatchEvent(ev("dragstart", dr.left + dr.width / 2, dr.top + dr.height / 2));
-        const placeholder = document.getElementById("firegila-tab-drop-placeholder");
+        const placeholder = document.getElementById("varanis-tab-drop-placeholder");
         const started = {
-          active: window.FiregilaTabDrag.active,
-          dragSize: window.FiregilaTabDrag.dragSize,
+          active: window.VaranisTabDrag.active,
+          dragSize: window.VaranisTabDrag.dragSize,
           tabWidth: dragged.getBoundingClientRect().width,
           tabTransition: getComputedStyle(dragged).transition,
         };
@@ -1050,7 +1284,7 @@ def test_horizontal_geometry():
           }
         }
         const over = {
-          insert: window.FiregilaTabDrag.insertIndex,
+          insert: window.VaranisTabDrag.insertIndex,
           placeholderHidden: placeholder.hidden,
           placeholderLeft: ph.left,
           placeholderRight: ph.right,
@@ -1088,7 +1322,7 @@ def test_horizontal_geometry():
           over,
           scrolled,
           after: {
-            active: window.FiregilaTabDrag.active,
+            active: window.VaranisTabDrag.active,
             order: Array.from(gBrowser.tabs).map(t => t.linkedBrowser?.currentURI?.spec),
             selected: gBrowser.selectedTab?.linkedBrowser?.currentURI?.spec,
           },
@@ -1163,7 +1397,7 @@ def test_pinned():
           await new Promise(r => setTimeout(r, 80));
         }
         await new Promise(r => setTimeout(r, 300));
-        window.FiregilaTabDrag.testMode = true;
+        window.VaranisTabDrag.testMode = true;
 
         const drag = async (dragged, target, x, y) => {
           gBrowser.selectedTab = dragged;
@@ -1189,15 +1423,15 @@ def test_pinned():
             await new Promise(r => setTimeout(r, 30));
           }
           const during = {
-            insert: window.FiregilaTabDrag.insertIndex,
-            beyond: window.FiregilaTabDrag.pointerBeyondPinned(),
-            active: window.FiregilaTabDrag.active,
+            insert: window.VaranisTabDrag.insertIndex,
+            beyond: window.VaranisTabDrag.pointerBeyondPinned(),
+            active: window.VaranisTabDrag.active,
           };
           window.dispatchEvent(ev("drop", x, y));
           await new Promise(r => setTimeout(r, 300));
           gBrowser.tabContainer.dispatchEvent(ev("dragend", x, y));
           await new Promise(r => setTimeout(r, 200));
-          return { during, active: window.FiregilaTabDrag.active };
+          return { during, active: window.VaranisTabDrag.active };
         };
 
         let pinned = Array.from(gBrowser.tabs).filter(t => t.pinned);
@@ -1325,8 +1559,8 @@ def test_cross_window():
             await new Promise(r => setTimeout(r, 40));
           }
           await new Promise(r => setTimeout(r, 400));
-          const c = w2.FiregilaTabDrag;
-          const ph = w2.document.getElementById("firegila-tab-drop-placeholder");
+          const c = w2.VaranisTabDrag;
+          const ph = w2.document.getElementById("varanis-tab-drop-placeholder");
           const pr = ph.getBoundingClientRect();
           const visible = Array.from(w2.gBrowser.tabs)
             .map(t => {
@@ -1364,8 +1598,8 @@ def test_cross_window():
           );
           await new Promise(r => setTimeout(r, 300));
           before.after = {
-            srcActive: window.FiregilaTabDrag.active,
-            dstActive: w2.FiregilaTabDrag.active,
+            srcActive: window.VaranisTabDrag.active,
+            dstActive: w2.VaranisTabDrag.active,
             order: Array.from(w2.gBrowser.tabs).map(t => t.linkedBrowser?.currentURI?.spec),
           };
           return before;
@@ -1517,8 +1751,8 @@ def test_cross_window_edge():
         w2.gBrowser.selectedTab = w2.gBrowser.tabs[0];
         await new Promise(r => setTimeout(r, 300));
 
-        window.FiregilaTabDrag.testMode = true;
-        w2.FiregilaTabDrag.testMode = true;
+        window.VaranisTabDrag.testMode = true;
+        w2.VaranisTabDrag.testMode = true;
         const dstTabs = Array.from(w2.gBrowser.tabs)
           .filter(t => t.linkedBrowser?.currentURI?.spec?.includes("about:blank?dst"));
         const originalWidth = dstTabs[0].getBoundingClientRect().width;
@@ -1556,9 +1790,9 @@ def test_cross_window_edge():
         }
         await new Promise(r => setTimeout(r, 350));
 
-        const ph = w2.document.getElementById("firegila-tab-drop-placeholder");
+        const ph = w2.document.getElementById("varanis-tab-drop-placeholder");
         const placeholder = ph.getBoundingClientRect();
-        const spacer = w2.document.querySelector(".firegila-tab-drag-spacer");
+        const spacer = w2.document.querySelector(".varanis-tab-drag-spacer");
         const spacerRect = spacer ? spacer.getBoundingClientRect() : null;
         const box = w2.gBrowser.tabContainer.arrowScrollbox.getBoundingClientRect();
         const visibleTabs = Array.from(w2.gBrowser.tabs)
@@ -1570,7 +1804,7 @@ def test_cross_window_edge():
         const overlaps = visibleTabs.filter(
           t => placeholder.left < t.right - 0.5 && placeholder.right > t.left + 0.5
         ).length;
-        const ghost = w2.FiregilaTabDrag.dragImage;
+        const ghost = w2.VaranisTabDrag.dragImage;
         const ghostRect = ghost?.getBoundingClientRect();
         const dragGhost = ghostRect
           ? {
@@ -1582,11 +1816,11 @@ def test_cross_window_edge():
             }
           : null;
         const over = {
-          mode: w2.FiregilaTabDrag.mode,
-          insert: w2.FiregilaTabDrag.insertIndex,
+          mode: w2.VaranisTabDrag.mode,
+          insert: w2.VaranisTabDrag.insertIndex,
           count: visibleTabs.length,
           originalWidth,
-          dragSize: w2.FiregilaTabDrag.dragSize,
+          dragSize: w2.VaranisTabDrag.dragSize,
           placeholderHidden: ph.hidden,
           placeholder: {
             left: placeholder.left,
@@ -1599,7 +1833,7 @@ def test_cross_window_edge():
           box: { left: box.left, right: box.right },
           overlaps,
           dragGhost,
-          pointer: { x: w2.FiregilaTabDrag.pointerX, y: w2.FiregilaTabDrag.pointerY },
+          pointer: { x: w2.VaranisTabDrag.pointerX, y: w2.VaranisTabDrag.pointerY },
           shrunkWidth: visibleTabs[visibleTabs.length - 1].width,
         };
 
@@ -1612,7 +1846,7 @@ def test_cross_window_edge():
         await new Promise(r => setTimeout(r, 600));
         const stationary = {
           candidate: !!w2.document.querySelector("[fg-group-candidate]"),
-          groupActive: w2.FiregilaTabDrag.groupActive,
+          groupActive: w2.VaranisTabDrag.groupActive,
           placeholderHidden: ph.hidden,
         };
         const hr = hoverTab.getBoundingClientRect();
@@ -1620,16 +1854,16 @@ def test_cross_window_edge():
         await new Promise(r => setTimeout(r, 150));
         const moved = {
           candidate: !!w2.document.querySelector("[fg-group-candidate]"),
-          groupActive: w2.FiregilaTabDrag.groupActive,
+          groupActive: w2.VaranisTabDrag.groupActive,
           placeholderHidden: ph.hidden,
-          spacer: !!w2.document.querySelector(".firegila-tab-drag-spacer"),
+          spacer: !!w2.document.querySelector(".varanis-tab-drag-spacer"),
         };
 
         w2.dispatchEvent(ev(w2, "dragover", w2.innerWidth / 2, w2.innerHeight / 2));
         await new Promise(r => setTimeout(r, 200));
         const outside = {
           placeholderHidden: ph.hidden,
-          spacer: !!w2.document.querySelector(".firegila-tab-drag-spacer"),
+          spacer: !!w2.document.querySelector(".varanis-tab-drag-spacer"),
         };
 
         w2.dispatchEvent(ev(w2, "dragleave", w2.innerWidth / 2, w2.innerHeight / 2));
@@ -1644,10 +1878,10 @@ def test_cross_window_edge():
           moved,
           outside,
           cleanup: {
-            srcActive: window.FiregilaTabDrag.active,
-            dstActive: w2.FiregilaTabDrag.active,
-            spacer: !!w2.document.querySelector(".firegila-tab-drag-spacer"),
-            placeholder: !!w2.document.getElementById("firegila-tab-drop-placeholder"),
+            srcActive: window.VaranisTabDrag.active,
+            dstActive: w2.VaranisTabDrag.active,
+            spacer: !!w2.document.querySelector(".varanis-tab-drag-spacer"),
+            placeholder: !!w2.document.getElementById("varanis-tab-drop-placeholder"),
           },
         }));
         """)
@@ -1730,7 +1964,7 @@ def test_multi():
         m = b.start()
         m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
         multi = m.value(r"""
-        window.FiregilaTabDrag.testMode = true;
+        window.VaranisTabDrag.testMode = true;
         const principal = Services.scriptSecurityManager.getSystemPrincipal();
         const mk = (u) => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
         const tabs = [];
@@ -1758,16 +1992,16 @@ def test_multi():
         gBrowser.tabContainer.dispatchEvent(ev("dragstart", dr.left + dr.width / 2, dr.top + dr.height / 2));
         await new Promise(r => setTimeout(r, 80));
         const during = {
-          active: window.FiregilaTabDrag.active,
-          count: window.FiregilaTabDrag.movingCount,
-          block: window.FiregilaTabDrag.block,
+          active: window.VaranisTabDrag.active,
+          count: window.VaranisTabDrag.movingCount,
+          block: window.VaranisTabDrag.block,
         };
         const go = { x: tr.left + 6, y: tr.top + tr.height / 2 };
         for (let i = 0; i < 5; i++) {
           window.dispatchEvent(ev("dragover", go.x, go.y));
           await new Promise(r => setTimeout(r, 30));
         }
-        const placeholder = document.getElementById("firegila-tab-drop-placeholder");
+        const placeholder = document.getElementById("varanis-tab-drop-placeholder");
         const placeholderHidden = !placeholder || placeholder.hidden;
         window.dispatchEvent(ev("drop", go.x, go.y));
         await new Promise(r => setTimeout(r, 200));
@@ -1777,7 +2011,7 @@ def test_multi():
         const visible = [tabs[1].style.visibility, tabs[2].style.visibility];
         gBrowser.clearMultiSelectedTabs();
         done(JSON.stringify({
-          during, order, active: window.FiregilaTabDrag.active,
+          during, order, active: window.VaranisTabDrag.active,
           placeholderHidden,
           visible,
         }));
@@ -1806,7 +2040,7 @@ def test_multi():
 def test_vertical():
     prefs = dict(COMMON_PREFS)
     prefs["sidebar.verticalTabs"] = True
-    prefs["firegila.sidebar.autoCollapseTabs"] = True
+    prefs["varanis.sidebar.autoCollapseTabs"] = True
     b = Browser(prefs, "vertical")
     try:
         m = b.start()
@@ -1817,7 +2051,7 @@ def test_vertical():
         const tabs = [];
         for (let i = 0; i < 4; i++) tabs.push(mk("about:blank?v" + i));
         await new Promise(r => setTimeout(r, 500));
-        window.FiregilaTabDrag.testMode = true;
+        window.VaranisTabDrag.testMode = true;
         const dragged = tabs[1], target = tabs[3];
         const dr = dragged.getBoundingClientRect(), tr = target.getBoundingClientRect();
         const dt = new DataTransfer();
@@ -1860,14 +2094,14 @@ def test_vertical():
         )
         check("vertical new tab button hidden", result.get("buttonHidden") is True)
         check("tabs column receives pointer", result.get("columnInside") is True)
-        check("page shield excludes tabs column", result.get("pageShield") == "firegila-tab-drag-shield")
+        check("page shield excludes tabs column", result.get("pageShield") == "varanis-tab-drag-shield")
     finally:
         b.stop()
         b.cleanup()
 
 
 def test_chrome_layout():
-    b = Browser({**COMMON_PREFS, "firegila.workspaces.enabled": True}, "layout")
+    b = Browser({**COMMON_PREFS, "varanis.workspaces.enabled": True}, "layout")
     try:
         m = b.start()
         layout = m.value(r"""
@@ -1919,12 +2153,12 @@ def test_chrome_layout():
           closed: !motionTab.isConnected,
         };
 
-        const menu = document.getElementById("firegila-workspace-menu");
+        const menu = document.getElementById("varanis-workspace-menu");
         const menuIcons = {};
         try {
           menu.openPopupAtScreen(20, 20, true);
           await new Promise(r => setTimeout(r, 150));
-          for (const id of ["firegila-workspace-new", "firegila-workspace-rename", "firegila-workspace-delete"]) {
+          for (const id of ["varanis-workspace-new", "varanis-workspace-rename", "varanis-workspace-delete"]) {
             const item = document.getElementById(id);
             const icon = item.querySelector(".menu-icon");
             const rect = item.getBoundingClientRect();
@@ -1943,7 +2177,7 @@ def test_chrome_layout():
           menu.hidePopup();
         }
         const stripMargins = {};
-        for (const id of ["firegila-workspaces", "tabs-newtab-button"]) {
+        for (const id of ["varanis-workspaces", "tabs-newtab-button"]) {
           const el = document.getElementById(id);
           if (!el) continue;
           const style = getComputedStyle(el);
@@ -1966,8 +2200,8 @@ def test_chrome_layout():
             : null,
           devtoolsHost: Services.prefs.getStringPref("devtools.toolbox.host"),
           devtoolsPrevious: Services.prefs.getStringPref("devtools.toolbox.previousHost"),
-          profileSchema: Services.prefs.getIntPref("firegila.schema", -1),
-          devtoolsGuard: Services.prefs.prefHasUserValue("firegila.migration.devtoolsHost.v1"),
+          profileSchema: Services.prefs.getIntPref("varanis.schema", -1),
+          devtoolsGuard: Services.prefs.prefHasUserValue("varanis.migration.devtoolsHost.v1"),
         }));
         """)
         left_spacers = [
@@ -2065,20 +2299,20 @@ def test_profile_migration():
         m.js("await new Promise(r => setTimeout(r, 3000)); done('ok');", 30000)
         first = m.value(r"""
         done(JSON.stringify({
-          schema: Services.prefs.getIntPref("firegila.schema", -1),
+          schema: Services.prefs.getIntPref("varanis.schema", -1),
         }));
         """)
         check("profile schema current", first.get("schema") == 2, str(first))
 
         m.value(r"""
-        Services.prefs.setIntPref("firegila.schema", 0);
-        Services.prefs.setBoolPref("firegila.migration.strictTracking", true);
-        Services.prefs.setBoolPref("firegila.migration.strictTracking.v2", true);
-        Services.prefs.setBoolPref("firegila.migration.globalPrivacyControl", true);
-        Services.prefs.setBoolPref("firegila.migration.devtoolsHost.v1", true);
-        Services.prefs.setBoolPref("firegila.migration.defaultBookmarks", true);
-        Services.prefs.setBoolPref("firegila.migration.webappDesktopEntries.v1", true);
-        Services.prefs.setIntPref("firegila.sidebar.width", 640);
+        Services.prefs.setIntPref("varanis.schema", 0);
+        Services.prefs.setBoolPref("varanis.migration.strictTracking", true);
+        Services.prefs.setBoolPref("varanis.migration.strictTracking.v2", true);
+        Services.prefs.setBoolPref("varanis.migration.globalPrivacyControl", true);
+        Services.prefs.setBoolPref("varanis.migration.devtoolsHost.v1", true);
+        Services.prefs.setBoolPref("varanis.migration.defaultBookmarks", true);
+        Services.prefs.setBoolPref("varanis.migration.webappDesktopEntries.v1", true);
+        Services.prefs.setIntPref("varanis.sidebar.width", 640);
         done('ok');
         """)
         b.stop()
@@ -2087,17 +2321,17 @@ def test_profile_migration():
         m.js("await new Promise(r => setTimeout(r, 3200)); done('ok');", 30000)
         result = m.value(r"""
         const guards = [
-          "firegila.migration.strictTracking",
-          "firegila.migration.strictTracking.v2",
-          "firegila.migration.globalPrivacyControl",
-          "firegila.migration.devtoolsHost.v1",
-          "firegila.migration.defaultBookmarks",
-          "firegila.migration.webappDesktopEntries.v1",
+          "varanis.migration.strictTracking",
+          "varanis.migration.strictTracking.v2",
+          "varanis.migration.globalPrivacyControl",
+          "varanis.migration.devtoolsHost.v1",
+          "varanis.migration.defaultBookmarks",
+          "varanis.migration.webappDesktopEntries.v1",
         ];
         done(JSON.stringify({
-          schema: Services.prefs.getIntPref("firegila.schema", -1),
+          schema: Services.prefs.getIntPref("varanis.schema", -1),
           guards: guards.map(name => Services.prefs.prefHasUserValue(name)),
-          width: Services.prefs.getIntPref("firegila.sidebar.width", 0),
+          width: Services.prefs.getIntPref("varanis.sidebar.width", 0),
         }));
         """)
         check("profile schema after upgrade", result.get("schema") == 2, str(result))
@@ -2113,8 +2347,8 @@ def test_profile_migration():
         m.js("await new Promise(r => setTimeout(r, 2600)); done('ok');", 30000)
         third = m.value(r"""
         done(JSON.stringify({
-          schema: Services.prefs.getIntPref("firegila.schema", -1),
-          width: Services.prefs.getIntPref("firegila.sidebar.width", 0),
+          schema: Services.prefs.getIntPref("varanis.schema", -1),
+          width: Services.prefs.getIntPref("varanis.sidebar.width", 0),
         }));
         """)
         check("profile schema stable", third.get("schema") == 2, str(third))
@@ -2129,8 +2363,8 @@ def test_session():
         "browser.startup.page": 3,
         "browser.sessionstore.resume_from_crash": True,
         "browser.sessionstore.restore_hidden_tabs": True,
-        "firegila.workspaces.enabled": True,
-        "firegila.workspaces.list": '[{"id":"ws-a","name":"Default"},{"id":"ws-b","name":"Work"}]',
+        "varanis.workspaces.enabled": True,
+        "varanis.workspaces.list": '[{"id":"ws-a","name":"Default"},{"id":"ws-b","name":"Work"}]',
     }
     b = Browser(prefs, "session")
     try:
@@ -2140,7 +2374,7 @@ def test_session():
         const { SessionStore } = ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs");
         const principal = Services.scriptSecurityManager.getSystemPrincipal();
         const mk = (u) => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
-        const setWs = (t, id) => { t.setAttribute("firegila.workspace", id); SessionStore.setCustomTabValue(t, "firegila.workspace", id); };
+        const setWs = (t, id) => { t.setAttribute("varanis.workspace", id); SessionStore.setCustomTabValue(t, "varanis.workspace", id); };
         const a1 = mk("about:blank?sa1"), a2 = mk("about:blank?sa2");
         const ga = gBrowser.addTabGroup([a1, a2], { label: "Alpha", color: "blue" });
         setWs(a1, "ws-a"); setWs(a2, "ws-a");
@@ -2166,7 +2400,7 @@ def test_session():
             await new Promise(r => setTimeout(r, 4500));
             const tabs = Array.from(gBrowser.tabs).map(t => ({
               url: t.linkedBrowser?.currentURI?.spec,
-              ws: t.getAttribute("firegila.workspace"),
+              ws: t.getAttribute("varanis.workspace"),
               hidden: t.hidden,
               selected: t.selected,
               group: t.group?.label || "",
@@ -2180,7 +2414,7 @@ def test_session():
               tabs,
               groups,
               selected: gBrowser.selectedTab?.linkedBrowser?.currentURI?.spec,
-              workspace: document.querySelector("#firegila-workspaces")?.getAttribute("label"),
+              workspace: document.querySelector("#varanis-workspaces")?.getAttribute("label"),
             }));
             """)
             groups = {g["label"]: g for g in restored.get("groups", [])}
@@ -2205,10 +2439,10 @@ def test_workspace_discard():
     b = Browser(
         {
             **COMMON_PREFS,
-            "firegila.workspaces.enabled": True,
-            "firegila.workspaces.list": '[{"id":"ws-a","name":"Default"},{"id":"ws-b","name":"Work"}]',
-            "firegila.workspaces.discardHidden": True,
-            "firegila.workspaces.discardDelaySec": 0,
+            "varanis.workspaces.enabled": True,
+            "varanis.workspaces.list": '[{"id":"ws-a","name":"Default"},{"id":"ws-b","name":"Work"}]',
+            "varanis.workspaces.discardHidden": True,
+            "varanis.workspaces.discardDelaySec": 0,
         },
         "workspace-discard",
     )
@@ -2223,8 +2457,8 @@ def test_workspace_discard():
           skipAnimation: true,
         });
         const setWs = (tab, id) => {
-          tab.setAttribute("firegila.workspace", id);
-          SessionStore.setCustomTabValue(tab, "firegila.workspace", id);
+          tab.setAttribute("varanis.workspace", id);
+          SessionStore.setCustomTabValue(tab, "varanis.workspace", id);
         };
         const first = mk("about:blank?ws-a");
         setWs(first, "ws-a");
@@ -2232,12 +2466,12 @@ def test_workspace_discard():
         setWs(second, "ws-b");
         gBrowser.selectedTab = first;
         await new Promise(r => setTimeout(r, 600));
-        const menu = document.getElementById("firegila-workspace-menu");
+        const menu = document.getElementById("varanis-workspace-menu");
         let item = null;
         try {
           menu.openPopupAtScreen(20, 20, true);
           await new Promise(r => setTimeout(r, 250));
-          item = Array.from(menu.querySelectorAll(".firegila-workspace-item"))
+          item = Array.from(menu.querySelectorAll(".varanis-workspace-item"))
             .find(el => (el.getAttribute("label") || el.textContent || "").includes("Work"));
           if (item) {
             item.dispatchEvent(new Event("command", { bubbles: true }));
@@ -2267,7 +2501,7 @@ def test_app():
         "browser.startup.page": 1,
         "sidebar.verticalTabs": True,
         "browser.taskbarTabs.enabled": True,
-        "firegila.sidebar.autoCollapseTabs": True,
+        "varanis.sidebar.autoCollapseTabs": True,
     }
     handler = http.server.SimpleHTTPRequestHandler
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -2324,8 +2558,8 @@ def test_app():
             vertical: read("vertical-tabs-container"),
             sidebar: read("sidebar-container"),
             toolbox: read("navigator-toolbox"),
-            sensor: read("firegila-tabs-sensor"),
-            slot: read("firegila-tabs-slot"),
+            sensor: read("varanis-tabs-sensor"),
+            slot: read("varanis-tabs-slot"),
             identity: read("identity-box"),
             permissions: read("identity-permission-box"),
             trust: read("trust-icon-container"),
@@ -2415,7 +2649,7 @@ def test_app():
         check("app window content borderless", result.get("contentBorder") == "0px", str(result.get("contentBorder")))
         check("app window one top bar", result.get("toolbox", {}).get("h") == 40, str(result.get("toolbox")))
         apps = b.home / ".local" / "share" / "applications"
-        entries = list(apps.glob("firegila.webapp-*.desktop")) if apps.exists() else []
+        entries = list(apps.glob("varanis.webapp-*.desktop")) if apps.exists() else []
         text = entries[0].read_text() if entries else ""
         check("app desktop entry present", bool(entries))
         check("app desktop entry hidden", "NoDisplay=true" in text)
@@ -2431,7 +2665,7 @@ def test_popup_guard():
         {
             **COMMON_PREFS,
             "sidebar.verticalTabs": True,
-            "firegila.sidebar.autoCollapseTabs": True,
+            "varanis.sidebar.autoCollapseTabs": True,
         },
         "popupguard",
     )
@@ -2441,7 +2675,7 @@ def test_popup_guard():
         result = m.value(r"""
         const root = document.documentElement;
         const tabs = document.getElementById("vertical-tabs-container");
-        const sensor = document.getElementById("firegila-tabs-sensor");
+        const sensor = document.getElementById("varanis-tabs-sensor");
         root.setAttribute("chromehidden", "toolbar");
         Services.prefs.setBoolPref("sidebar.verticalTabs", false);
         Services.prefs.setBoolPref("sidebar.verticalTabs", true);
@@ -2475,7 +2709,7 @@ def test_fullscreen_settle():
         {
             **COMMON_PREFS,
             "sidebar.verticalTabs": True,
-            "firegila.sidebar.autoCollapseTabs": True,
+            "varanis.sidebar.autoCollapseTabs": True,
         },
         "fullscreen",
     )
@@ -2513,15 +2747,288 @@ def test_fullscreen_settle():
         b.cleanup()
 
 
+def test_vertical_motion():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    b = Browser(prefs, "vmotion")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const tab = gBrowser.addTab("about:blank?motion", {
+          triggeringPrincipal: principal,
+          skipAnimation: false,
+        });
+        const start = tab.getBoundingClientRect().height;
+        const transition = getComputedStyle(tab).transition;
+        await new Promise(r => setTimeout(r, 180));
+        const end = tab.getBoundingClientRect().height;
+        const fullyOpen = !!tab._fullyOpen;
+        const victim = gBrowser.addTab("about:blank?close", {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        await new Promise(r => setTimeout(r, 60));
+        const victimStart = victim.getBoundingClientRect().height;
+        gBrowser.removeTab(victim, { animate: true });
+        const connectedAtDrop = victim.isConnected;
+        await new Promise(r => setTimeout(r, 40));
+        const mid = victim.isConnected ? victim.getBoundingClientRect().height : 0;
+        const connectedMid = victim.isConnected;
+        await new Promise(r => setTimeout(r, 300));
+        done(JSON.stringify({
+          start, end, transition, fullyOpen, victimStart, mid,
+          connectedAtDrop, connectedMid, removed: !victim.isConnected,
+        }));
+        """)
+        check("vertical tab opens", result.get("end", 0) > result.get("start", 0), str(result))
+        check(
+            "vertical tab open transition",
+            "max-height" in str(result.get("transition", "")),
+            str(result.get("transition")),
+        )
+        check("vertical tab fully open", result.get("fullyOpen") is True, str(result))
+        check(
+            "vertical tab close animates",
+            result.get("connectedAtDrop") is True
+            and result.get("connectedMid") is True
+            and result.get("mid", 0) < result.get("victimStart", 0),
+            str(result),
+        )
+        check("vertical tab close finishes", result.get("removed") is True, str(result))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_page_nav_logo():
+    b = Browser(
+        {**COMMON_PREFS, "ui.systemUsesDarkTheme": 1},
+        "pagenav",
+    )
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const tab = gBrowser.addTab("about:preferences", {
+          triggeringPrincipal: principal,
+          inBackground: true,
+          skipAnimation: true,
+        });
+        await new Promise(r => setTimeout(r, 2600));
+        const doc = gBrowser.getBrowserForTab(tab).contentDocument;
+        const nav = doc?.querySelector("moz-page-nav");
+        const logo = nav?.shadowRoot?.querySelector(".logo");
+        const style = logo ? getComputedStyle(logo) : null;
+        done(JSON.stringify({
+          found: !!logo,
+          fill: style?.fill || "",
+          background: style?.backgroundImage || "",
+          dark: matchMedia("(prefers-color-scheme: dark)").matches,
+        }));
+        """)
+        check("page nav logo present", result.get("found") is True, str(result))
+        check("page nav logo is accent", "about-logo-accent.svg" in str(result.get("background", "")), str(result))
+        check(
+            "page nav logo not black in dark",
+            result.get("dark") is not True
+            or result.get("fill") not in ("rgb(0, 0, 0)", "black"),
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_drop_settle():
+    b = Browser({**COMMON_PREFS}, "settle")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const tabs = [];
+        for (let i = 0; i < 4; i++) {
+          tabs.push(gBrowser.addTab("about:blank?s" + i, {
+            triggeringPrincipal: principal,
+            skipAnimation: true,
+          }));
+        }
+        await new Promise(r => setTimeout(r, 400));
+        window.VaranisTabDrag.testMode = true;
+        const dragged = tabs[1];
+        const target = tabs[3];
+        const dr = dragged.getBoundingClientRect();
+        const tr = target.getBoundingClientRect();
+        const dt = new DataTransfer();
+        dt.mozSetDataAt("application/x-moz-tabbrowser-tab", dragged, 0);
+        dt.effectAllowed = "move";
+        dragged._dragData = {
+          movingTabs: [dragged],
+          movingTabsSet: new Set([dragged]),
+          fromTabList: false,
+          offsetX: 0,
+          offsetY: 0,
+          screenX: dr.left + dr.width / 2,
+          screenY: dr.top + dr.height / 2,
+        };
+        const ev = (type, x, y) => new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          screenX: x,
+          screenY: y,
+          dataTransfer: dt,
+        });
+        gBrowser.tabContainer.dispatchEvent(
+          ev("dragstart", dr.left + dr.width / 2, dr.top + dr.height / 2)
+        );
+        await new Promise(r => setTimeout(r, 80));
+        const go = { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 };
+        for (let i = 0; i < 5; i++) {
+          window.dispatchEvent(ev("dragover", go.x, go.y));
+          await new Promise(r => setTimeout(r, 30));
+        }
+        window.dispatchEvent(ev("drop", go.x, go.y));
+        const animations = dragged.getAnimations().length;
+        const order = Array.from(gBrowser.tabs).map(
+          t => t.linkedBrowser?.currentURI?.spec
+        );
+        await new Promise(r => setTimeout(r, 250));
+        const finalOrder = Array.from(gBrowser.tabs).map(
+          t => t.linkedBrowser?.currentURI?.spec
+        );
+        done(JSON.stringify({ animations, order, finalOrder }));
+        """)
+        check("drop starts settle animation", result.get("animations", 0) > 0, str(result))
+        order = result.get("finalOrder", [])
+        check(
+            "drop settles at the target",
+            "about:blank?s1" in str(order)
+            and order.index("about:blank?s1") >= 3,
+            str(order),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_external_drag():
+    b = Browser({**COMMON_PREFS}, "external")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const tabs = [];
+        for (let i = 0; i < 3; i++) {
+          tabs.push(gBrowser.addTab("about:blank?e" + i, {
+            triggeringPrincipal: principal,
+            skipAnimation: true,
+          }));
+        }
+        await new Promise(r => setTimeout(r, 400));
+        window.VaranisTabDrag.testMode = true;
+        const url = "https://example.com/varanis-drop";
+        const dt = new DataTransfer();
+        dt.setData("text/uri-list", url);
+        dt.setData("text/plain", url);
+        const rect = tabs[1].getBoundingClientRect();
+        const x = rect.left + 2;
+        const y = rect.top + rect.height / 2;
+        const ev = (type) => new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          screenX: x,
+          screenY: y,
+          dataTransfer: dt,
+        });
+        tabs[1].dispatchEvent(ev("dragenter"));
+        tabs[1].dispatchEvent(ev("dragover"));
+        await new Promise(r => setTimeout(r, 80));
+        const placeholder = document.getElementById("varanis-tab-drop-placeholder");
+        const visible = !!placeholder && !placeholder.hidden;
+        const placeholderRect = placeholder ? placeholder.getBoundingClientRect() : null;
+        tabs[1].dispatchEvent(ev("drop"));
+        await new Promise(r => setTimeout(r, 1200));
+        const urls = Array.from(gBrowser.tabs).map(
+          t => t.linkedBrowser?.currentURI?.spec
+        );
+        const dtText = new DataTransfer();
+        dtText.setData("text/plain", "varanis search test");
+        const rect2 = tabs[1].getBoundingClientRect();
+        const evText = (type) => new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: rect2.left + 2,
+          clientY: rect2.top + rect2.height / 2,
+          screenX: rect2.left + 2,
+          screenY: rect2.top + rect2.height / 2,
+          dataTransfer: dtText,
+        });
+        tabs[1].dispatchEvent(evText("dragenter"));
+        tabs[1].dispatchEvent(evText("dragover"));
+        await new Promise(r => setTimeout(r, 80));
+        const textVisible = !!document.getElementById("varanis-tab-drop-placeholder");
+        tabs[1].dispatchEvent(evText("drop"));
+        await new Promise(r => setTimeout(r, 1400));
+        const textUrls = Array.from(gBrowser.tabs).map(
+          t => t.linkedBrowser?.currentURI?.spec
+        );
+        done(JSON.stringify({
+          visible,
+          placeholderWidth: placeholderRect?.width || 0,
+          urls,
+          index: urls.findIndex(u => u && u.startsWith(url)),
+          cleaned: !document.getElementById("varanis-tab-drop-placeholder"),
+          textVisible,
+          textUrls,
+          searchOpened: textUrls.some(u => u && u.includes("q=varanis")),
+        }));
+        """)
+        check("external drag shows placeholder", result.get("visible") is True, str(result))
+        check(
+            "external drag placeholder has size",
+            result.get("placeholderWidth", 0) > 0,
+            str(result),
+        )
+        check(
+            "external drop opens at the gap",
+            result.get("index") == 2,
+            str(result),
+        )
+        check("external drag cleans up", result.get("cleaned") is True, str(result))
+        check(
+            "external text drop shows placeholder",
+            result.get("textVisible") is True,
+            str(result),
+        )
+        check(
+            "external text drop opens a search",
+            result.get("searchOpened") is True,
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def main():
     if not BIN.exists():
         print(f"missing {BIN}")
         print("run scripts/customize.sh first")
         return 1
     check_static_css()
+    check_brand()
     check_newtab_shortcuts()
     check_bundled_extension()
     test_launcher_cache()
+    test_rename_migration()
     test_weather_removed()
     test_horizontal()
     test_horizontal_geometry()
@@ -2530,7 +3037,11 @@ def main():
     test_cross_window_edge()
     test_multi()
     test_vertical()
+    test_vertical_motion()
     test_chrome_layout()
+    test_page_nav_logo()
+    test_drop_settle()
+    test_external_drag()
     test_profile_migration()
     test_session()
     test_workspace_discard()

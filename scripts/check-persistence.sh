@@ -2,7 +2,7 @@
 # Fail if a default can clear cookies, history, tabs or passwords on exit.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PREFS="$ROOT/configs/firegila.js"
+PREFS="$ROOT/configs/varanis.js"
 
 [ -f "$PREFS" ] || {
   echo "persistence: missing $PREFS" >&2
@@ -39,7 +39,7 @@ require 'pref("browser.sessionstore.restore_on_demand", true);'
 require 'pref("browser.sessionstore.restore_hidden_tabs", false);'
 require 'pref("browser.sessionstore.restore_pinned_tabs_on_demand", false);'
 require 'pref("browser.tabs.unloadOnLowMemory", true);'
-require 'pref("firegila.workspaces.discardHidden", true);'
+require 'pref("varanis.workspaces.discardHidden", true);'
 require 'pref("browser.passwords.rememberPasswords", true);'
 require 'pref("signon.rememberSignons", true);'
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Unpack clean ESR and apply Firegila branding and configs. Linux only.
+# Unpack clean ESR and apply Varanis branding and configs. Linux only.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PRODUCT="$(tr -d ' \n' < "$ROOT/VERSION")"
@@ -16,9 +16,9 @@ tar -xf "$SRC_TAR" -C "$ROOT/build"
 
 # application.ini rebrand. Keeps Version and BuildID.
 INI="$BUILD/application.ini"
-sed -i 's/^Vendor=.*/Vendor=Firegila/' "$INI"
-sed -i 's/^Name=.*/Name=Firegila/' "$INI"
-sed -i 's/^RemotingName=.*/RemotingName=firegila-esr/' "$INI"
+sed -i 's/^Vendor=.*/Vendor=Varanis/' "$INI"
+sed -i 's/^Name=.*/Name=Varanis/' "$INI"
+sed -i 's/^RemotingName=.*/RemotingName=varanis-esr/' "$INI"
 grep -E '^(Vendor|Name|RemotingName)=' "$INI"
 
 # distribution identity and policies
@@ -30,15 +30,15 @@ cp "$ROOT/configs/policies.json" "$BUILD/distribution/policies.json"
 python3 -c "import json;json.load(open('$BUILD/distribution/policies.json'));print('policies.json: valid JSON')"
 
 # default prefs. Product version and base ESR come from the two version files.
-sed "s/@PRODUCT@/$PRODUCT/g; s/@ESR@/$ESR/g" "$ROOT/configs/firegila.js" \
-  > "$BUILD/defaults/pref/firegila.js"
-grep -q "@PRODUCT@\|@ESR@" "$BUILD/defaults/pref/firegila.js" \
-  && { echo "customize: version placeholder left in firegila.js"; exit 1; }
-echo "customize: firegila.js version $PRODUCT, base $ESR"
+sed "s/@PRODUCT@/$PRODUCT/g; s/@ESR@/$ESR/g" "$ROOT/configs/varanis.js" \
+  > "$BUILD/defaults/pref/varanis.js"
+grep -q "@PRODUCT@\|@ESR@" "$BUILD/defaults/pref/varanis.js" \
+  && { echo "customize: version placeholder left in varanis.js"; exit 1; }
+echo "customize: varanis.js version $PRODUCT, base $ESR"
 
 # autoconfig. Grants the bundled uBlock Origin private window access.
 cp "$ROOT/configs/autoconfig.js" "$BUILD/defaults/pref/autoconfig.js"
-cp "$ROOT/configs/firegila.cfg" "$BUILD/firegila.cfg"
+cp "$ROOT/configs/varanis.cfg" "$BUILD/varanis.cfg"
 
 # bundled extensions (installed on first run)
 if [ -d "$ROOT/assets" ] && ls "$ROOT"/assets/*.xpi >/dev/null 2>&1; then
@@ -47,29 +47,27 @@ if [ -d "$ROOT/assets" ] && ls "$ROOT"/assets/*.xpi >/dev/null 2>&1; then
   echo "customize: bundled extensions -> $(ls "$BUILD/distribution/extensions" | tr '\n' ' ')"
 fi
 
+# logo renders. The SVG is the only source.
+python3 "$ROOT/scripts/gen-icons.py" "$ROOT"
+
 # product brand inside omni.ja
 python3 "$ROOT/scripts/patch-omni-branding.py" "$ROOT" "$BUILD"
 
 # neutral theme inside both omni jars
 python3 "$ROOT/scripts/patch-omni-theme.py" "$ROOT" "$BUILD"
 
-# window icons (generate 16/32/48/64/128 from 2048 master)
-python3 - "$ROOT" "$BUILD" <<'EOF'
-import sys
-from PIL import Image
-from pathlib import Path
-root, build = Path(sys.argv[1]), Path(sys.argv[2])
-master = Image.open(root / "assets/icons" / "firegila-2048.png").convert("RGBA")
-d = build / "browser" / "chrome" / "icons" / "default"
-d.mkdir(parents=True, exist_ok=True)
-for s in (16, 32, 48, 64, 128):
-    master.resize((s, s), Image.LANCZOS).save(d / f"default{s}.png", optimize=True)
-print("icons: replaced", sorted(p.name for p in d.glob("default*.png")))
-EOF
+# window icons from the same renders
+ICON_SRC="$ROOT/build/icons"
+ICON_DEST="$BUILD/browser/chrome/icons/default"
+mkdir -p "$ICON_DEST"
+for size in 16 32 48 64 128; do
+  cp "$ICON_SRC/icon${size}.png" "$ICON_DEST/default${size}.png"
+done
+echo "icons: replaced $(ls "$ICON_DEST"/default*.png | wc -l) window icons"
 
 # launcher and installed product version
-cp "$ROOT/assets/firegila-launcher.sh" "$BUILD/firegila"
-chmod +x "$BUILD/firegila"
-printf '%s\n' "$PRODUCT" > "$BUILD/firegila.version"
+cp "$ROOT/assets/varanis-launcher.sh" "$BUILD/varanis"
+chmod +x "$BUILD/varanis"
+printf '%s\n' "$PRODUCT" > "$BUILD/varanis.version"
 
 echo "customize: done -> $BUILD"

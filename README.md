@@ -1,23 +1,24 @@
-# Firegila
+# Varanis
 Linux only. Firefox ESR rebrand. Phase 1 is a binary repackage.
+Formerly Firegila. The 1.x releases keep that name.
 
 Base: the Firefox ESR release in `ESR_VERSION`, linux-x86_64, en-US.
-Release: the Firegila version in `VERSION`.
+Release: the Varanis version in `VERSION`.
 Method: unpack official tarball, overlay branding + policies + prefs, repack.
 No source build. Telemetry, VPN, Pocket and sponsored items are
 disabled in policy and prefs. Cookies, history and passwords are kept.
 Nothing is cleared on exit.
 
 ```
-Firegila/
-  VERSION                  # Firegila release version
+Varanis/
+  VERSION                  # Varanis release version
   ESR_VERSION              # ESR version pin
   CHANGELOG.md             # release history
   LICENSE                  # MPL-2.0
   DEV.md                   # commands for working on the project
   assets/                  # desktop entry, launcher, newtab pattern, uBlock
-  assets/icons/            # firegila-512/1024/2048.png (transparent masters)
-  configs/                 # policies.json, firegila.js, distribution.ini
+  assets/icons/            # varanis-logo.svg (logo source)
+  configs/                 # policies.json, varanis.js, distribution.ini
   packaging/               # declarative package templates and metadata
     common/                # shared metadata for every format
     deb/ rpm/ arch/        # format templates
@@ -25,6 +26,7 @@ Firegila/
   scripts/
     fetch-esr.sh           # download + SHA256 verify
     customize.sh           # unpack + rebrand + icons + configs
+    gen-icons.py           # render the logo SVG into PNG sizes
     omnijar.py             # shared omni jar extract and repack
     patch-omni-branding.py # names and logos inside browser omni
     patch-omni-theme.py    # neutral theme inside both omni jars
@@ -44,27 +46,29 @@ Quick start:
 ```sh
 ./scripts/fetch-esr.sh
 ./scripts/customize.sh
-./build/firefox/firegila --no-remote --profile /tmp/firegila-check
+./build/firefox/varanis --no-remote --profile /tmp/varanis-check
 ./scripts/package.sh
-./scripts/install.sh dist/firegila-<version>-linux-x86_64.tar.xz
-firegila
+./scripts/install.sh dist/varanis-<version>-linux-x86_64.tar.xz
+varanis
 ```
 
 Notes:
 - `DEV.md` has every build, test, packaging and upgrade command.
 - Releases are built into `dist/`: deb, rpm, Arch package, AppImage,
   portable tarball and `SHA256SUMS`.
-- `VERSION` is the Firegila release. `ESR_VERSION` is the Firefox base. They
+- `VERSION` is the Varanis release. `ESR_VERSION` is the Firefox base. They
   move independently.
 - On a product version change, the launcher clears only `startupCache` once.
   User settings, extensions and personal data stay.
-- Profile schema migrations remove deprecated Firegila-owned state and keep
+- The first default launch moves `$HOME/.firegila` to `$HOME/.varanis` when
+  the new path does not exist. Old Firegila prefs are imported once.
+- Profile schema migrations remove deprecated Varanis-owned state and keep
   user settings.
-- `application.ini`: `Name=Firegila`, `Vendor=Firegila`, `RemotingName=firegila-esr`
+- `application.ini`: `Name=Varanis`, `Vendor=Varanis`, `RemotingName=varanis-esr`
   so profiles and locks stay separate from Firefox.
 - Enterprise policy lives at `distribution/policies.json` (`about:policies` to verify).
-- Default prefs live at `defaults/pref/firegila.js` (overridable by the user).
-- Window icons regenerated from `assets/icons/firegila-2048.png`.
+- Default prefs live at `defaults/pref/varanis.js` (overridable by the user).
+- Window icons regenerated from `assets/icons/varanis-logo.svg`.
 - Theme: neutral palette in Dark, Light and System themes, system accent, no brand colors.
   System follows the OS scheme with the same styles. Content pages follow the same palette.
 - Source is MPL-2.0, see `LICENSE`. The bundled Firefox binary keeps its own
@@ -80,16 +84,21 @@ changes are overlays on the unpacked tarball, applied by
 
 ### Branding
 
-- Name, vendor and remote name are Firegila, so profiles, locks and window
+- Name, vendor and remote name are Varanis, so profiles, locks and window
   classes stay separate from Firefox (`application.ini`, `distribution.ini`).
-- Product strings say Firegila where a name is shown. Feature names the user
+- Product strings say Varanis where a name is shown. Feature names the user
   looks up in help articles (Firefox Account, Firefox View, Pocket) keep
   their stock names.
-- Icons, about page logo and wordmark are generated from
-  `assets/icons/firegila-2048.png`.
+- Window, desktop and AppImage icons use the full badge in
+  `assets/icons/varanis-logo.svg`.
+- About page, New Tab, private page and profile selector use the artwork-only
+  SVG. The logo uses the system accent color, with black in light mode and
+  white in dark mode as fallback.
+- Internal page favicons follow the tab bar theme. The Settings page navigation
+  logo follows the system accent color.
 - Ships its own `.desktop` entry and launcher. Default profile is
-  `$HOME/.firegila`. The launcher never deletes profiles.
-- `firegila.version` records the Firegila release. `firegila.build` records the
+  `$HOME/.varanis`. The launcher never deletes profiles.
+- `varanis.version` records the Varanis release. `varanis.build` records the
   base ESR (`153.7.0esr`).
 
 ### Sidebar
@@ -174,7 +183,7 @@ changes are overlays on the unpacked tarball, applied by
   first and closes the tabs of that workspace. On by default.
 - Workspaces use the native tab hide and show API. Tabs of the other
   workspaces are hidden, not closed, and keep title, history and scroll.
-  Membership is a `firegila.workspace` custom tab value, kept by SessionStore
+  Membership is a `varanis.workspace` custom tab value, kept by SessionStore
   across restarts.
 - Pinned tabs and tabs that use a camera or a microphone stay visible in
   every workspace, because the API cannot hide them safely.
@@ -223,7 +232,7 @@ changes are overlays on the unpacked tarball, applied by
   for chrome, cards, borders and dim text. The section divider is a separate
   token, so it stays visible without reading as a hard line.
 - Right click menus use stock Firefox menu styling. No custom menu background,
-  border, padding or radius. The rest of the browser keeps the Firegila theme.
+  border, padding or radius. The rest of the browser keeps the Varanis theme.
 - Background tabs carry a 1px border on their fill. The selected tab keeps
   the 1px accent border. The rule is the same for vertical and horizontal
   tabs. The close button box is 16px on every tab, on the same 8px margin as
@@ -250,16 +259,19 @@ changes are overlays on the unpacked tarball, applied by
 - Scroll over the tab strip switches tabs, and over the workspace switcher
   switches workspaces. Middle click starts autoscroll. All on by default.
 - Dragging a tab inside its window keeps the drag ghost in the tab bar. The
-  row glides to the new order and uses no placeholder.
+  row glides to the new order and uses no placeholder. A dropped tab settles
+  into its final slot with a short motion.
 - Dragging a tab from another window shows the tab ghost at the cursor and a
-  rounded placeholder in the destination strip. The target row resizes and
-  the placeholder stays inside the strip.
+  rounded placeholder in the destination strip. The target row resizes, the
+  placeholder glides between slots, and it stays inside the strip.
+- Dragging a link or selected text onto the tab strip uses the same placeholder
+  and inserts at the gap. Text opens a search.
 - Holding a tab being reordered over another tab for half a second shows one
   solid accent group cue. Moving again hides the cue. Drop to add the tab to
   that group or create a new group with both tabs. Group creation is only
   available when reordering inside one window.
 - Dropping on the page shows a New window overlay and opens the tab in a new
-  window. Dropping on another Firegila window moves the tab into that window.
+  window. Dropping on another Varanis window moves the tab into that window.
   Vertical mode still shows the Split view and New window drop targets.
 - Pinned tabs stay in the pinned area. In horizontal and vertical list modes,
   dragging a pinned tab to the unpinned strip unpins it. The vertical pinned
@@ -270,6 +282,7 @@ changes are overlays on the unpacked tarball, applied by
 - A cross-window drop reserves the destination slot, so the row shrinks and
   the placeholder stays inside the strip. Over the page it shows only the
   window hint.
+- Vertical tabs open and close with the same row animation as horizontal tabs.
 - The row width settles before the drag is measured, so the placeholder and
   the shifted tabs share one geometry. The placeholder follows strip scroll.
 - New tab buttons hide during a drag.
@@ -302,7 +315,7 @@ changes are overlays on the unpacked tarball, applied by
 - App windows use the same profile, so cookies, history, logins, tabs and
   workspaces stay. Uninstalling an app removes the desktop entry and registry
   entry only. Site data is not touched.
-- The desktop entry is named `firegila.webapp-*` and sets `StartupWMClass` so
+- The desktop entry is named `varanis.webapp-*` and sets `StartupWMClass` so
   the taskbar matches the app icon. It sets `NoDisplay` and a Web Browser
   category, so it never appears in the Linux application menu or in Lost and
   Found. Existing entries are updated once on the next start.
