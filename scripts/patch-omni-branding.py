@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from omnijar import extract, replace, require_paths
+from omnijar import extract, replace, require_paths  # pyright: ignore[reportImplicitRelativeImport]
 
 ROOT, BUILD = require_paths()
 ICONS = ROOT / "build" / "icons"
@@ -61,7 +61,7 @@ def main():
             raise SystemExit(f"omni: missing {icon(size)} (run gen-icons.py)")
     for size in (192, 384):
         if not logo(size).exists() or not logo(size, dark=True).exists():
-            raise SystemExit(f"omni: missing in-app logo renders (run gen-icons.py)")
+            raise SystemExit("omni: missing in-app logo renders (run gen-icons.py)")
 
     extract(OMNI, WORK, "omni")
     if not (WORK / "localization/en-US/branding/brand.ftl").exists():

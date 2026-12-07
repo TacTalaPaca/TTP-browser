@@ -33,6 +33,7 @@ Varanis/
     package.sh             # build every package format
     packages/              # one script per format
     check-commit.sh        # git hygiene before a commit
+    check-fast.sh          # quick checks for a change
     check-ui.py            # headless UI checks on the built browser
     install.sh             # install a packaged tarball
   dev                      # dev only, fresh profile run, never shipped
@@ -99,7 +100,7 @@ changes are overlays on the unpacked tarball, applied by
 - Ships its own `.desktop` entry and launcher. Default profile is
   `$HOME/.varanis`. The launcher never deletes profiles.
 - `varanis.version` records the Varanis release. `varanis.build` records the
-  base ESR (`153.7.0esr`).
+  base ESR (`153.8.0esr`).
 
 ### Sidebar
 
@@ -249,10 +250,37 @@ changes are overlays on the unpacked tarball, applied by
   panel used the stock 70px slide, which read as a bounce.
 - The page content area has square corners and a subtle 1px border. No
   outline around it. The sidebar panel has no divider on the strip side.
+- Hovering a link shows the destination in a floating address hint at the
+  bottom left. It follows the palette, fades with the fast motion token, stays
+  inside the window and hides when the pointer leaves. Reduced motion keeps
+  it static.
 - The tab strip has no list all tabs button and no Firefox View button by
   default. Both are out of the default layout.
 - Urlbar row hover and selected states follow the neutral ramp. Text fields,
   selects and dropdowns get a single border, accent on focus.
+
+### Link previews
+
+- Shift+Click a link opens a fixed preview overlay over the current tab. The
+  tab underneath stays where it is and does not navigate.
+- Right-click a link, image, video or audio and choose Open in preview for the
+  same overlay.
+- A plain click still opens the link in the current tab. Ctrl+Click still
+  opens a new tab. Shift+Click now previews instead of opening a new window.
+- The overlay is centered, smaller than the window and cannot be moved. The
+  header shows the page title with open-in-new-tab and close buttons.
+- It uses one card, no shadow, and the Varanis surface in light and dark.
+- The card scales from 0.97 to 1 on open and back on close over 140ms.
+  Reduced motion skips the scale.
+- Links inside the preview navigate inside the preview. The current page is
+  untouched.
+- Esc, the close button, an outside click, a tab switch or closing the parent
+  window closes the preview.
+- The preview loads as a normal content page in the same window, so cookies,
+  logins and the session match the parent window.
+- Native window decorations are not used because Linux window managers cannot
+  reliably keep a child window fixed and remove the minimize and maximize
+  buttons. The overlay gives the same linked behavior across desktops.
 
 ### Convenience
 
@@ -272,7 +300,6 @@ changes are overlays on the unpacked tarball, applied by
   available when reordering inside one window.
 - Dropping on the page shows a New window overlay and opens the tab in a new
   window. Dropping on another Varanis window moves the tab into that window.
-  Vertical mode still shows the Split view and New window drop targets.
 - Pinned tabs stay in the pinned area. In horizontal and vertical list modes,
   dragging a pinned tab to the unpinned strip unpins it. The vertical pinned
   grid reorders inside the grid.
@@ -286,9 +313,11 @@ changes are overlays on the unpacked tarball, applied by
 - The row width settles before the drag is measured, so the placeholder and
   the shifted tabs share one geometry. The placeholder follows strip scroll.
 - New tab buttons hide during a drag.
-- Settings > Shortcuts lists common browser shortcuts by category, with a
-  filter and a reset for each entry. Each one can be rebound, and the choice
-  is stored per profile.
+- Settings > Shortcuts lists working browser shortcuts by category, including
+  Copy page link, Duplicate tab, Split view and Task manager. The page has a
+  search field, keycap buttons, per-row reset and reset all. Click a shortcut
+  and press a new combination. Backspace clears it. Conflicts are marked with
+  the name of the other action. The choice is stored per profile.
 - F12 opens Developer Tools docked on the right. The dock can still be moved
   from the toolbox menu.
 - Copy Page Link sits in the page context menu and on Ctrl+Shift+L.
@@ -363,8 +392,9 @@ changes are overlays on the unpacked tarball, applied by
 
 - Classic settings layout, so every pane is complete and the Home pane is not
   empty.
-- The Shortcuts page groups shortcuts by category, has a filter, and shows a
-  reset only for changed shortcuts.
+- The Shortcuts page groups working shortcuts by category, has a search field,
+  keycap buttons and conflict feedback, and shows a reset only for changed
+  shortcuts. Backspace in capture mode clears a binding.
 - The data promise sits in General > Startup.
 - VA-API is an opt-in row under Performance.
 
@@ -376,9 +406,9 @@ changes are overlays on the unpacked tarball, applied by
 - Pocket, VPN UI, shopping, microsurveys, MoreFromMozilla and addon
   recommendations off. Firefox Home keeps top sites only, no sponsored rows.
   QuickSuggest on and off both locked off.
-- Generative AI, chat, page assist, smart tab groups, link previews and the AI
-  settings section off, locked by policy. Local translations stay on. They run
-  on device and send nothing to a server.
+- Generative AI, chat, page assist, smart tab groups, AI link previews and the
+  AI settings section off, locked by policy. Local translations stay on. They
+  run on device and send nothing to a server.
 - Containers are off and locked. No menu entry, no settings page and no
   creation path.
 - HTTPS only mode on, query stripping on. First run and post update pages

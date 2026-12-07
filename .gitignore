@@ -1,5 +1,17 @@
 /build/
 /dist/
 /sources/
+
+# Caches and local tool state
 __pycache__/
 *.py[cod]
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.pyright/
+.venv/
+venv/
+node_modules/
+.coverage
+htmlcov/
+*.log

@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 from urllib.parse import quote
 
-from omnijar import extract, replace, require_paths
+from omnijar import extract, replace, require_paths  # pyright: ignore[reportImplicitRelativeImport]
 
 ROOT, BUILD = require_paths()
 LOGO_SVG = ROOT / "assets" / "icons" / "varanis-logo.svg"
@@ -1546,8 +1546,8 @@ SettingGroupManager.registerGroups({
         ('<splitter orient="vertical" id="vertical-pinned-tabs-splitter" resizebefore="sibling" resizeafter="none" hidden="true"/>',
          '<splitter orient="vertical" id="vertical-pinned-tabs-splitter" hidden="true"/>'),
         ('    <command id="Browser:OpenLocation" />\n',
-         '    <command id="Browser:OpenLocation" />\n'
-         '    <command id="varanis-install-app" />\n'),
+         ('    <command id="Browser:OpenLocation" />\n'
+         '    <command id="varanis-install-app" />\n')),
         ("""      <toolbarbutton id="appMenu-save-file-button2"
                      class="subviewbutton"
                      data-l10n-id="appmenuitem-save-page"
@@ -1820,17 +1820,63 @@ SettingGroupManager.registerGroups({
           </div>
           <html:sidebar-pins-promo id="drag-to-pin-promo-card"></html:sidebar-pins-promo>
 """, ""),
-        # Page link command, context menu item and shortcut.
+        # Page link and split view commands, context menu item and shortcuts.
         ("""    <command id="Browser:DuplicateTab" />
 """,
          """    <command id="Browser:DuplicateTab" />
     <command id="varanis-cmd-copy-page-link" />
+    <command id="varanis-cmd-toggle-split-view" />
+"""),
+        # Split view is one toggle. The old separate command stays in the
+        # menus but carries no key of its own.
+        ("""<key id="key_addTabSplitView" command="Browser:AddTabSplitView"/>
+""",
+         """<key id="key_addTabSplitView" command="varanis-cmd-toggle-split-view" key="S" modifiers="accel,alt"/>
+"""),
+        # Duplicate is common, so it takes the easier Ctrl+Shift+D. Bookmark
+        # all tabs moves out of the way to Ctrl+Alt+B.
+        ("""<key id="bookmarkAllTabsKb"
+         data-l10n-id="bookmark-this-page-shortcut"
+         modifiers="accel,shift"/>
+""",
+         """<key id="bookmarkAllTabsKb" key="B" modifiers="accel,alt"/>
 """),
         ("""<key id="key_duplicateTab" command="Browser:DuplicateTab"/>
 """,
-         """<key id="key_duplicateTab" command="Browser:DuplicateTab"/>
+         """<key id="key_duplicateTab" command="Browser:DuplicateTab" key="D" modifiers="accel,shift"/>
 <key id="key_varanisCopyPageLink" command="varanis-cmd-copy-page-link" key="L" modifiers="accel,shift"/>
 """),
+        # Ctrl+Shift+Tab is handled by the tab strip. This dead key was the
+        # "List all tabs" row in the editor and bound nothing. Drop the key
+        # and its stale menu reference.
+        ("""<key id="key_showAllTabs" keycode="VK_TAB" modifiers="control,shift"/>
+""", ""),
+        ("""<menuitem id="menu_showAllTabs"
+                          hidden="true"
+                          command="Browser:ShowAllTabs"
+                          key="key_showAllTabs" data-l10n-id="menu-view-show-all-tabs"/>""",
+         """<menuitem id="menu_showAllTabs"
+                          hidden="true"
+                          command="Browser:ShowAllTabs"
+                          data-l10n-id="menu-view-show-all-tabs"/>"""),
+        # Picture in picture takes a short, unused combination. The stock
+        # alternate keys stay as aliases.
+        ("""<key id="key_togglePictureInPicture" data-l10n-id="picture-in-picture-toggle-shortcut" command="View:PictureInPicture" modifiers="accel,shift"/>""",
+         """<key id="key_togglePictureInPicture" command="View:PictureInPicture" key="P" modifiers="accel,alt"/>"""),
+        # Give the stock alternate zoom and picture-in-picture keys an id so
+        # the editor can clear them when a primary binding changes.
+        ("""<key                                 data-l10n-id="picture-in-picture-toggle-shortcut-alt" command="View:PictureInPicture" modifiers="accel,shift"/>""",
+         """<key id="key_togglePictureInPicture2" data-l10n-id="picture-in-picture-toggle-shortcut-alt" command="View:PictureInPicture" modifiers="accel,shift"/>"""),
+        ("""<key                         data-l10n-id="full-zoom-reduce-shortcut-alt-a" command="cmd_fullZoomReduce"  modifiers="accel"/>""",
+         """<key id="key_fullZoomReduce2" data-l10n-id="full-zoom-reduce-shortcut-alt-a" command="cmd_fullZoomReduce"  modifiers="accel"/>"""),
+        ("""<key                         data-l10n-id="full-zoom-reduce-shortcut-alt-b" command="cmd_fullZoomReduce"  modifiers="accel"/>""",
+         """<key id="key_fullZoomReduce3" data-l10n-id="full-zoom-reduce-shortcut-alt-b" command="cmd_fullZoomReduce"  modifiers="accel"/>"""),
+        ("""<key                          data-l10n-id="full-zoom-enlarge-shortcut-alt" command="cmd_fullZoomEnlarge" modifiers="accel"/>""",
+         """<key id="key_fullZoomEnlarge2" data-l10n-id="full-zoom-enlarge-shortcut-alt" command="cmd_fullZoomEnlarge" modifiers="accel"/>"""),
+        ("""<key                          data-l10n-id="full-zoom-enlarge-shortcut-alt2" command="cmd_fullZoomEnlarge" modifiers="accel"/>""",
+         """<key id="key_fullZoomEnlarge3" data-l10n-id="full-zoom-enlarge-shortcut-alt2" command="cmd_fullZoomEnlarge" modifiers="accel"/>"""),
+        ("""<key                          data-l10n-id="full-zoom-reset-shortcut-alt"   command="cmd_fullZoomReset"   modifiers="accel"/>""",
+         """<key id="key_fullZoomReset2" data-l10n-id="full-zoom-reset-shortcut-alt"   command="cmd_fullZoomReset"   modifiers="accel"/>"""),
         ("""      <menuitem id="context-selectall"
                 data-l10n-id="text-action-select-all"
                 command="cmd_selectAll"/>
@@ -2252,7 +2298,7 @@ SettingGroupManager.registerGroups({
     # panel strings live here too, the add popup and strip read them.
     "localization/en-US/browser/sidebar.ftl": [
         ("expand-sidebar-on-hover =\n  .label = Expand sidebar on hover",
-         "varanis-auto-hide-tabs =\n  .label = Auto-hide tabs\n\n"
+         ("varanis-auto-hide-tabs =\n  .label = Auto-hide tabs\n\n"
          "varanis-auto-collapse-tabs =\n  .label = Auto-collapse tabs\n\n"
          "varanis-tabs-opposite =\n  .label = Tabs on the opposite side\n\n"
          "varanis-webpanels-toggle =\n  .label = Add websites to sidebar\n\n"
@@ -2280,9 +2326,7 @@ SettingGroupManager.registerGroups({
          "varanis-workspace-name-empty = Enter a name.\n\n"
          "varanis-workspace-name-taken = That name is already used.\n\n"
          "varanis-workspace-limit = You can add up to 12 workspaces.\n\n"
-         "varanis-workspace-delete-text = Delete \"{ $name }\" and close its { $count } tabs?\n\n"
-         "varanis-tab-drop-split = Split view\n\n"
-         "varanis-tab-drop-window = New window"),
+         "varanis-workspace-delete-text = Delete \"{ $name }\" and close its { $count } tabs?\n\n")),
     ],
     # Bookmarks use the same card surface as history, open tabs and the
     # customizer. The stock page drops the list straight into the panel.
@@ -2603,12 +2647,12 @@ SettingGroupManager.registerGroups({
     # Every sidebar page imports SidebarPage, so one import here registers the
     # card element for history, bookmarks, synced tabs and open tabs.
     "chrome/browser/content/browser/sidebar/sidebar-page.mjs": [
-        ('// eslint-disable-next-line import/no-unassigned-import\n'
-         'import "chrome://browser/content/sidebar/sidebar-panel-header.mjs";',
-         '// eslint-disable-next-line import/no-unassigned-import\n'
+        (('// eslint-disable-next-line import/no-unassigned-import\n'
+         'import "chrome://browser/content/sidebar/sidebar-panel-header.mjs";'),
+         ('// eslint-disable-next-line import/no-unassigned-import\n'
          'import "chrome://browser/content/sidebar/sidebar-panel-header.mjs";\n'
          '// eslint-disable-next-line import/no-unassigned-import\n'
-         'import "chrome://global/content/elements/moz-card.mjs";'),
+         'import "chrome://global/content/elements/moz-card.mjs";')),
     ],
     # The shared import above replaces this one.
     "chrome/browser/content/browser/sidebar/sidebar-syncedtabs.html": [
@@ -2621,13 +2665,13 @@ SettingGroupManager.registerGroups({
     # Workspace toggles in the Tabs and browsing pane. Containers are removed
     # from the UI here: pref entry, settings, group and subpage.
     "chrome/browser/content/browser/preferences/config/tabs-browsing.mjs": [
-        ('  { id: "browser.tabs.groups.smart.enabled", type: "bool" },\n'
+        (('  { id: "browser.tabs.groups.smart.enabled", type: "bool" },\n'
          '  { id: "privacy.userContext.ui.enabled", type: "bool" },\n\n'
-         '  { id: "privacy.userContext.enabled", type: "bool" },\n\n',
-         '  { id: "browser.tabs.groups.smart.enabled", type: "bool" },\n'
+         '  { id: "privacy.userContext.enabled", type: "bool" },\n\n'),
+         ('  { id: "browser.tabs.groups.smart.enabled", type: "bool" },\n'
          '  { id: "varanis.workspaces.enabled", type: "bool" },\n'
          '  { id: "varanis.workspaces.scrollSwitch", type: "bool" },\n'
-         '  { id: "toolkit.tabbox.switchByScrolling", type: "bool" },\n\n'),
+         '  { id: "toolkit.tabbox.switchByScrolling", type: "bool" },\n\n')),
         ("""// "Containers" tabs settings
 Preferences.addSetting({
   id: "privacyUserContextUI",
@@ -2710,8 +2754,8 @@ Preferences.addSetting({
 });
 
 """, ""),
-        ('  ContextualIdentityService:\n'
-         '    "resource://gre/modules/ContextualIdentityService.sys.mjs",\n', ""),
+        (('  ContextualIdentityService:\n'
+         '    "resource://gre/modules/ContextualIdentityService.sys.mjs",\n'), ""),
         ("""      {
         id: "browserContainersbox",
         control: "moz-fieldset",
@@ -2793,8 +2837,8 @@ SettingGroupManager.registerGroups({
     ],
 """),
         ('  { id: "layers.acceleration.disabled", type: "bool", inverted: true },\n',
-         '  { id: "layers.acceleration.disabled", type: "bool", inverted: true },\n'
-         '  { id: "media.ffmpeg.vaapi.enabled", type: "bool" },\n'),
+         ('  { id: "layers.acceleration.disabled", type: "bool", inverted: true },\n'
+         '  { id: "media.ffmpeg.vaapi.enabled", type: "bool" },\n')),
         ("""Preferences.addSetting({
   id: "allowHWAccel",
   pref: "layers.acceleration.disabled",
@@ -2912,16 +2956,16 @@ Preferences.addSetting({
     # left un-awaited on purpose: it reads the from rects first, yields, then
     # reads the to rects once the toggle below has landed.
     "chrome/browser/content/browser/sidebar/browser-sidebar.js": [
-        ("      this.selectMenuItem(commandID);\n"
-         "      this._box.hidden = this._splitter.hidden = false;",
-         "      this.selectMenuItem(commandID);\n"
+        (("      this.selectMenuItem(commandID);\n"
+         "      this._box.hidden = this._splitter.hidden = false;"),
+         ("      this.selectMenuItem(commandID);\n"
          "      if (this._animationEnabled && !window.gReduceMotion) {\n"
          "        this._animateSidebarContainer();\n"
          "      }\n"
-         "      this._box.hidden = this._splitter.hidden = false;"),
+         "      this._box.hidden = this._splitter.hidden = false;")),
         # Panels keep their page when the sidebar hides. Stock unloads to
         # about:blank, which loses state and forces a reload on reopen.
-        ("    // Replace the document currently displayed in the sidebar with about:blank\n"
+        (("    // Replace the document currently displayed in the sidebar with about:blank\n"
          "    // so that we can free memory by unloading the page. We need to explicitly\n"
          "    // create a new content viewer because the old one doesn't get destroyed\n"
          "    // until about:blank has loaded (which does not happen as long as the\n"
@@ -2931,13 +2975,13 @@ Preferences.addSetting({
          "\n"
          "    this._box.removeAttribute(\"checked\");\n"
          "    this._box.removeAttribute(\"context\");\n"
-         "    this._box.hidden = this._splitter.hidden = true;",
-         "    if (this._animationEnabled && !window.gReduceMotion) {\n"
+         "    this._box.hidden = this._splitter.hidden = true;"),
+         ("    if (this._animationEnabled && !window.gReduceMotion) {\n"
          "      this._animateSidebarContainer();\n"
          "    }\n"
          "    this._box.removeAttribute(\"checked\");\n"
          "    this._box.removeAttribute(\"context\");\n"
-         "    this._box.hidden = this._splitter.hidden = true;"),
+         "    this._box.hidden = this._splitter.hidden = true;")),
     ],
     "chrome/browser/content/branding/aboutDialog.css": [
         ("#20123a", "#262626"),
@@ -3773,11 +3817,11 @@ function getTopSitesCount(prefValues) {
         (".tooltiptext = Extensions and themes for Firefox desktop",
          ".tooltiptext = Extensions and themes for Varanis desktop"),
         ("tabs-group-header2 =\n  .label = Tabs",
-         "tabs-group-header2 =\n  .label = Tabs\n\n"
+         ("tabs-group-header2 =\n  .label = Tabs\n\n"
          "varanis-workspaces-heading =\n  .label = Workspaces\n\n"
          "varanis-workspaces-enabled =\n  .label = Enable workspaces\n\n"
          "varanis-workspaces-scroll =\n  .label = Switch workspaces by scrolling\n\n"
-         "varanis-tabs-scroll =\n  .label = Switch tabs by scrolling"),
+         "varanis-tabs-scroll =\n  .label = Switch tabs by scrolling")),
         ("""preferences-etp-level-standard =
     .label = Standard (default)
 """,
@@ -4095,12 +4139,12 @@ function getTopSitesCount(prefValues) {
     ],
     "chrome/browser/skin/classic/browser/preferences/preferences.css": [
         (".nav-separator {",
-         "/* Varanis hides AI and Labs nav entries. Prefs gate the panes. */\n"
+         ("/* Varanis hides AI and Labs nav entries. Prefs gate the panes. */\n"
          "      #category-ai-features,\n"
          "      #category-experimental {\n"
          "        display: none;\n"
          "      }\n"
-         "      .nav-separator {"),
+         "      .nav-separator {")),
     ],
     "chrome/browser/skin/classic/browser/urlbar-searchbar.css": [
         ("--cfr-active-color: #0060df;", "--cfr-active-color: AccentColor;"),
@@ -4220,6 +4264,74 @@ function getTopSitesCount(prefValues) {
       ) {
         return;
       }
+"""),
+    ],
+    # Shift+Click on a link opens the Varanis preview overlay. The check
+    # runs before the stock new-window path, and falls through when the
+    # preview API is not ready.
+    "actors/ClickHandlerParent.sys.mjs": [
+        ("""    // If the browser is not in a place where we can open links, bail out.
+    // This can happen in osx sheets, dialogs, etc. that are not browser
+    // windows.  Specifically the payments UI is in an osx sheet.
+    if (window.openLinkIn === undefined) {
+      return;
+    }
+
+""",
+         """    // If the browser is not in a place where we can open links, bail out.
+    // This can happen in osx sheets, dialogs, etc. that are not browser
+    // windows.  Specifically the payments UI is in an osx sheet.
+    if (window.openLinkIn === undefined) {
+      return;
+    }
+
+    // Varanis link preview. Shift+Click shows the link in an overlay
+    // instead of opening a new window.
+    if (
+      data.button === 0 &&
+      data.href &&
+      data.shiftKey &&
+      !data.ctrlKey &&
+      !data.altKey &&
+      !data.metaKey &&
+      window.VaranisPreviewLink?.open(data.href, data)
+    ) {
+      return;
+    }
+
+"""),
+    ],
+    # Preview browsers are not tabs, so favicon messages must ignore them.
+    "actors/LinkHandlerParent.sys.mjs": [
+        ("""        if (!aMsg.data.isRichIcon) {
+          let tab = gBrowser.getTabForBrowser(browser);
+          if (tab.hasAttribute("busy")) {
+            tab.setAttribute("pendingicon", "true");
+          }
+        }
+""",
+         """        if (!aMsg.data.isRichIcon) {
+          let tab = gBrowser.getTabForBrowser(browser);
+          if (!tab) {
+            break;
+          }
+          if (tab.hasAttribute("busy")) {
+            tab.setAttribute("pendingicon", "true");
+          }
+        }
+"""),
+        ("""  clearPendingIcon(gBrowser, aBrowser) {
+    let tab = gBrowser.getTabForBrowser(aBrowser);
+    tab.removeAttribute("pendingicon");
+  }
+""",
+         """  clearPendingIcon(gBrowser, aBrowser) {
+    let tab = gBrowser.getTabForBrowser(aBrowser);
+    if (!tab) {
+      return;
+    }
+    tab.removeAttribute("pendingicon");
+  }
 """),
     ],
 }
@@ -4639,11 +4751,12 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 /* Vertical groups expand and collapse by animating each hidden tab row to
  * zero height. The row keeps its box, so the strip settles in one motion and
  * no other tab jumps. Stock hides these rows with display: none. */
-#tabbrowser-arrowscrollbox[orient="vertical"] tab-group > .tabbrowser-tab {
+#tabbrowser-tabs[orient="vertical"] #tabbrowser-arrowscrollbox[orient="vertical"] tab-group > .tabbrowser-tab {
   flex: 0 0 var(--fg-tab-row-height) !important;
   height: var(--fg-tab-row-height) !important;
   min-height: var(--fg-tab-row-height) !important;
   max-height: var(--fg-tab-row-height) !important;
+  opacity: 1;
   transition:
     flex-basis var(--fg-tabs-motion) var(--fg-ease),
     height var(--fg-tabs-motion) var(--fg-ease),
@@ -5085,18 +5198,52 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   display: none !important;
 }
 
-/* A cross-window drop adds one tab. The invisible spacer reserves that slot
- * in the destination row, so the existing tabs shrink instead of running
- * under the window controls. */
+#varanis-tab-drop-placeholder:not([hidden]) {
+  animation: varanis-placeholder-in 80ms ease;
+}
+
+@keyframes varanis-placeholder-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+#varanis-tab-drop-placeholder.fg-placeholder-out {
+  animation: varanis-placeholder-out 80ms ease forwards;
+}
+
+@keyframes varanis-placeholder-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* A cross-window drop or an external link/text drop adds one tab. The
+ * invisible spacer reserves that slot, so the existing tabs shrink instead
+ * of running under the window controls. The size change shares the tab
+ * motion so the row resizes smoothly. */
 .varanis-tab-drag-spacer {
   display: block;
-  flex: 0 0 auto;
+  flex: 0 0 0;
   min-width: 0;
   min-height: 0;
   margin: 0;
   padding: 0;
   pointer-events: none;
   visibility: hidden;
+}
+
+.varanis-tab-drag-spacer.fg-spacer-out {
+  transition:
+    flex-basis var(--fg-tab-drag-motion) var(--fg-ease),
+    width var(--fg-tab-drag-motion) var(--fg-ease),
+    height var(--fg-tab-drag-motion) var(--fg-ease);
 }
 
 #tabbrowser-tabs[fg-custom-tab-drag] :is(.tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper) {
@@ -5196,6 +5343,11 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   #tabbrowser-tabs[fg-custom-tab-drag] :is(.tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper) {
     transition: none !important;
   }
+
+  #varanis-tab-drop-placeholder:not([hidden]),
+  #varanis-tab-drop-placeholder.fg-placeholder-out {
+    animation: none;
+  }
 }
 
 /* A drag owns the strip. No tab shows a keyboard focus ring while a tab is
@@ -5245,6 +5397,191 @@ CONTENT_AREA_CSS = """
   border: 1px solid var(--fg-divider);
   border-radius: 0 !important;
   overflow: clip;
+}
+
+/* Link preview. The stock status panel already tracks the hovered link, so
+ * the preview is a styled surface with a short fade and no extra JS. */
+#statuspanel:not([hidden]) {
+  position: absolute !important;
+  inset: auto auto 10px 10px !important;
+  max-width: min(56ch, calc(100% - 20px)) !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+}
+
+#statuspanel-label,
+#statuspanel[type="overLink"] #statuspanel-label {
+  max-width: 100%;
+  margin: 0 !important;
+  padding: 6px 10px !important;
+  overflow: hidden;
+  border: 1px solid var(--fg-border) !important;
+  border-radius: 8px !important;
+  background: var(--fg-bg-3) !important;
+  color: var(--fg-text) !important;
+  font: menu !important;
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  text-shadow: none !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: plaintext;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--fg-motion-fast) var(--fg-ease),
+    transform var(--fg-motion-fast) var(--fg-ease) !important;
+}
+
+#statuspanel:not([hidden]):not([inactive]) #statuspanel-label {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #statuspanel-label {
+    transition: none !important;
+    transform: none;
+  }
+}
+"""
+
+# Fixed page preview. One in-window card, no native panel frame or shadow.
+LINK_PREVIEW_CSS = """
+#varanis-link-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+#varanis-link-preview[hidden] {
+  display: none !important;
+}
+
+.varanis-link-preview-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--fg-border);
+  border-radius: 10px;
+  background: var(--fg-bg);
+  color: var(--fg-text);
+  opacity: 0;
+  transform: scale(0.97);
+  transform-origin: center center;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  will-change: opacity, transform;
+}
+
+.varanis-link-preview-body.varanis-preview-open {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.varanis-link-preview-body.varanis-preview-closing {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.varanis-link-preview-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--fg-border);
+  background: var(--fg-bg-2);
+}
+
+.varanis-link-preview-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-text);
+  font: menu;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.varanis-link-preview-button {
+  appearance: none;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-text);
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
+
+.varanis-link-preview-button > .toolbarbutton-icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+}
+
+.varanis-link-preview-button:hover {
+  background: var(--fg-hover);
+}
+
+.varanis-link-preview-button:active {
+  background: var(--fg-active);
+}
+
+.varanis-link-preview-button:focus-visible {
+  outline: 2px solid var(--focus-outline-color);
+  outline-offset: -2px;
+}
+
+.varanis-link-preview-close {
+  list-style-image: url("chrome://global/skin/icons/close.svg");
+}
+
+.varanis-link-preview-open {
+  list-style-image: url("chrome://browser/skin/new-tab.svg");
+}
+
+.varanis-link-preview-browser-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 0 0 9px 9px;
+  background: var(--fg-bg);
+}
+
+.varanis-link-preview-browser {
+  flex: 1 1 auto;
+  min-height: 0;
+  background-color: var(--fg-bg) !important;
+  background-image: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .varanis-link-preview-body {
+    transition: none !important;
+    opacity: 1;
+    transform: none;
+  }
 }
 """
 
@@ -5731,55 +6068,6 @@ SB_CHROME_CSS = """
   background-color: var(--fg-tabbar);
   pointer-events: none;
   z-index: 20;
-}
-
-/* Drop targets for a tab drag. They overlay the empty end of the column so
- * the strip never grows or shifts while a drag is active. */
-#varanis-tab-dropzones {
-  display: none;
-  position: absolute;
-  inset-inline: var(--fg-tabs-margin);
-  inset-block-end: calc(2 * var(--fg-tabs-margin));
-  z-index: var(--browser-area-z-index-sidebar-expand-on-hover);
-  flex-direction: column;
-  gap: var(--fg-tabs-margin);
-  pointer-events: none;
-}
-
-:root:has(#tabbrowser-tabs[movingtab]) #varanis-tab-dropzones,
-:root[fg-tab-drag-hover] #varanis-tab-dropzones {
-  display: flex;
-}
-
-.varanis-tab-dropzone {
-  display: flex;
-  align-items: center;
-  gap: var(--fg-tabs-inset);
-  box-sizing: border-box;
-  min-height: var(--tab-min-height);
-  padding-inline: var(--fg-tabs-inset);
-  border: 1px solid var(--fg-border);
-  border-radius: var(--fg-radius);
-  background-color: var(--fg-bg);
-  color: var(--fg-text);
-  font-weight: var(--font-weight-semibold);
-  pointer-events: auto;
-  transition:
-    background-color var(--fg-motion-fast) var(--fg-ease),
-    border-color var(--fg-motion-fast) var(--fg-ease);
-}
-
-.varanis-tab-dropzone:hover,
-.varanis-tab-dropzone[dragover] {
-  border-color: AccentColor;
-  background-color: var(--fg-hover);
-}
-
-.varanis-tab-dropzone > image {
-  width: 16px;
-  height: 16px;
-  -moz-context-properties: fill;
-  fill: currentColor;
 }
 
 #vertical-tabs {
@@ -6900,6 +7188,7 @@ SB_BOOTSTRAP_JS = """
     "resource://gre/modules/ShortcutUtils.sys.mjs"
   );
   const SHORTCUTS_PREF = "varanis.shortcuts";
+  const LINK_PREVIEW_ID = "varanis-link-preview";
   const REVEAL_DELAY = 100;
   const POINTER_RELEASE_DELAY = 80;
   const COLLAPSE_SETTLE_DELAY = 40;
@@ -6915,6 +7204,9 @@ SB_BOOTSTRAP_JS = """
   let dragHover = false;
   let shortcutDefaults = null;
   let shortcutDefaultLabels = null;
+  let linkPreview = null;
+  let linkPreviewTitleTimer = 0;
+  const linkPreviewEscManagers = new Set();
   let tabsRestored = false;
   let pinnedColumns = 0;
   const DEFAULT_BOOKMARKS_PREF = "varanis.migration.defaultBookmarks";
@@ -7331,9 +7623,9 @@ SB_BOOTSTRAP_JS = """
     watchTabsContextMenu();
     watchTabInteraction();
     watchExternalDrag();
-    createTabDropZones();
     watchTabGroupPanels();
     watchVaranisCommands();
+    installLinkPreview();
     watchPinnedTabs();
     watchPinnedColumn();
     Services.prefs.addObserver("sidebar.verticalTabs", syncTabStripExpanded);
@@ -7603,166 +7895,6 @@ SB_BOOTSTRAP_JS = """
     return !!event.dataTransfer?.types?.includes(TAB_DROP_TYPE);
   }
 
-  function splitTargets(element) {
-    const gb = window.gBrowser;
-    if (!gb || !element || gb.isTabGroupLabel(element)) {
-      return [];
-    }
-    let targets = (
-      element.multiselected
-        ? gb.selectedElements
-        : [element.splitview || element]
-    ).filter(target => target && !target.closing);
-    if (!targets.length) {
-      return [];
-    }
-    if (targets.length === 1) {
-      const index = gb.tabs.indexOf(targets[0]);
-      const candidates = gb.visibleTabs.filter(
-        tab =>
-          tab !== targets[0] &&
-          !tab.pinned &&
-          !tab.closing &&
-          !tab.hidden &&
-          !gb.isTabGroupLabel(tab)
-      );
-      candidates.sort(
-        (a, b) =>
-          Math.abs(gb.tabs.indexOf(a) - index) -
-          Math.abs(gb.tabs.indexOf(b) - index)
-      );
-      const partner = candidates[0];
-      if (!partner) {
-        return [];
-      }
-      targets.push(partner);
-    }
-    return targets;
-  }
-
-  // A custom drop target runs before the stock drop cleanup. Remove every
-  // inline drag style first so split view and new window never inherit a
-  // transform or a frozen width from the drag.
-  function clearDragState() {
-    const gb = window.gBrowser;
-    const strip = gb?.tabContainer;
-    if (!strip) {
-      return;
-    }
-    const dnd = strip.tabDragAndDrop;
-    try {
-      dnd?.finishAnimateTabMove();
-    } catch (e) {}
-    try {
-      dnd?._resetTabsAfterDrop(document);
-    } catch (e) {}
-    for (const attr of [
-      "movingtab",
-      "movingtab-group",
-      "movingtab-ungroup",
-      "movingtab-addToGroup",
-    ]) {
-      strip.removeAttribute(attr);
-    }
-    const indicator = strip.querySelector(".tab-drop-indicator");
-    if (indicator) {
-      indicator.hidden = true;
-    }
-    for (const el of strip.querySelectorAll(
-      ".tabbrowser-tab, tab-split-view-wrapper, .tab-group-label-container, .tab-group-label"
-    )) {
-      el.style.transform = "";
-      el.style.width = "";
-      el.style.height = "";
-      el.style.maxWidth = "";
-      el.style.left = "";
-      el.style.top = "";
-      el.style.pointerEvents = "";
-      el.removeAttribute("dragtarget");
-      el.removeAttribute("small-stack");
-      el.removeAttribute("big-stack");
-      delete el.currentIndex;
-    }
-  }
-
-  function createTabDropZones() {
-    const container = document.getElementById("vertical-tabs-container");
-    if (!container || document.getElementById("varanis-tab-dropzones")) {
-      return;
-    }
-    const zones = document.createXULElement("box");
-    zones.id = "varanis-tab-dropzones";
-    const items = [
-      [
-        "split",
-        "varanis-tab-drop-split",
-        "chrome://browser/skin/split-view-left-16.svg",
-      ],
-      [
-        "window",
-        "varanis-tab-drop-window",
-        "chrome://global/skin/icons/open-in-new.svg",
-      ],
-    ];
-    for (const [action, l10nId, icon] of items) {
-      const zone = document.createXULElement("box");
-      zone.className = "varanis-tab-dropzone";
-      zone.setAttribute("data-action", action);
-      const image = document.createXULElement("image");
-      image.setAttribute("src", icon);
-      const label = document.createXULElement("label");
-      label.setAttribute("data-l10n-id", l10nId);
-      zone.append(image, label);
-      zone.addEventListener("dragover", event => {
-        if (!isTabDrag(event)) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        zone.setAttribute("dragover", "");
-      });
-      zone.addEventListener("dragleave", () => {
-        zone.removeAttribute("dragover");
-      });
-      zone.addEventListener("drop", event => {
-        if (!isTabDrag(event)) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        zone.removeAttribute("dragover");
-        let element;
-        try {
-          element = event.dataTransfer.mozGetDataAt(TAB_DROP_TYPE, 0);
-        } catch (e) {
-          element = null;
-        }
-        const gb = window.gBrowser;
-        if (!element || !gb) {
-          return;
-        }
-        clearDragState();
-        if (action === "split") {
-          const targets = splitTargets(element);
-          if (targets.length < 2) {
-            return;
-          }
-          const split = gb.addTabSplitView(targets);
-          if (split?.tabs?.length) {
-            gb.selectedTab = split.tabs[0];
-          }
-          return;
-        }
-        gb.replaceTabsWithWindow(element);
-      });
-      zones.appendChild(zone);
-    }
-    container.appendChild(zones);
-    document.l10n?.translateElements?.([
-      ...zones.querySelectorAll("[data-l10n-id]"),
-    ]);
-  }
-
   function watchExternalDrag() {
     window.addEventListener(
       "dragenter",
@@ -7774,8 +7906,7 @@ SB_BOOTSTRAP_JS = """
           return;
         }
         dragHover = true;
-        document.documentElement.setAttribute("fg-tab-drag-hover", "");
-        syncInteractionPin();
+            syncInteractionPin();
         setRevealed(true);
       },
       true
@@ -7804,8 +7935,7 @@ SB_BOOTSTRAP_JS = """
           return;
         }
         dragHover = false;
-        document.documentElement.removeAttribute("fg-tab-drag-hover");
-        syncInteractionPin();
+            syncInteractionPin();
       },
       true
     );
@@ -7817,8 +7947,7 @@ SB_BOOTSTRAP_JS = """
           return;
         }
         dragHover = false;
-        document.documentElement.removeAttribute("fg-tab-drag-hover");
-        releasePointer();
+            releasePointer();
       },
       true
     );
@@ -7827,8 +7956,7 @@ SB_BOOTSTRAP_JS = """
       "dragend",
       () => {
         dragHover = false;
-        document.documentElement.removeAttribute("fg-tab-drag-hover");
-        syncInteractionPin();
+            syncInteractionPin();
       },
       true
     );
@@ -7929,17 +8057,19 @@ SB_BOOTSTRAP_JS = """
     }
   }
 
+  // The editor lists one row per action. Aliases are stock alternate keys
+  // for the same action. Setting a new binding clears them so no old combo
+  // stays active, and reset restores them.
   const SHORTCUT_GROUPS = [
     {
       id: "tabs",
       items: [
         ["key_newNavigatorTab", "New tab"],
         ["key_close", "Close tab"],
+        ["key_restoreLastClosedTabOrWindowOrSession", "Reopen closed tab"],
         ["key_duplicateTab", "Duplicate tab"],
         ["key_toggleMute", "Mute tab"],
-        ["key_showAllTabs", "List all tabs"],
-        ["key_addTabSplitView", "Split current tab"],
-        ["key_separateTabSplitView", "Remove split view"],
+        ["key_addTabSplitView", "Split view"],
         ["key_selectTab1", "Select tab 1"],
         ["key_selectTab2", "Select tab 2"],
         ["key_selectTab3", "Select tab 3"],
@@ -7954,52 +8084,57 @@ SB_BOOTSTRAP_JS = """
     {
       id: "navigation",
       items: [
-        ["focusURLBar", "Focus address bar"],
-        ["focusURLBar2", "Focus address bar"],
-        ["key_search", "Focus search"],
-        ["key_search2", "Focus search"],
-        ["goBackKb", "Back"],
-        ["goBackKb2", "Back"],
-        ["goForwardKb", "Forward"],
-        ["goForwardKb2", "Forward"],
-        ["key_reload", "Reload"],
-        ["key_reload2", "Reload"],
-        ["key_reload_skip_cache", "Reload without cache"],
-        ["key_reload_skip_cache2", "Reload without cache"],
+        ["focusURLBar", "Focus address bar", ["focusURLBar2"]],
+        ["key_search", "Focus search", ["key_search2"]],
+        ["goBackKb", "Back", ["goBackKb2"]],
+        ["goForwardKb", "Forward", ["goForwardKb2"]],
+        ["key_reload", "Reload", ["key_reload2"]],
+        [
+          "key_reload_skip_cache",
+          "Reload without cache",
+          ["key_reload_skip_cache2"],
+        ],
         ["key_stop", "Stop loading"],
         ["goHome", "Home"],
-        ["showAllHistoryKb", "Show history"],
-        ["manBookmarkKb", "Show bookmarks"],
-        [
-          "key_restoreLastClosedTabOrWindowOrSession",
-          "Reopen closed tab",
-        ],
+        ["key_gotoHistory", "History sidebar"],
+        ["showAllHistoryKb", "History library"],
+        ["manBookmarkKb", "Bookmarks library"],
+        ["viewBookmarksSidebarKb", "Bookmarks sidebar"],
         ["key_undoCloseWindow", "Reopen closed window"],
       ],
     },
     {
       id: "page",
       items: [
-        ["addBookmarkAsKb", "Bookmark current page"],
+        ["addBookmarkAsKb", "Bookmark this page"],
         ["bookmarkAllTabsKb", "Bookmark all tabs"],
+        ["key_find", "Find"],
+        ["key_findAgain", "Find again", ["key_findAgain2"]],
+        ["key_findPrevious", "Find previous", ["key_findPrevious2"]],
+        ["key_varanisCopyPageLink", "Copy page link"],
+        [
+          "key_fullZoomEnlarge",
+          "Zoom in",
+          ["key_fullZoomEnlarge2", "key_fullZoomEnlarge3"],
+        ],
+        [
+          "key_fullZoomReduce",
+          "Zoom out",
+          ["key_fullZoomReduce2", "key_fullZoomReduce3"],
+        ],
+        ["key_fullZoomReset", "Reset zoom", ["key_fullZoomReset2"]],
+        ["key_toggleReaderMode", "Reader view"],
+        [
+          "key_togglePictureInPicture",
+          "Picture in picture",
+          ["key_togglePictureInPicture2"],
+        ],
         ["key_savePage", "Save page"],
         ["printKb", "Print"],
-        ["key_find", "Find"],
-        ["key_findAgain", "Find again"],
-        ["key_findAgain2", "Find again"],
-        ["key_findPrevious", "Find previous"],
-        ["key_findPrevious2", "Find previous"],
         ["key_viewSource", "View page source"],
-        ["key_viewInfo", "View page info"],
-        ["key_varanisCopyPageLink", "Copy page link"],
-        ["key_fullZoomEnlarge", "Zoom in"],
-        ["key_fullZoomReduce", "Zoom out"],
-        ["key_fullZoomReset", "Reset zoom"],
-        ["key_toggleReaderMode", "Reader view"],
-        ["key_togglePictureInPicture", "Picture-in-picture"],
-        ["key_screenshot", "Screenshot"],
-        ["key_switchTextDirection", "Switch text direction"],
+        ["key_viewInfo", "Page info"],
         ["key_enterFullScreen", "Full screen"],
+        ["key_screenshot", "Screenshot"],
       ],
     },
     {
@@ -8007,12 +8142,10 @@ SB_BOOTSTRAP_JS = """
       items: [
         ["key_openDownloads", "Downloads"],
         ["key_openAddons", "Add-ons"],
+        ["key_aboutProcesses", "Task manager"],
         ["key_privatebrowsing", "Private window"],
         ["key_sanitize", "Clear browsing data"],
         ["openFileKb", "Open file"],
-        ["viewBookmarksSidebarKb", "Bookmarks sidebar"],
-        ["viewOpenTabsSidebarKb", "Open tabs sidebar"],
-        ["toggleSidebarKb", "Toggle sidebar"],
       ],
     },
     {
@@ -8037,11 +8170,44 @@ SB_BOOTSTRAP_JS = """
     },
   ];
 
+  // Some stock keys have no command attribute but are still handled by the
+  // browser command set. Anything else without a command is dead.
+  const HANDLED_KEYS = new Set([
+    "goHome",
+    "bookmarkAllTabsKb",
+    "viewBookmarksSidebarKb",
+    "key_gotoHistory",
+    "key_selectTab1",
+    "key_selectTab2",
+    "key_selectTab3",
+    "key_selectTab4",
+    "key_selectTab5",
+    "key_selectTab6",
+    "key_selectTab7",
+    "key_selectTab8",
+    "key_selectLastTab",
+    "key_undo",
+    "key_redo",
+    "key_cut",
+    "key_copy",
+    "key_paste",
+    "key_selectAll",
+  ]);
+
   const SHORTCUT_KEYS = new Map();
+  const SHORTCUT_LABELS = new Map();
   for (const group of SHORTCUT_GROUPS) {
-    for (const [id, label] of group.items) {
-      SHORTCUT_KEYS.set(id, { label, category: group.id });
+    for (const [id, label, aliases = []] of group.items) {
+      SHORTCUT_KEYS.set(id, { label, category: group.id, aliases });
+      SHORTCUT_LABELS.set(id, label);
+      for (const alias of aliases) {
+        SHORTCUT_LABELS.set(alias, label);
+      }
     }
+  }
+
+  function isWorkingKey(key) {
+    return !!key.getAttribute("command") || HANDLED_KEYS.has(key.id);
   }
 
   function shortcutBinding(key) {
@@ -8105,14 +8271,10 @@ SB_BOOTSTRAP_JS = """
   }
 
   function shortcutEntries() {
-    const keyset = document.getElementById("mainKeyset");
-    if (!keyset) {
-      return [];
-    }
     const list = [];
-    for (const key of keyset.querySelectorAll("key")) {
-      const entry = SHORTCUT_KEYS.get(key.id);
-      if (!entry) {
+    for (const [id, entry] of SHORTCUT_KEYS) {
+      const key = document.getElementById(id);
+      if (!key || !isWorkingKey(key)) {
         continue;
       }
       let shortcut = "";
@@ -8120,11 +8282,11 @@ SB_BOOTSTRAP_JS = """
         shortcut = ShortcutUtils.prettifyShortcut(key);
       } catch (e) {}
       list.push({
-        id: key.id,
+        id,
         label: entry.label,
         category: entry.category,
         shortcut,
-        defaultShortcut: shortcutDefaultLabels?.get(key.id) || "",
+        defaultShortcut: shortcutDefaultLabels?.get(id) || "",
         ...shortcutBinding(key),
       });
     }
@@ -8150,17 +8312,20 @@ SB_BOOTSTRAP_JS = """
 
   function duplicateShortcut(id, binding) {
     const keyset = document.getElementById("mainKeyset");
-    const target = document.getElementById(id);
-    if (!keyset || !target) {
+    if (!keyset || (!binding.key && !binding.keycode)) {
       return "";
     }
+    const excluded = new Set([
+      id,
+      ...(SHORTCUT_KEYS.get(id)?.aliases || []),
+    ]);
     const combo = `${(binding.modifiers || "").toLowerCase()}|${(
       binding.keycode ||
       binding.key ||
       ""
     ).toLowerCase()}`;
     for (const key of keyset.querySelectorAll("key")) {
-      if (key === target) {
+      if (excluded.has(key.id)) {
         continue;
       }
       const current = shortcutBinding(key);
@@ -8188,19 +8353,35 @@ SB_BOOTSTRAP_JS = """
         return SHORTCUT_GROUPS.map(group => group.id);
       },
       set(id, binding) {
+        const entry = SHORTCUT_KEYS.get(id);
         const map = readShortcuts();
         map[id] = binding;
+        if (entry) {
+          for (const alias of entry.aliases) {
+            map[alias] = { key: "", keycode: "", modifiers: "" };
+          }
+        }
         writeShortcuts(map);
         applyShortcuts();
         const key = document.getElementById(id);
+        const duplicate = duplicateShortcut(id, binding);
         return {
           shortcut: key ? ShortcutUtils.prettifyShortcut(key) : "",
-          duplicate: duplicateShortcut(id, binding),
+          duplicate,
+          duplicateLabel: duplicate
+            ? SHORTCUT_LABELS.get(duplicate) || duplicate
+            : "",
         };
       },
       reset(id) {
+        const entry = SHORTCUT_KEYS.get(id);
         const map = readShortcuts();
         delete map[id];
+        if (entry) {
+          for (const alias of entry.aliases) {
+            delete map[alias];
+          }
+        }
         writeShortcuts(map);
         applyShortcuts();
         const key = document.getElementById(id);
@@ -8215,6 +8396,364 @@ SB_BOOTSTRAP_JS = """
     };
   }
 
+  function stopLinkPreviewTitleTimer() {
+    if (linkPreviewTitleTimer) {
+      window.clearInterval(linkPreviewTitleTimer);
+      linkPreviewTitleTimer = 0;
+    }
+  }
+
+  function startLinkPreviewTitleTimer() {
+    stopLinkPreviewTitleTimer();
+    updateLinkPreviewTitle();
+    linkPreviewTitleTimer = window.setInterval(updateLinkPreviewTitle, 500);
+  }
+
+  function updateLinkPreviewTitle() {
+    if (!linkPreview) {
+      return;
+    }
+    let title = "";
+    try {
+      title = linkPreview.browser.contentTitle || "";
+    } catch (e) {}
+    if (!title) {
+      try {
+        title = linkPreview.browser.currentURI?.host || "";
+      } catch (e) {
+        title = "";
+      }
+    }
+    if (title) {
+      linkPreview.titleLabel.textContent = title;
+    }
+  }
+
+  function linkPreviewElement() {
+    if (linkPreview) {
+      return linkPreview;
+    }
+    const overlay = document.createXULElement("vbox");
+    overlay.id = LINK_PREVIEW_ID;
+    overlay.className = "varanis-link-preview-overlay";
+    overlay.hidden = true;
+
+    const card = document.createXULElement("vbox");
+    card.className = "varanis-link-preview-body";
+
+    const header = document.createXULElement("hbox");
+    header.className = "varanis-link-preview-header";
+
+    const title = document.createXULElement("label");
+    title.className = "varanis-link-preview-title";
+    title.setAttribute("crop", "end");
+    title.setAttribute("flex", "1");
+
+    const open = document.createXULElement("toolbarbutton");
+    open.className =
+      "varanis-link-preview-button varanis-link-preview-open";
+    open.setAttribute("data-l10n-id", "varanis-link-preview-open");
+    open.addEventListener("command", () => {
+      const target =
+        linkPreview?.browser?.currentURI?.spec || linkPreview?.targetUrl;
+      if (target) {
+        window.openTrustedLinkIn(target, "tab", { inBackground: false });
+      }
+      hideLinkPreview();
+    });
+
+    const close = document.createXULElement("toolbarbutton");
+    close.className =
+      "varanis-link-preview-button varanis-link-preview-close";
+    close.setAttribute("data-l10n-id", "varanis-link-preview-close");
+    close.addEventListener("command", hideLinkPreview);
+
+    header.append(title, open, close);
+
+    const browser = document.createXULElement("browser");
+    browser.className = "varanis-link-preview-browser";
+    const attributes = {
+      type: "content",
+      remote: "true",
+      maychangeremoteness: "true",
+      messagemanagergroup: "browsers",
+      nodefaultsrc: "true",
+      manualactiveness: "true",
+      autoscroll: "false",
+      disablehistory: "false",
+      transparent: "true",
+      contextmenu: "contentAreaContextMenu",
+      tooltip: "aHTMLTooltip",
+    };
+    for (const [name, value] of Object.entries(attributes)) {
+      browser.setAttribute(name, value);
+    }
+    browser.permanentKey = new (Cu.getGlobalForObject(Services).Object)();
+    browser.style.setProperty("background-color", "var(--fg-bg)", "important");
+    browser.style.setProperty("background-image", "none", "important");
+    browser.addEventListener("DOMTitleChanged", updateLinkPreviewTitle);
+    browser.addEventListener("pageshow", updateLinkPreviewTitle);
+
+    const wrap = document.createXULElement("vbox");
+    wrap.className = "varanis-link-preview-browser-wrap";
+    wrap.append(browser);
+
+    card.append(header, wrap);
+    overlay.append(card);
+    const host = window.gBrowser?.tabbox || document.documentElement;
+    host.append(overlay);
+    overlay.addEventListener("click", event => {
+      if (event.target === overlay) {
+        hideLinkPreview();
+      }
+    });
+
+    linkPreview = {
+      overlay,
+      body: card,
+      titleLabel: title,
+      browser,
+      targetUrl: "",
+      closing: false,
+      hideTimer: 0,
+      escWatch: 0,
+      token: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    };
+    return linkPreview;
+  }
+
+  function installLinkPreviewEsc() {
+    if (!linkPreview) {
+      return;
+    }
+    let mm;
+    try {
+      mm = linkPreview.browser.messageManager;
+    } catch (e) {
+      return;
+    }
+    if (!mm) {
+      return;
+    }
+    if (!linkPreviewEscManagers.has(mm)) {
+      linkPreviewEscManagers.add(mm);
+      mm.addMessageListener("VaranisPreview:Close", message => {
+        if (linkPreview && message.data?.token === linkPreview.token) {
+          hideLinkPreview();
+        }
+      });
+    }
+    const token = JSON.stringify(linkPreview.token);
+    const script = `
+      if (!content.__varanisPreviewEsc) {
+        content.__varanisPreviewEsc = true;
+        addEventListener("keydown", event => {
+          if (event.key === "Escape") {
+            sendAsyncMessage("VaranisPreview:Close", { token: ${token} });
+          }
+        }, true);
+      }
+    `;
+    mm.loadFrameScript(
+      "data:text/javascript," + encodeURIComponent(script),
+      true
+    );
+  }
+
+  function startLinkPreviewEscWatch() {
+    if (!linkPreview) {
+      return;
+    }
+    stopLinkPreviewEscWatch();
+    linkPreview.escWatch = window.setInterval(installLinkPreviewEsc, 500);
+  }
+
+  function stopLinkPreviewEscWatch() {
+    if (linkPreview?.escWatch) {
+      window.clearInterval(linkPreview.escWatch);
+      linkPreview.escWatch = 0;
+    }
+  }
+
+  function openLinkPreview(rawUrl, data) {
+    const text = String(rawUrl || "").trim();
+    if (!text || /^(javascript|chrome|resource):/i.test(text)) {
+      return false;
+    }
+    const current = window.gBrowser?.selectedBrowser;
+    if (!current) {
+      return false;
+    }
+    let uri;
+    try {
+      uri = Services.io.newURI(text);
+    } catch (e) {
+      return false;
+    }
+    const preview = linkPreviewElement();
+    const rect = window.gBrowser.tabbox.getBoundingClientRect();
+    const width = Math.max(
+      480,
+      Math.min(1100, Math.round(rect.width * 0.8))
+    );
+    const height = Math.max(
+      320,
+      Math.min(800, Math.round(rect.height * 0.8))
+    );
+    preview.body.style.width = `${width}px`;
+    preview.body.style.height = `${height}px`;
+    preview.targetUrl = text;
+    let host = "";
+    try {
+      host = uri.host || "";
+    } catch (e) {}
+    preview.titleLabel.textContent = host || "Preview";
+    const userContextId = current.getAttribute("usercontextid");
+    if (userContextId) {
+      preview.browser.setAttribute("usercontextid", userContextId);
+    } else {
+      preview.browser.removeAttribute("usercontextid");
+    }
+    let triggeringPrincipal = data?.triggeringPrincipal;
+    if (!triggeringPrincipal) {
+      try {
+        triggeringPrincipal = current.contentPrincipal;
+      } catch (e) {}
+    }
+    if (!triggeringPrincipal) {
+      triggeringPrincipal =
+        Services.scriptSecurityManager.createNullPrincipal({});
+    }
+    try {
+      preview.browser.loadURI(uri, { triggeringPrincipal });
+    } catch (e) {
+      return false;
+    }
+    if (preview.hideTimer) {
+      window.clearTimeout(preview.hideTimer);
+      preview.hideTimer = 0;
+    }
+    const wasOpen = !preview.overlay.hidden && !preview.closing;
+    preview.closing = false;
+    preview.body.classList.remove("varanis-preview-closing");
+    preview.overlay.hidden = false;
+    if (!wasOpen) {
+      preview.body.classList.remove("varanis-preview-open");
+      preview.body.getBoundingClientRect();
+      window.requestAnimationFrame(() => {
+        if (linkPreview) {
+          linkPreview.body.classList.add("varanis-preview-open");
+        }
+      });
+    } else {
+      preview.body.classList.add("varanis-preview-open");
+    }
+    startLinkPreviewTitleTimer();
+    installLinkPreviewEsc();
+    startLinkPreviewEscWatch();
+    window.setTimeout(installLinkPreviewEsc, 400);
+    try {
+      preview.browser.focus();
+    } catch (e) {}
+    return true;
+  }
+
+  function hideLinkPreview() {
+    if (!linkPreview || linkPreview.overlay.hidden) {
+      return;
+    }
+    if (linkPreview.closing) {
+      return;
+    }
+    linkPreview.closing = true;
+    stopLinkPreviewTitleTimer();
+    stopLinkPreviewEscWatch();
+    linkPreview.body.classList.remove("varanis-preview-open");
+    linkPreview.body.classList.add("varanis-preview-closing");
+    linkPreview.hideTimer = window.setTimeout(() => {
+      if (!linkPreview) {
+        return;
+      }
+      linkPreview.hideTimer = 0;
+      linkPreview.overlay.hidden = true;
+      linkPreview.body.classList.remove("varanis-preview-closing");
+      linkPreview.body.classList.remove("varanis-preview-open");
+      try {
+        linkPreview.browser.stop();
+      } catch (e) {}
+      try {
+        linkPreview.browser.loadURI(Services.io.newURI("about:blank"), {
+          triggeringPrincipal:
+            Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+      } catch (e) {}
+      linkPreview.targetUrl = "";
+      linkPreview.closing = false;
+    }, 160);
+  }
+
+  function previewContextURL() {
+    return (
+      window.gContextMenu?.linkURL ||
+      window.gContextMenu?.mediaURL ||
+      ""
+    );
+  }
+
+  function installLinkPreviewContextMenu() {
+    const menu = document.getElementById("contentAreaContextMenu");
+    if (!menu || document.getElementById("varanis-context-open-preview")) {
+      return;
+    }
+    const item = document.createXULElement("menuitem");
+    item.id = "varanis-context-open-preview";
+    item.setAttribute("data-l10n-id", "varanis-context-open-preview");
+    item.addEventListener("command", () => {
+      const url = previewContextURL();
+      if (url) {
+        openLinkPreview(url);
+      }
+    });
+    menu.addEventListener("popupshowing", () => {
+      item.hidden = !previewContextURL();
+    });
+    const anchor = document.getElementById("context-openlinkintab");
+    if (anchor) {
+      anchor.after(item);
+    } else {
+      menu.append(item);
+    }
+  }
+
+  function installLinkPreview() {
+    window.VaranisPreviewLink = {
+      open: openLinkPreview,
+      hide: hideLinkPreview,
+    };
+    installLinkPreviewContextMenu();
+    window.addEventListener(
+      "keydown",
+      event => {
+        if (
+          event.key !== "Escape" ||
+          !linkPreview ||
+          linkPreview.overlay.hidden
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        hideLinkPreview();
+      },
+      true
+    );
+    window.gBrowser?.tabContainer?.addEventListener(
+      "TabSelect",
+      hideLinkPreview
+    );
+    window.addEventListener("resize", hideLinkPreview);
+  }
+
   function copyPageLink() {
     const uri = window.gBrowser?.currentURI?.spec;
     if (!uri) {
@@ -8227,10 +8766,34 @@ SB_BOOTSTRAP_JS = """
     } catch (e) {}
   }
 
+  function toggleSplitView() {
+    const gb = window.gBrowser;
+    const tab = gb?.selectedTab;
+    if (!gb || !tab) {
+      return;
+    }
+    if (tab.splitview) {
+      tab.splitview.unsplitTabs("keyboard_shortcut");
+      return;
+    }
+    if (tab.hidden || tab.pinned) {
+      return;
+    }
+    const newTab = gb.addTrustedTab("about:opentabs");
+    gb.addTabSplitView([tab, newTab], {
+      insertBefore: tab,
+      trigger: "keyboard_shortcut",
+    });
+    gb.selectedTab = newTab;
+  }
+
   function watchVaranisCommands() {
     document
       .getElementById("varanis-cmd-copy-page-link")
       ?.addEventListener("command", copyPageLink);
+    document
+      .getElementById("varanis-cmd-toggle-split-view")
+      ?.addEventListener("command", toggleSplitView);
   }
 
   // The tab group editor and preview panels can stay open after the pointer
@@ -8406,7 +8969,6 @@ SB_BOOTSTRAP_JS = """
     root.removeAttribute("fg-tabs-context-pinned");
     root.removeAttribute("fg-tabs-interaction-pinned");
     root.removeAttribute("fg-tabs-reveal-pinned");
-    root.removeAttribute("fg-tab-drag-hover");
     root.removeAttribute("fg-tabs-revealed");
     root.removeAttribute("fg-tabs-open");
   }
@@ -10811,7 +11373,7 @@ DEFAULT_BOOKMARKS = """<!-- This Source Code Form is subject to the terms of the
 </html>
 """
 
-VARANIS_SHORTCUTS_MJS = r"""/* Varanis shortcut editor. Lists common browser shortcuts and stores
+VARANIS_SHORTCUTS_MJS = r"""/* Varanis shortcut editor. Lists working browser shortcuts and stores
  * overrides in varanis.shortcuts. */
 import { SettingGroupManager } from "chrome://browser/content/preferences/config/SettingGroupManager.mjs";
 
@@ -10879,6 +11441,23 @@ function captureBinding(event) {
   return { key: event.key, modifiers: mods };
 }
 
+// Split "Ctrl+Shift+L" into keycaps. A trailing plus stays with the key
+// before it, so "Ctrl++" reads as one cap instead of three empty ones.
+function shortcutParts(shortcut) {
+  if (!shortcut) {
+    return [];
+  }
+  const parts = [];
+  for (const part of shortcut.split("+")) {
+    if (part === "" && parts.length) {
+      parts[parts.length - 1] += "+";
+    } else {
+      parts.push(part);
+    }
+  }
+  return parts;
+}
+
 class VaranisShortcutsList extends HTMLElement {
   connectedCallback() {
     if (this._started) {
@@ -10913,17 +11492,10 @@ class VaranisShortcutsList extends HTMLElement {
     const entries = await win.VaranisShortcuts.entries();
     status.remove();
 
-    const description = document.createElement("p");
-    description.className = "varanis-shortcuts-description";
-    description.textContent = await this.message(
-      "varanis-shortcuts-description"
-    );
-    this.append(description);
-
     const empty = await this.message("varanis-shortcuts-empty");
+    const pressText = await this.message("varanis-shortcuts-press");
     const resetLabel = await this.message("varanis-shortcuts-reset");
     const duplicateText = await this.message("varanis-shortcuts-duplicate");
-    const orText = await this.message("varanis-shortcuts-or");
     const categoryLabels = {
       tabs: await this.message("varanis-shortcuts-category-tabs"),
       navigation: await this.message("varanis-shortcuts-category-navigation"),
@@ -10933,24 +11505,34 @@ class VaranisShortcutsList extends HTMLElement {
       editing: await this.message("varanis-shortcuts-category-editing"),
     };
 
+    const description = document.createElement("p");
+    description.className = "varanis-shortcuts-description";
+    description.textContent = await this.message(
+      "varanis-shortcuts-description"
+    );
+    this.append(description);
+
     const toolbar = document.createElement("div");
     toolbar.className = "varanis-shortcuts-toolbar";
 
-    const filter = document.createElement("moz-input-search");
+    const filter = document.createElement("input");
+    filter.type = "search";
     filter.className = "varanis-shortcuts-filter";
+    filter.autocomplete = "off";
+    filter.spellcheck = false;
     filter.setAttribute("data-l10n-id", "varanis-shortcuts-filter");
     filter.setAttribute("data-l10n-attrs", "placeholder");
+
+    const count = document.createElement("span");
+    count.className = "varanis-shortcuts-count";
+    count.setAttribute("aria-live", "polite");
 
     const resetAll = document.createElement("button");
     resetAll.type = "button";
     resetAll.className = "varanis-shortcuts-reset-all";
     resetAll.textContent = await this.message("varanis-shortcuts-reset-all");
-    resetAll.addEventListener("click", () => {
-      win.VaranisShortcuts.resetAll();
-      this.build();
-    });
 
-    toolbar.append(filter, resetAll);
+    toolbar.append(filter, count, resetAll);
     this.append(toolbar);
 
     const list = document.createElement("div");
@@ -10960,39 +11542,22 @@ class VaranisShortcutsList extends HTMLElement {
     noResults.textContent = await this.message("varanis-shortcuts-no-results");
     noResults.hidden = true;
 
-    const groups = new Map();
-    for (const entry of entries) {
-      let group = groups.get(entry.label);
-      if (!group) {
-        group = {
-          id: entry.label,
-          label: entry.label,
-          category: entry.category,
-          entries: [],
-        };
-        groups.set(entry.label, group);
-      } else if (
-        entry.shortcut &&
-        group.entries.some(item => item.shortcut === entry.shortcut)
-      ) {
-        continue;
-      }
-      group.entries.push(entry);
-    }
-
-    for (const group of groups.values()) {
-      if (group.entries.some(item => item.shortcut)) {
-        group.entries = group.entries.filter(item => item.shortcut);
-      }
-    }
-
     const categories = win.VaranisShortcuts.categories();
     const sections = [];
+    const rows = [];
+
+    const updateResetAll = () => {
+      resetAll.hidden = !rows.some(
+        ({ state, entry }) =>
+          (state.shortcut || "") !== (entry.defaultShortcut || "")
+      );
+    };
+
     for (const category of categories) {
-      const rows = [...groups.values()]
-        .filter(group => group.category === category)
+      const groupEntries = entries
+        .filter(entry => entry.category === category)
         .sort((a, b) => a.label.localeCompare(b.label));
-      if (!rows.length) {
+      if (!groupEntries.length) {
         continue;
       }
 
@@ -11003,65 +11568,124 @@ class VaranisShortcutsList extends HTMLElement {
       heading.textContent = categoryLabels[category];
       section.append(heading);
 
-      for (const group of rows) {
+      for (const entry of groupEntries) {
+        const state = {
+          shortcut: entry.shortcut || "",
+          duplicate: "",
+          duplicateLabel: "",
+        };
         const row = document.createElement("div");
         row.className = "varanis-shortcut-row";
 
         const label = document.createElement("span");
         label.className = "varanis-shortcut-label";
-        label.textContent = group.label;
+        label.textContent = entry.label;
 
         const keys = document.createElement("span");
         keys.className = "varanis-shortcut-keys";
-        const inputs = [];
-        for (const [index, entry] of group.entries.entries()) {
-          if (index > 0) {
-            const or = document.createElement("span");
-            or.className = "varanis-shortcut-or";
-            or.textContent = orText;
-            keys.append(or);
-          }
-          const input = document.createElement("input");
-          input.className = "varanis-shortcut-input";
-          input.type = "text";
-          input.readOnly = true;
-          input.autocomplete = "off";
-          input.spellcheck = false;
-          input.dataset.shortcut = entry.shortcut || "";
-          input.value = entry.shortcut || empty;
-          input.setAttribute("aria-label", group.label);
-          input.addEventListener("focus", () => input.select());
-          inputs.push({ entry, input });
-          keys.append(input);
-        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "varanis-shortcut-key";
+        button.setAttribute("aria-label", entry.label);
+
+        const note = document.createElement("span");
+        note.className = "varanis-shortcut-note";
+        note.hidden = true;
 
         const reset = document.createElement("button");
         reset.type = "button";
         reset.className = "varanis-shortcut-reset";
         reset.textContent = resetLabel;
-        reset.setAttribute("aria-label", `${resetLabel} ${group.label}`);
+        reset.setAttribute("aria-label", `${resetLabel} ${entry.label}`);
+
         const modified = () =>
-          inputs.some(
-            item =>
-              (item.input.dataset.shortcut || "") !==
-              (item.entry.defaultShortcut || "")
-          );
-        reset.hidden = !modified();
-        reset.addEventListener("click", () => {
-          for (const item of inputs) {
-            win.VaranisShortcuts.reset(item.entry.id);
+          (state.shortcut || "") !== (entry.defaultShortcut || "");
+
+        const render = () => {
+          button.dataset.shortcut = state.shortcut || "";
+          button.replaceChildren();
+          button.classList.toggle("empty", !state.shortcut);
+          button.classList.toggle("duplicate", !!state.duplicate);
+          if (state.shortcut) {
+            for (const part of shortcutParts(state.shortcut)) {
+              const cap = document.createElement("kbd");
+              cap.textContent = part;
+              button.append(cap);
+            }
+          } else {
+            button.textContent = empty;
           }
-          this.build();
+          if (state.duplicate) {
+            note.textContent = state.duplicateLabel
+              ? `${duplicateText} ${state.duplicateLabel}`
+              : duplicateText;
+            note.hidden = false;
+          } else {
+            note.hidden = true;
+          }
+          reset.hidden = !modified();
+          updateResetAll();
+        };
+
+        reset.addEventListener("click", () => {
+          const result = win.VaranisShortcuts.reset(entry.id);
+          state.shortcut = result.shortcut || "";
+          state.duplicate = "";
+          state.duplicateLabel = "";
+          render();
         });
 
-        for (const item of inputs) {
-          item.input.addEventListener("keydown", event => {
+        const startCapture = () => {
+          if (this._capturing) {
+            return;
+          }
+          this._capturing = true;
+          button.dataset.recording = "true";
+          button.replaceChildren(document.createTextNode(pressText));
+          note.hidden = true;
+
+          const finish = (commit, binding) => {
+            document.removeEventListener("keydown", onKey, true);
+            document.removeEventListener("pointerdown", onPointer, true);
+            this._capturing = false;
+            button.dataset.recording = "false";
+            if (!commit) {
+              render();
+              return;
+            }
+            const result = win.VaranisShortcuts.set(entry.id, binding);
+            state.shortcut = result.shortcut || "";
+            state.duplicate = result.duplicate || "";
+            state.duplicateLabel = result.duplicateLabel || "";
+            render();
+          };
+
+          const onKey = event => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              finish(false);
+              return;
+            }
+            if (
+              (event.key === "Backspace" || event.key === "Delete") &&
+              !event.ctrlKey &&
+              !event.altKey &&
+              !event.metaKey &&
+              !event.shiftKey
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+              finish(true, { key: "", keycode: "", modifiers: "" });
+              return;
+            }
             if (
               event.key === "Tab" &&
               !event.ctrlKey &&
               !event.altKey &&
               !event.metaKey
             ) {
+              finish(false);
               return;
             }
             const binding = captureBinding(event);
@@ -11070,17 +11694,26 @@ class VaranisShortcutsList extends HTMLElement {
             }
             event.preventDefault();
             event.stopPropagation();
-            const result = win.VaranisShortcuts.set(item.entry.id, binding);
-            item.input.dataset.shortcut = result.shortcut || "";
-            item.input.value = result.shortcut || empty;
-            item.input.classList.toggle("duplicate", !!result.duplicate);
-            item.input.title = result.duplicate ? duplicateText : "";
-            reset.hidden = !modified();
-          });
-        }
+            finish(true, binding);
+          };
 
-        row.append(label, keys, reset);
+          const onPointer = event => {
+            if (!button.contains(event.target)) {
+              finish(false);
+            }
+          };
+
+          document.addEventListener("keydown", onKey, true);
+          document.addEventListener("pointerdown", onPointer, true);
+        };
+
+        button.addEventListener("click", startCapture);
+
+        keys.append(button);
+        row.append(label, keys, reset, note);
         section.append(row);
+        rows.push({ row, state, entry });
+        render();
       }
 
       sections.push(section);
@@ -11091,28 +11724,35 @@ class VaranisShortcutsList extends HTMLElement {
 
     const applyFilter = () => {
       const query = (filter.value || "").trim().toLowerCase();
-      let visible = 0;
+      let visibleRows = 0;
       for (const section of sections) {
         let sectionVisible = false;
         for (const row of section.querySelectorAll(".varanis-shortcut-row")) {
           const label =
             row.querySelector(".varanis-shortcut-label")?.textContent || "";
-          const keys = [...row.querySelectorAll(".varanis-shortcut-input")]
-            .map(input => input.value)
-            .join(" ");
+          const keys =
+            row.querySelector(".varanis-shortcut-key")?.dataset.shortcut || "";
           const match =
             !query || `${label} ${keys}`.toLowerCase().includes(query);
           row.hidden = !match;
           sectionVisible = sectionVisible || match;
+          if (match) {
+            visibleRows++;
+          }
         }
         section.hidden = !sectionVisible;
-        if (sectionVisible) {
-          visible++;
-        }
       }
-      noResults.hidden = visible > 0;
+      noResults.hidden = visibleRows > 0;
+      count.textContent = `${visibleRows} / ${rows.length}`;
     };
+
     filter.addEventListener("input", applyFilter);
+    resetAll.addEventListener("click", () => {
+      win.VaranisShortcuts.resetAll();
+      this.build();
+    });
+
+    applyFilter();
   }
 }
 
@@ -11148,6 +11788,7 @@ if (!mountShortcutList()) {
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
 }
+
 """
 
 VARANIS_SHORTCUTS_CSS = """
@@ -11181,13 +11822,21 @@ VARANIS_SHORTCUTS_CSS = """
 .varanis-shortcuts-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-block: 2px 4px;
 }
 
 .varanis-shortcuts-filter {
-  flex: 1 1 auto;
+  flex: 1 1 18em;
   min-width: 12em;
+}
+
+.varanis-shortcuts-count {
+  flex: 0 0 auto;
+  color: var(--text-color-deemphasized);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .varanis-shortcuts-reset-all {
@@ -11255,31 +11904,67 @@ VARANIS_SHORTCUTS_CSS = """
   flex-wrap: wrap;
 }
 
-.varanis-shortcut-or {
-  color: var(--text-color-deemphasized);
-  font-size: 0.9em;
-}
-
-.varanis-shortcut-input {
+.varanis-shortcut-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   box-sizing: border-box;
-  inline-size: 9.5em;
-  padding: 3px 8px;
+  min-inline-size: 8.5em;
+  padding: 4px 8px;
   border: 1px solid var(--border-color);
-  border-radius: 4px;
+  border-radius: 6px;
   background-color: var(--background-color-box);
   color: var(--text-color);
   font: inherit;
-  font-size: 0.95em;
-  text-align: center;
+  font-size: 0.92em;
+  cursor: pointer;
+  transition:
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    border-color var(--fg-motion-fast) var(--fg-ease);
 }
 
-.varanis-shortcut-input:focus {
+.varanis-shortcut-key:hover {
+  background-color: var(--button-background-color-hover);
+}
+
+.varanis-shortcut-key:focus-visible {
   outline: 2px solid var(--focus-outline-color);
   outline-offset: 1px;
 }
 
-.varanis-shortcut-input.duplicate {
+.varanis-shortcut-key[data-recording="true"] {
+  border-color: var(--focus-outline-color);
+  background-color: var(--button-background-color-active);
+}
+
+.varanis-shortcut-key.empty {
+  color: var(--text-color-deemphasized);
+}
+
+.varanis-shortcut-key.duplicate {
   border-color: var(--text-color-error);
+}
+
+.varanis-shortcut-key kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--background-color-canvas);
+  font: inherit;
+  font-size: 0.95em;
+  font-weight: 500;
+}
+
+.varanis-shortcut-note {
+  grid-column: 1 / -1;
+  margin: -2px 0 4px;
+  color: var(--text-color-error);
+  font-size: 0.9em;
+}
+
+.varanis-shortcut-note[hidden] {
+  display: none;
 }
 
 .varanis-shortcut-reset {
@@ -11297,6 +11982,10 @@ VARANIS_SHORTCUTS_CSS = """
 }
 
 .varanis-shortcut-reset[hidden] {
+  display: none;
+}
+
+.varanis-shortcuts-reset-all[hidden] {
   display: none;
 }
 
@@ -11851,6 +12540,7 @@ VARANIS_TABDRAG_JS = r"""
       this.sourceIndexes = [];
       this.dragImageRect = null;
       this.dragImageBgRect = null;
+      this.dragSize = 0;
       this.dt = null;
       this.sourceWindow = null;
       this.vertical = false;
@@ -11888,6 +12578,11 @@ VARANIS_TABDRAG_JS = r"""
       this.dragSize = 0;
       this.detachPending = false;
       this.handled = false;
+      this.external = false;
+      this.canceling = false;
+      this.cancelTimer = 0;
+      this.placeholderTimer = 0;
+      this.spacerRemoveTimer = 0;
 
       this.onDragStart = this.onDragStart.bind(this);
       this.onDragEnd = this.onDragEnd.bind(this);
@@ -11947,6 +12642,7 @@ VARANIS_TABDRAG_JS = r"""
     startMove(element, event, moving) {
       this.active = true;
       this.mode = "move";
+      this.dragSize = 0;
       this.tab = element;
       this.movingElements = moving;
       this.movingCount = moving.length;
@@ -12045,22 +12741,30 @@ VARANIS_TABDRAG_JS = r"""
       return true;
     }
 
-    startTarget(element, event) {
+    startTarget(element, event, external = false) {
       this.active = true;
       this.mode = "target";
+      this.dragSize = 0;
+      this.external = external;
+      this.canceling = false;
       this.tab = element;
-      this.movingElements = movingElementsFor(element).filter(isDragElement);
+      this.movingElements = element
+        ? movingElementsFor(element).filter(isDragElement)
+        : [];
       this.movingCount = this.movingElements.length;
-      this.primaryTab = primaryTabFor(element);
-      this.movingGroup = groupForElements(this.movingElements);
+      this.primaryTab = element ? primaryTabFor(element) : null;
+      this.movingGroup = element
+        ? groupForElements(this.movingElements)
+        : null;
       this.movingPinned =
+        !external &&
         this.movingElements.length > 0 &&
         this.movingElements.every(item => isTab(item) && item.pinned);
       this.pinned = this.movingPinned;
       this.groupDragLabel = null;
-      this.splitDrag = isSplitView(element);
+      this.splitDrag = element ? isSplitView(element) : false;
       this.dt = event.dataTransfer;
-      this.sourceWindow = dragSourceWindow(element);
+      this.sourceWindow = element ? dragSourceWindow(element) : null;
       this.tabContainerCache = this.tabContainer();
       this.vertical = this.tabContainerCache.verticalMode;
       this.grid = false;
@@ -12071,11 +12775,14 @@ VARANIS_TABDRAG_JS = r"""
         return rect.width > 0 && rect.height > 0;
       });
       this.sourceIndex = -1;
-      this.block =
-        this.movingCount > 1 || isGroupLabel(element) || isSplitView(element);
-      this.placeholderFull = this.block;
+      this.block = external
+        ? false
+        : this.movingCount > 1 ||
+          isGroupLabel(element) ||
+          isSplitView(element);
+      this.placeholderFull = external ? true : this.block;
       this.shifts = new Map();
-      this.insertIndex = 0;
+      this.insertIndex = external ? this.win.gBrowser.pinnedTabCount : 0;
       this.pendingIndex = null;
       this.pendingCount = 0;
       this.groupCandidate = null;
@@ -12089,16 +12796,27 @@ VARANIS_TABDRAG_JS = r"""
       this.gridTarget = null;
       this.detachPending = false;
       this.handled = false;
-      this.setDragAttributes();
-      if (this.mode === "target") {
-        this.root.setAttribute("fg-target-drag", "");
+      if (external) {
+        const container = this.tabContainerElement();
+        container.setAttribute("fg-custom-tab-drag", "");
+        this.root.setAttribute("fg-custom-tab-drag", "");
+      } else {
+        this.setDragAttributes();
+      }
+      this.root.setAttribute("fg-target-drag", "");
+      if (external) {
+        this.root.setAttribute("fg-external-tab-drag", "");
       }
       this.tabContainerElement().getBoundingClientRect();
       this.buildGeometry();
       this.createPlaceholder();
-      this.createShield();
+      if (!external) {
+        this.createShield();
+      }
       this.setPointer(event);
-      this.createTargetDragImage();
+      if (!external) {
+        this.createTargetDragImage();
+      }
       this.updateVisuals(this.inStrip(this.pointerX, this.pointerY));
       this.watch();
     }
@@ -12107,58 +12825,22 @@ VARANIS_TABDRAG_JS = r"""
       if (this.active) {
         this.cleanup();
       }
-      this.active = true;
-      this.mode = "external";
-      this.tab = null;
-      this.movingElements = [];
-      this.movingCount = 0;
-      this.primaryTab = null;
-      this.movingGroup = null;
-      this.movingPinned = false;
-      this.pinned = false;
-      this.groupDragLabel = null;
-      this.splitDrag = false;
-      this.dt = event.dataTransfer;
-      this.sourceWindow = null;
-      this.tabContainerCache = this.tabContainer();
-      this.vertical = this.tabContainerCache.verticalMode;
-      this.grid = false;
-      this.elements = Array.from(
-        this.tabContainerCache.dragAndDropElements
-      ).filter(element => {
-        const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      });
-      this.sourceIndex = -1;
-      this.block = false;
-      this.placeholderFull = true;
-      this.shifts = new Map();
-      this.insertIndex = this.win.gBrowser.pinnedTabCount;
-      this.pendingIndex = null;
-      this.pendingCount = 0;
-      this.groupCandidate = null;
-      this.groupEl = null;
-      this.groupActive = false;
-      this.groupDwellItem = null;
-      this.gridTarget = null;
-      this.detachPending = false;
-      this.handled = false;
-      this.root.setAttribute("fg-external-tab-drag", "");
-      this.tabContainerElement().getBoundingClientRect();
-      this.buildGeometry();
-      this.createPlaceholder();
-      this.setPointer(event);
-      this.updateExternalVisuals(this.inStrip(this.pointerX, this.pointerY));
-      this.watch();
+      this.startTarget(null, event, true);
     }
 
     onExternalDragOver(event) {
-      if (!this.active || this.mode !== "external") {
+      if (this.canceling) {
+        this.resumeDrag();
+      }
+      if (!this.active || !this.external) {
+        if (this.active) {
+          this.cleanup();
+        }
         this.startExternal(event);
       }
       this.setPointer(event);
       if (!this.inStrip(this.pointerX, this.pointerY)) {
-        this.updateExternalVisuals(false);
+        this.updateVisuals(false);
         return;
       }
       event.preventDefault();
@@ -12166,47 +12848,11 @@ VARANIS_TABDRAG_JS = r"""
       try {
         event.dataTransfer.dropEffect = "copy";
       } catch (e) {}
-      this.updateExternalVisuals(true);
-    }
-
-    updateExternalVisuals(overStrip) {
-      if (!this.active || this.mode !== "external") {
-        return;
-      }
-      if (!overStrip) {
-        this.hidePlaceholder();
-        this.clearShifts();
-        return;
-      }
-      const index = this.computeExternalIndex();
-      this.insertIndex = index;
-      this.applyLayout(index);
-      this.showPlaceholder();
-      this.positionPlaceholder(index);
-      this.ensurePlaceholderVisible(index);
-      this.ensureAutoScroll();
-    }
-
-    computeExternalIndex() {
-      const others = this.others();
-      const vertical = this.vertical;
-      const coordinate = vertical ? this.pointerY : this.pointerX;
-      let next = others.length;
-      for (let i = 0; i < others.length; i++) {
-        const item = others[i];
-        const shift = this.shifts.get(item.shiftEl) || 0;
-        const start = item.start + shift;
-        const middle = start + item.size / 2;
-        if (coordinate < middle) {
-          next = i;
-          break;
-        }
-      }
-      return Math.max(next, this.win.gBrowser.pinnedTabCount);
+      this.updateVisuals(true);
     }
 
     commitExternalDrop(event) {
-      if (!this.active || this.mode !== "external") {
+      if (!this.active || !this.external) {
         return;
       }
       if (this.placeholder?.hidden) {
@@ -12441,10 +13087,6 @@ VARANIS_TABDRAG_JS = r"""
       placeholder.id = "varanis-tab-drop-placeholder";
       placeholder.setAttribute("aria-hidden", "true");
       placeholder.hidden = true;
-      placeholder.style.setProperty(
-        "--fg-tab-drag-motion",
-        this.vertical ? "100ms" : "140ms"
-      );
       this.root.appendChild(placeholder);
       this.placeholder = placeholder;
     }
@@ -12746,17 +13388,12 @@ VARANIS_TABDRAG_JS = r"""
       return !!target.closest(TOOLBAR_DROP_TARGETS);
     }
 
-    inTabDropZone(event) {
-      if (this.mode === "target") {
-        return false;
-      }
-      const target = event.target;
-      return !!target?.closest?.("#varanis-tab-dropzones");
-    }
-
     onWindowDragEnter(event) {
       if (this.root.hasAttribute("taskbartab")) {
         return;
+      }
+      if (this.canceling) {
+        this.resumeDrag();
       }
       if (isExternalDrag(event)) {
         this.onExternalDragOver(event);
@@ -12794,6 +13431,9 @@ VARANIS_TABDRAG_JS = r"""
     }
 
     onWindowDragOver(event) {
+      if (this.canceling) {
+        this.resumeDrag();
+      }
       if (isExternalDrag(event)) {
         this.onExternalDragOver(event);
         return;
@@ -12806,14 +13446,6 @@ VARANIS_TABDRAG_JS = r"""
         return;
       }
       if (event.target === this.shield) {
-        return;
-      }
-      if (this.inTabDropZone(event)) {
-        this.hideHint();
-        this.clearGroupCandidate();
-        if (this.groupActive) {
-          this.clearGroupTarget();
-        }
         return;
       }
       if (this.inToolbarDropTarget(event)) {
@@ -12846,18 +13478,15 @@ VARANIS_TABDRAG_JS = r"""
       if (event.relatedTarget) {
         return;
       }
-      if (this.mode === "external") {
-        this.cleanup();
-        return;
-      }
-      if (!isTabDrag(event)) {
+      if (!isTabDrag(event) && !this.external) {
         return;
       }
       if (this.dragImage) {
         this.dragImage.style.visibility = "hidden";
       }
       if (this.mode === "target" && this.active) {
-        this.cleanup();
+        this.hideHint();
+        this.cancelDrag();
         return;
       }
       if (this.active) {
@@ -12873,7 +13502,7 @@ VARANIS_TABDRAG_JS = r"""
       if (!this.active || !this.tab?._dragData) {
         return;
       }
-      if (this.inTabDropZone(event) || this.inToolbarDropTarget(event)) {
+      if (this.inToolbarDropTarget(event)) {
         this.tab._dragData.varanisHandled = true;
         this.handled = true;
         this.win.setTimeout(() => {
@@ -12885,7 +13514,7 @@ VARANIS_TABDRAG_JS = r"""
     }
 
     onWindowDrop(event) {
-      if (this.mode === "external") {
+      if (this.external) {
         this.commitExternalDrop(event);
         return;
       }
@@ -12893,10 +13522,6 @@ VARANIS_TABDRAG_JS = r"""
         return;
       }
       if (event.target === this.shield) {
-        return;
-      }
-      if (this.inTabDropZone(event)) {
-        this.hideHint();
         return;
       }
       if (this.inToolbarDropTarget(event)) {
@@ -13119,7 +13744,7 @@ VARANIS_TABDRAG_JS = r"""
     }
 
     updateVisuals(overStrip) {
-      if (!this.active) {
+      if (!this.active || this.canceling) {
         return;
       }
       this.positionDragImage();
@@ -13129,9 +13754,22 @@ VARANIS_TABDRAG_JS = r"""
         if (this.groupActive) {
           this.clearGroupTarget();
         }
-        this.hidePlaceholder();
+        this.hidePlaceholderAnimated();
         this.clearShifts();
-        this.removeTargetSpacer();
+        if (this.mode === "target") {
+          if (this.spacer) {
+            this.spacer.classList.add("fg-spacer-out");
+            this.setTargetSpacer(0);
+            if (!this.spacerRemoveTimer) {
+              this.spacerRemoveTimer = this.win.setTimeout(() => {
+                this.spacerRemoveTimer = 0;
+                this.removeTargetSpacer();
+              }, 80);
+            }
+          }
+        } else {
+          this.removeTargetSpacer();
+        }
         return;
       }
       if (this.updateGroupState(overStrip)) {
@@ -13164,9 +13802,8 @@ VARANIS_TABDRAG_JS = r"""
         return;
       }
       if (this.mode === "target") {
-        this.showPlaceholder();
         this.applyLayout(index);
-        this.positionPlaceholder(index);
+        this.showPlaceholderAt(index);
         this.ensurePlaceholderVisible(index);
       } else {
         this.hidePlaceholder();
@@ -13283,12 +13920,17 @@ VARANIS_TABDRAG_JS = r"""
         return false;
       }
       let changed = false;
+      let created = false;
       if (!this.spacer) {
         const spacer = this.doc.createElementNS(XHTML, "div");
         spacer.className = "varanis-tab-drag-spacer";
         spacer.setAttribute("aria-hidden", "true");
+        spacer.style.flex = "0 0 0px";
+        spacer.style.width = "0px";
+        spacer.style.height = "0px";
         this.spacer = spacer;
         changed = true;
+        created = true;
       }
       const before = parent.querySelector(
         ":scope > #tabbrowser-arrowscrollbox-periphery"
@@ -13297,25 +13939,45 @@ VARANIS_TABDRAG_JS = r"""
         parent.insertBefore(this.spacer, before);
         changed = true;
       }
+      if (this.spacerRemoveTimer) {
+        this.win.clearTimeout(this.spacerRemoveTimer);
+        this.spacerRemoveTimer = 0;
+      }
+      this.spacer.classList.remove("fg-spacer-out");
+      if (created) {
+        this.spacer.getBoundingClientRect();
+      }
       if (this.spacerSize !== this.dragSize) {
-        this.spacerSize = this.dragSize;
-        this.spacer.style.flex = `0 0 ${this.dragSize}px`;
-        if (this.vertical) {
-          this.spacer.style.width = "100%";
-          this.spacer.style.height = `${this.dragSize}px`;
-        } else {
-          this.spacer.style.width = `${this.dragSize}px`;
-          this.spacer.style.height = "100%";
-        }
+        this.setTargetSpacer(this.dragSize);
         changed = true;
       }
       return changed;
     }
 
+    setTargetSpacer(size) {
+      if (!this.spacer) {
+        return;
+      }
+      this.spacerSize = size;
+      this.spacer.style.flex = `0 0 ${size}px`;
+      if (this.vertical) {
+        this.spacer.style.width = "100%";
+        this.spacer.style.height = `${size}px`;
+      } else {
+        this.spacer.style.width = `${size}px`;
+        this.spacer.style.height = "100%";
+      }
+    }
+
     removeTargetSpacer() {
+      if (this.spacerRemoveTimer) {
+        this.win.clearTimeout(this.spacerRemoveTimer);
+        this.spacerRemoveTimer = 0;
+      }
       if (!this.spacer) {
         return false;
       }
+      this.spacer.classList.remove("fg-spacer-out");
       this.spacer.remove();
       this.spacer = null;
       this.spacerSize = 0;
@@ -13469,9 +14131,90 @@ VARANIS_TABDRAG_JS = r"""
       }
     }
 
+    showPlaceholderAt(index) {
+      if (!this.placeholder) {
+        return;
+      }
+      if (this.placeholderTimer) {
+        this.win.clearTimeout(this.placeholderTimer);
+        this.placeholderTimer = 0;
+      }
+      this.placeholder.classList.remove("fg-placeholder-out");
+      const wasHidden = this.placeholder.hidden;
+      if (wasHidden) {
+        this.placeholder.classList.add("fg-no-transition");
+      }
+      this.positionPlaceholder(index);
+      this.placeholder.hidden = false;
+      if (wasHidden) {
+        this.placeholder.getBoundingClientRect();
+        this.placeholder.classList.remove("fg-no-transition");
+      }
+    }
+
     hidePlaceholder() {
+      if (this.placeholderTimer) {
+        this.win.clearTimeout(this.placeholderTimer);
+        this.placeholderTimer = 0;
+      }
       if (this.placeholder) {
+        this.placeholder.classList.remove("fg-placeholder-out");
         this.placeholder.hidden = true;
+      }
+    }
+
+    hidePlaceholderAnimated() {
+      if (!this.placeholder || this.placeholder.hidden) {
+        return;
+      }
+      if (this.placeholderTimer) {
+        this.win.clearTimeout(this.placeholderTimer);
+      }
+      this.placeholder.classList.add("fg-placeholder-out");
+      this.placeholderTimer = this.win.setTimeout(() => {
+        this.placeholderTimer = 0;
+        if (!this.placeholder) {
+          return;
+        }
+        this.placeholder.hidden = true;
+        this.placeholder.classList.remove("fg-placeholder-out");
+      }, 80);
+    }
+
+    cancelDrag() {
+      if (!this.active || this.canceling) {
+        return;
+      }
+      this.canceling = true;
+      this.hidePlaceholderAnimated();
+      this.clearShifts();
+      if (this.mode === "target") {
+        if (this.spacer) {
+          this.spacer.classList.add("fg-spacer-out");
+          this.setTargetSpacer(0);
+        }
+      } else {
+        this.removeTargetSpacer();
+      }
+      if (this.cancelTimer) {
+        this.win.clearTimeout(this.cancelTimer);
+      }
+      this.cancelTimer = this.win.setTimeout(() => {
+        this.cancelTimer = 0;
+        if (this.active) {
+          this.cleanup();
+        }
+      }, 80);
+    }
+
+    resumeDrag() {
+      if (!this.canceling) {
+        return;
+      }
+      this.canceling = false;
+      if (this.cancelTimer) {
+        this.win.clearTimeout(this.cancelTimer);
+        this.cancelTimer = 0;
       }
     }
 
@@ -13616,7 +14359,11 @@ VARANIS_TABDRAG_JS = r"""
           return;
         }
         if (!dragServiceActive()) {
-          this.cleanup();
+          if (this.mode === "target") {
+            this.cancelDrag();
+          } else {
+            this.cleanup();
+          }
         }
       }, 300);
     }
@@ -13893,6 +14640,20 @@ VARANIS_TABDRAG_JS = r"""
         return;
       }
       const targetMode = this.mode === "target";
+      if (this.cancelTimer) {
+        this.win.clearTimeout(this.cancelTimer);
+        this.cancelTimer = 0;
+      }
+      if (this.placeholderTimer) {
+        this.win.clearTimeout(this.placeholderTimer);
+        this.placeholderTimer = 0;
+      }
+      if (this.spacerRemoveTimer) {
+        this.win.clearTimeout(this.spacerRemoveTimer);
+        this.spacerRemoveTimer = 0;
+      }
+      this.canceling = false;
+      this.external = false;
       this.clearGroupDwell();
       if (this.scrollTimer) {
         this.win.cancelAnimationFrame(this.scrollTimer);
@@ -13982,6 +14743,11 @@ VARANIS_TABDRAG_JS = r"""
       this.gridTarget = null;
       this.detachPending = false;
       this.handled = false;
+      this.external = false;
+      this.canceling = false;
+      this.cancelTimer = 0;
+      this.placeholderTimer = 0;
+      this.spacerRemoveTimer = 0;
     }
   }
 
@@ -14367,13 +15133,14 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/content/browser/aboutDialog.css", ABOUT_DIALOG_LOGO_CSS),
                    ("chrome/browser/content/browser/profiles/profile-selector.css", PROFILE_SELECTOR_LOGO_CSS),
                    ("chrome/browser/skin/classic/browser/privatebrowsing/aboutPrivateBrowsing.css", PRIVATE_LOGO_CSS),
-                   ("localization/en-US/browser/browserContext.ftl", "\nvaranis-context-copy-page-link =\n  .label = Copy Page Link\n  .accesskey = L\n"),
+                   ("localization/en-US/browser/browserContext.ftl", "\nvaranis-context-copy-page-link =\n  .label = Copy Page Link\n  .accesskey = L\nvaranis-context-open-preview =\n  .label = Open in preview\n  .accesskey = P\n"),
                    ("localization/en-US/browser/appmenu.ftl", "\nappmenuitem-install-app =\n    .label = Install this site as an app\n"),
-                   ("localization/en-US/browser/browser.ftl", "\nvaranis-bookmarks-folder =\n    .label = Bookmarks\nvaranis-shortcuts-folder =\n    .label = Shortcuts\n"),
+                   ("localization/en-US/browser/browser.ftl", "\nvaranis-bookmarks-folder =\n    .label = Bookmarks\nvaranis-shortcuts-folder =\n    .label = Shortcuts\nvaranis-link-preview-open =\n    .tooltiptext = Open in a new tab\n    .aria-label = Open in a new tab\nvaranis-link-preview-close =\n    .tooltiptext = Close\n    .aria-label = Close\n"),
                    ("localization/en-US/browser/newtab/newtab.ftl", "\nnewtab-menu-delete-shortcut = Delete shortcut\n"),
-                   ("localization/en-US/browser/preferences/preferences.ftl", "\nvaranis-shortcuts-section = Shortcuts\n    .heading = Shortcuts\nvaranis-shortcuts-heading = Keyboard shortcuts\nvaranis-shortcuts-description = Common shortcuts. Select a field and press a new combination.\nvaranis-shortcuts-reset = Reset\nvaranis-shortcuts-reset-all = Reset all shortcuts\nvaranis-shortcuts-empty = No shortcut\nvaranis-shortcuts-duplicate = Already used by another shortcut.\nvaranis-shortcuts-loading = Loading shortcuts...\nvaranis-shortcuts-no-window = Open a browser window to edit shortcuts.\nvaranis-shortcuts-filter =\n    .placeholder = Filter shortcuts\nvaranis-shortcuts-category-tabs = Tabs\nvaranis-shortcuts-category-navigation = Navigation\nvaranis-shortcuts-category-page = Page\nvaranis-shortcuts-category-tools = Tools\nvaranis-shortcuts-category-window = Window\nvaranis-shortcuts-category-editing = Editing\nvaranis-shortcuts-no-results = No shortcuts match.\nvaranis-shortcuts-or = or\nperformance-allow-vaapi =\n    .label = Use hardware video decoding (VA-API)\n    .description = Requires a supported GPU driver. Restart required.\nvaranis-data-kept =\n    .message = Varanis keeps cookies, history, tabs and passwords. Nothing is cleared on exit.\n"),
+                   ("localization/en-US/browser/preferences/preferences.ftl", "\nvaranis-shortcuts-section = Shortcuts\n    .heading = Shortcuts\nvaranis-shortcuts-heading = Keyboard shortcuts\nvaranis-shortcuts-description = Click a shortcut and press a new combination. Backspace clears it. Changes are stored per profile.\nvaranis-shortcuts-reset = Reset\nvaranis-shortcuts-reset-all = Reset all shortcuts\nvaranis-shortcuts-empty = No shortcut\nvaranis-shortcuts-press = Press shortcut\nvaranis-shortcuts-duplicate = Already used by:\nvaranis-shortcuts-loading = Loading shortcuts...\nvaranis-shortcuts-no-window = Open a browser window to edit shortcuts.\nvaranis-shortcuts-filter =\n    .placeholder = Search shortcuts\nvaranis-shortcuts-category-tabs = Tabs\nvaranis-shortcuts-category-navigation = Navigation\nvaranis-shortcuts-category-page = Page\nvaranis-shortcuts-category-tools = Tools\nvaranis-shortcuts-category-window = Window\nvaranis-shortcuts-category-editing = Editing\nvaranis-shortcuts-no-results = No shortcuts match.\nperformance-allow-vaapi =\n    .label = Use hardware video decoding (VA-API)\n    .description = Requires a supported GPU driver. Restart required.\nvaranis-data-kept =\n    .message = Varanis keeps cookies, history, tabs and passwords. Nothing is cleared on exit.\n"),
                    ("chrome/browser/content/browser/browser.js", VARANIS_APP_JS),
                    ("chrome/browser/content/browser/browser.js", VARANIS_TABDRAG_JS),
+                   ("chrome/browser/skin/classic/browser/browser-shared.css", LINK_PREVIEW_CSS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", COMPACT_APP_CSS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", CLEAN_UI_CSS),
                    ("chrome/browser/skin/classic/browser/preferences/preferences.css", CLEAN_UI_CSS),
@@ -14391,7 +15158,8 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_WORKSPACES_JS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_BOOKMARKS_JS)],
           overwrites=[("chrome/browser/content/browser/default-bookmarks.html", DEFAULT_BOOKMARKS),
-                      ("chrome/browser/content/browser/preferences/config/varanis-shortcuts.mjs", VARANIS_SHORTCUTS_MJS)])
+                      ("chrome/browser/content/browser/preferences/config/varanis-shortcuts.mjs", VARANIS_SHORTCUTS_MJS),
+])
 
 patch_jar(
     BUILD / "omni.ja",

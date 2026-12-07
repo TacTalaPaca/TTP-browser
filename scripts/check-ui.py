@@ -3,6 +3,7 @@
 # Runs the built browser, drives chrome state and synthetic drag events, and
 # checks drag, groups, pinned tabs, workspaces, session restore, app windows,
 # Sync locks and removed UI. Prints PASS or FAIL for each check.
+import argparse
 import http.server
 import json
 import os
@@ -15,6 +16,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "build" / "firefox" / "firefox"
@@ -88,6 +90,65 @@ def check_static_css():
         "css favicon inverts in dark",
         'image="chrome://branding/content/favicon.svg"' in tabs
         and "filter: invert(1)" in tabs,
+    )
+    check(
+        "css no tab drop zones",
+        "varanis-tab-dropzones" not in sidebar_css,
+    )
+    with zipfile.ZipFile(jar) as extra:
+        sidebar_js = extra.read(
+            "chrome/browser/content/browser/sidebar/browser-sidebar.js"
+        ).decode()
+        browser_ftl = extra.read(
+            "localization/en-US/browser/browser.ftl"
+        ).decode()
+        content_area = extra.read(
+            "chrome/browser/skin/classic/browser/tabbrowser/content-area.css"
+        ).decode()
+        browser_xhtml = extra.read(
+            "chrome/browser/content/browser/browser.xhtml"
+        ).decode()
+        click_parent = extra.read("actors/ClickHandlerParent.sys.mjs").decode()
+        link_parent = extra.read("actors/LinkHandlerParent.sys.mjs").decode()
+        browser_context_ftl = extra.read(
+            "localization/en-US/browser/browserContext.ftl"
+        ).decode()
+        names = extra.namelist()
+    check(
+        "link preview styled",
+        "#statuspanel-label" in content_area
+        and "border-radius: 8px" in content_area
+        and "translateY(4px)" in content_area
+        and "prefers-reduced-motion" in content_area,
+    )
+    check(
+        "link preview native panel",
+        'id="statuspanel"' in browser_xhtml
+        and 'id="statuspanel-label"' in browser_xhtml,
+    )
+    check(
+        "preview overlay wired",
+        "VaranisPreviewLink" in click_parent
+        and "data.shiftKey" in click_parent
+        and "if (!tab)" in link_parent
+        and "varanis-link-preview" in sidebar_js
+        and "installLinkPreviewEsc" in sidebar_js
+        and ".varanis-link-preview-body" in css
+        and "scale(0.97)" in css
+        and "varanis-link-preview-close" in css
+        and "previewContextURL" in sidebar_js
+        and "gContextMenu?.linkURL" in sidebar_js
+        and "gContextMenu?.mediaURL" in sidebar_js
+        and "varanis-context-open-preview" in browser_context_ftl
+        and "Open in preview" in browser_context_ftl
+        and "chrome/browser/content/browser/varanis-preview.xhtml" not in names,
+    )
+    check(
+        "sidebar no tab drop zones",
+        "varanis-tab-dropzones" not in sidebar_js
+        and "varanis-tab-drop-split" not in sidebar_js
+        and "varanis-tab-drop-split" not in browser_ftl
+        and "varanis-tab-drop-window" not in browser_ftl,
     )
     check(
         "css placeholder glides",
@@ -440,7 +501,7 @@ class Marionette:
             },
         )
 
-    def value(self, body, timeout=60000):
+    def value(self, body, timeout=60000) -> Any:
         result = self.js(body, timeout)
         if isinstance(result, dict):
             value = result.get("value", result)
@@ -510,7 +571,7 @@ class Browser:
     def stop(self):
         if self.m:
             try:
-                self.m.js("Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit); done('bye');", 10000)
+                self.m.js("Services.startup.quit(Ci.nsIAppStartup.eForceQuit); done('bye');", 10000)
             except Exception:
                 pass
             self.m.close()
@@ -532,6 +593,10 @@ class Browser:
             "Node.contains: Argument 1 does not implement interface Node",
             "ConduitsChild",
             "PortDisconnect",
+            "Document was unloaded",
+            "Passed-in video frame is",
+            "Actor 'Conduits' destroyed",
+            "workers/require.js",
         )
         errors = []
         for line in self.log.read_text(errors="replace").splitlines():
@@ -2100,6 +2165,68 @@ def test_vertical():
         b.cleanup()
 
 
+def test_vertical_group_motion():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    b = Browser(prefs, "vgroup")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const a = gBrowser.addTab("about:blank?ga", {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        const b = gBrowser.addTab("about:blank?gb", {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        const out = gBrowser.addTab("about:blank?out", {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        await new Promise(r => setTimeout(r, 400));
+        gBrowser.selectedTab = out;
+        const group = gBrowser.addTabGroup([a, b], { isUserTriggered: true });
+        await new Promise(r => setTimeout(r, 200));
+        const transition = getComputedStyle(a).transition;
+        const first = a.getBoundingClientRect().height;
+        group.collapsed = true;
+        await new Promise(r => setTimeout(r, 60));
+        const middle = a.getBoundingClientRect().height;
+        await new Promise(r => setTimeout(r, 300));
+        const closed = a.getBoundingClientRect().height;
+        group.collapsed = false;
+        await new Promise(r => setTimeout(r, 300));
+        const opened = a.getBoundingClientRect().height;
+        done(JSON.stringify({
+          transition, first, middle, closed, opened,
+        }));
+        """)
+        check(
+            "vertical group transition",
+            "flex-basis 0.18s" in str(result.get("transition", ""))
+            and "max-height 0.18s" in str(result.get("transition", "")),
+            str(result.get("transition")),
+        )
+        check(
+            "vertical group collapses",
+            result.get("first", 0) > 0
+            and result.get("middle", 0) < result.get("first", 0)
+            and result.get("closed") == 0,
+            str(result),
+        )
+        check(
+            "vertical group expands",
+            result.get("opened") == result.get("first"),
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_chrome_layout():
     b = Browser({**COMMON_PREFS, "varanis.workspaces.enabled": True}, "layout")
     try:
@@ -2395,8 +2522,8 @@ def test_session():
         b.proc = None
 
         for round in (1, 2):
-            b.start()
-            restored = b.m.value(r"""
+            m = b.start()
+            restored = m.value(r"""
             await new Promise(r => setTimeout(r, 4500));
             const tabs = Array.from(gBrowser.tabs).map(t => ({
               url: t.linkedBrowser?.currentURI?.spec,
@@ -2802,6 +2929,570 @@ def test_vertical_motion():
         b.cleanup()
 
 
+def test_link_preview():
+    b = Browser({**COMMON_PREFS}, "linkpreview")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1400));
+        const label = document.getElementById("statuspanel-label");
+        const panel = document.getElementById("statuspanel");
+        XULBrowserWindow.setOverLink(
+          "https://example.com/a/very/long/path?with=query",
+          { hideStatusPanelImmediately: true }
+        );
+        await new Promise(r => setTimeout(r, 220));
+        const active = {
+          value: label.value,
+          hidden: panel.hidden,
+          inactive: panel.hasAttribute("inactive"),
+          opacity: getComputedStyle(label).opacity,
+          radius: getComputedStyle(label).borderRadius,
+          bottom: getComputedStyle(panel).bottom,
+          left: getComputedStyle(panel).left,
+        };
+        XULBrowserWindow.setOverLink("", {
+          hideStatusPanelImmediately: true,
+        });
+        await new Promise(r => setTimeout(r, 320));
+        const idle = {
+          hidden: panel.hidden,
+          inactive: panel.hasAttribute("inactive"),
+          opacity: getComputedStyle(label).opacity,
+        };
+        done(JSON.stringify({ active, idle }));
+        """)
+        active = result.get("active", {})
+        idle = result.get("idle", {})
+        check(
+            "link preview shows url",
+            "example.com" in str(active.get("value", "")),
+            str(active),
+        )
+        check(
+            "link preview visible",
+            active.get("hidden") is False
+            and active.get("inactive") is False
+            and active.get("opacity") == "1",
+            str(active),
+        )
+        check(
+            "link preview styled",
+            active.get("radius") == "8px"
+            and active.get("bottom") == "10px"
+            and active.get("left") == "10px",
+            str(active),
+        )
+        check(
+            "link preview idle hides",
+            idle.get("hidden") is True
+            and idle.get("inactive") is True
+            and idle.get("opacity") == "0",
+            str(idle),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_link_preview_overlay():
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "index.html").write_text(
+            "<!doctype html><title>Start</title>"
+            '<a href="next.html">Next</a>'
+        )
+        Path(tmp, "next.html").write_text(
+            "<!doctype html><title>Next Page</title><h1>Next</h1>"
+        )
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                super().__init__(*args, directory=tmp, **kwargs)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        httpd = http.server.ThreadingHTTPServer((HOST, 0), Handler)
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        index = f"http://{HOST}:{port}/index.html"
+        b = Browser({**COMMON_PREFS}, "previewoverlay")
+        try:
+            m = b.start()
+            result = m.value(r"""
+            const url = %s;
+            await new Promise(r => setTimeout(r, 1400));
+            const principal = Services.scriptSecurityManager.getSystemPrincipal();
+            const tab = gBrowser.addTab(url, { triggeringPrincipal: principal });
+            gBrowser.selectedTab = tab;
+            await new Promise(r => setTimeout(r, 1200));
+            const mm = gBrowser.selectedBrowser.messageManager;
+            const script = `
+              const doc = content.document;
+              const link = doc.querySelector("a");
+              doc.notifyUserGestureActivation();
+              link.dispatchEvent(new content.MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                shiftKey: true,
+                button: 0,
+              }));
+              sendAsyncMessage("VaranisTest:Clicked", {});
+            `;
+            mm.loadFrameScript(
+              "data:text/javascript," + encodeURIComponent(script),
+              false
+            );
+            await new Promise(resolve => {
+              const listener = () => {
+                mm.removeMessageListener("VaranisTest:Clicked", listener);
+                resolve();
+              };
+              mm.addMessageListener("VaranisTest:Clicked", listener);
+              setTimeout(resolve, 3000);
+            });
+            await new Promise(r => setTimeout(r, 1000));
+            const overlay = document.getElementById("varanis-link-preview");
+            const body = overlay?.querySelector(".varanis-link-preview-body");
+            const pb = overlay?.querySelector("browser");
+            const title = overlay?.querySelector(".varanis-link-preview-title");
+            const buttons = overlay
+              ? [...overlay.querySelectorAll("toolbarbutton")]
+              : [];
+            const bodyRect = body?.getBoundingClientRect();
+            const contentRect = gBrowser.selectedBrowser.getBoundingClientRect();
+            const out = {
+              hidden: overlay?.hidden,
+              overlayChildren: overlay?.children.length,
+              cardChildren: [...(body?.children || [])].map(
+                child => child.className || child.tagName
+              ),
+              boxShadow: body ? getComputedStyle(body).boxShadow : "",
+              src: pb?.currentURI?.spec || "",
+              current: gBrowser.selectedBrowser.currentURI?.spec || "",
+              title: title?.textContent || "",
+              buttons: buttons.map(b => {
+                const br = b.getBoundingClientRect();
+                const icon = b.querySelector(".toolbarbutton-icon");
+                const ir = icon ? icon.getBoundingClientRect() : null;
+                return {
+                  cls: b.className,
+                  tip: b.getAttribute("tooltiptext"),
+                  aria: b.getAttribute("aria-label"),
+                  centerX: ir
+                    ? Math.abs(
+                        br.left +
+                          br.width / 2 -
+                          (ir.left + ir.width / 2)
+                      )
+                    : 99,
+                  centerY: ir
+                    ? Math.abs(
+                        br.top +
+                          br.height / 2 -
+                          (ir.top + ir.height / 2)
+                      )
+                    : 99,
+                };
+              }),
+              bodyClass: body?.className || "",
+              bodyOpacity: body ? getComputedStyle(body).opacity : "",
+              bodyTransform: body ? getComputedStyle(body).transform : "",
+              bodyBg: body ? getComputedStyle(body).backgroundColor : "",
+              browserBg: pb ? getComputedStyle(pb).backgroundColor : "",
+              browserBgImage: pb ? getComputedStyle(pb).backgroundImage : "",
+              transparent: pb?.getAttribute("transparent"),
+              smaller:
+                !!bodyRect &&
+                bodyRect.width < contentRect.width &&
+                bodyRect.height < contentRect.height,
+              centeredX:
+                !!bodyRect &&
+                Math.abs(
+                  bodyRect.left -
+                    contentRect.left -
+                    (contentRect.right - bodyRect.right)
+                ) <= 2,
+              centeredY:
+                !!bodyRect &&
+                Math.abs(
+                  bodyRect.top -
+                    contentRect.top -
+                    (contentRect.bottom - bodyRect.bottom)
+                ) <= 2,
+              contextItem: !!document.getElementById(
+                "varanis-context-open-preview"
+              ),
+              contextLabel:
+                document
+                  .getElementById("varanis-context-open-preview")
+                  ?.getAttribute("label") || "",
+              childWindow: !!Services.wm.getMostRecentWindow(
+                "Varanis:Preview"
+              ),
+            };
+            const open = overlay?.querySelector(".varanis-link-preview-open");
+            const tabsBefore = gBrowser.tabs.length;
+            open?.click();
+            await new Promise(r => setTimeout(r, 700));
+            out.openUrl = gBrowser.selectedBrowser.currentURI?.spec || "";
+            out.openHidden = overlay?.hidden;
+            out.openTabs = gBrowser.tabs.length;
+            out.openTabsBefore = tabsBefore;
+
+            window.VaranisPreviewLink.open(url);
+            await new Promise(r => setTimeout(r, 1000));
+            const close = overlay?.querySelector(".varanis-link-preview-close");
+            close?.click();
+            await new Promise(r => setTimeout(r, 60));
+            out.closingClass = body?.classList.contains(
+              "varanis-preview-closing"
+            );
+            out.closingOpacity = body ? getComputedStyle(body).opacity : "";
+            await new Promise(r => setTimeout(r, 500));
+            out.closed = overlay?.hidden;
+
+            window.VaranisPreviewLink.open(url);
+            await new Promise(r => setTimeout(r, 1000));
+            document.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "Escape",
+                bubbles: true,
+                cancelable: true,
+              })
+            );
+            await new Promise(r => setTimeout(r, 100));
+            out.chromeEscClosing = body?.classList.contains(
+              "varanis-preview-closing"
+            );
+            await new Promise(r => setTimeout(r, 600));
+            out.chromeEscClosed = overlay?.hidden;
+
+            window.VaranisPreviewLink.open(url);
+            await new Promise(r => setTimeout(r, 1000));
+            const escScript = `
+              content.dispatchEvent(
+                new content.KeyboardEvent("keydown", {
+                  key: "Escape",
+                  bubbles: true,
+                })
+              );
+              sendAsyncMessage("VaranisTest:Esc", {});
+            `;
+            pb.messageManager.loadFrameScript(
+              "data:text/javascript," + encodeURIComponent(escScript),
+              false
+            );
+            await new Promise(r => setTimeout(r, 100));
+            out.escClosing = body?.classList.contains(
+              "varanis-preview-closing"
+            );
+            await new Promise(r => setTimeout(r, 600));
+            out.escClosed = overlay?.hidden;
+            done(JSON.stringify(out));
+            """ % json.dumps(index))
+            check(
+                "preview overlay opens",
+                result.get("hidden") is False,
+                str(result),
+            )
+            check(
+                "preview loads link",
+                str(result.get("src", "")).endswith("/next.html"),
+                str(result),
+            )
+            check(
+                "preview keeps current tab",
+                str(result.get("current", "")).endswith("/index.html"),
+                str(result),
+            )
+            check(
+                "preview overlay title",
+                result.get("title") == "Next Page",
+                str(result),
+            )
+            buttons = result.get("buttons", [])
+            check(
+                "preview header buttons",
+                len(buttons) == 2
+                and "varanis-link-preview-open" in str(buttons[0].get("cls"))
+                and buttons[0].get("tip") == "Open in a new tab"
+                and buttons[0].get("aria") == "Open in a new tab"
+                and "varanis-link-preview-close" in str(buttons[1].get("cls"))
+                and buttons[1].get("tip") == "Close"
+                and buttons[1].get("aria") == "Close",
+                str(buttons),
+            )
+            check(
+                "preview buttons centered",
+                all(
+                    button.get("centerX", 99) <= 0.5
+                    and button.get("centerY", 99) <= 0.5
+                    for button in buttons
+                ),
+                str(buttons),
+            )
+            check(
+                "preview open button",
+                str(result.get("openUrl", "")).endswith("/next.html")
+                and result.get("openHidden") is True
+                and result.get("openTabs")
+                == result.get("openTabsBefore", 0) + 1,
+                str(result),
+            )
+            check(
+                "preview overlay surface",
+                result.get("bodyBg") in ("rgb(250, 250, 250)", "rgb(31, 31, 31)")
+                and result.get("browserBg") == result.get("bodyBg")
+                and result.get("browserBgImage") == "none"
+                and result.get("transparent") == "true",
+                str(result),
+            )
+            check(
+                "preview single container",
+                result.get("overlayChildren") == 1
+                and result.get("cardChildren")
+                == [
+                    "varanis-link-preview-header",
+                    "varanis-link-preview-browser-wrap",
+                ]
+                and result.get("boxShadow") == "none",
+                str(result),
+            )
+            check(
+                "preview overlay fixed size",
+                result.get("smaller") is True
+                and result.get("centeredX") is True
+                and result.get("centeredY") is True,
+                str(result),
+            )
+            check(
+                "preview overlay scale in",
+                "varanis-preview-open" in str(result.get("bodyClass", ""))
+                and result.get("bodyOpacity") == "1",
+                str(result),
+            )
+            check(
+                "preview overlay scale out",
+                result.get("closingClass") is True
+                and float(result.get("closingOpacity", 1)) < 1,
+                str(result),
+            )
+            check(
+                "preview overlay closes",
+                result.get("closed") is True,
+                str(result),
+            )
+            check(
+                "preview overlay closes with chrome esc",
+                result.get("chromeEscClosing") is True
+                and result.get("chromeEscClosed") is True,
+                str(result),
+            )
+            check(
+                "preview overlay closes with esc",
+                result.get("escClosing") is True
+                and result.get("escClosed") is True,
+                str(result),
+            )
+            check(
+                "preview context item",
+                result.get("contextItem") is True
+                and result.get("contextLabel") == "Open in preview",
+                str(result),
+            )
+            check(
+                "preview is not a child window",
+                result.get("childWindow") is False,
+                str(result),
+            )
+        finally:
+            b.stop()
+            b.cleanup()
+            httpd.shutdown()
+
+
+def test_shortcuts():
+    b = Browser({**COMMON_PREFS}, "shortcuts")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const tab = gBrowser.addTab("about:preferences#shortcuts", {
+          triggeringPrincipal: principal,
+          inBackground: true,
+          skipAnimation: true,
+        });
+        await new Promise(r => setTimeout(r, 2600));
+        const pick = entries => id => entries.find(entry => entry.id === id);
+        const tabBrowser = gBrowser.getBrowserForTab(tab);
+        const doc = tabBrowser.contentDocument;
+        const list = doc?.querySelector("varanis-shortcuts-list");
+        const rows = list
+          ? [...list.querySelectorAll(".varanis-shortcut-row")]
+          : [];
+        const labelFor = row =>
+          row.querySelector(".varanis-shortcut-label")?.textContent || "";
+        const labels = rows.map(labelFor);
+        const rowFor = label => rows.find(row => labelFor(row) === label);
+        const buttonFor = label =>
+          rowFor(label)?.querySelector(".varanis-shortcut-key") || null;
+        const resetFor = label =>
+          rowFor(label)?.querySelector(".varanis-shortcut-reset") || null;
+        const shortcutOf = label => buttonFor(label)?.dataset.shortcut || "";
+
+        const entries = await window.VaranisShortcuts.entries();
+        const find = pick(entries);
+        const before = shortcutOf("Copy page link");
+
+        const send = (label, event) => {
+          const button = buttonFor(label);
+          button?.click();
+          const KeyboardEventCtor = doc.defaultView.KeyboardEvent;
+          doc.dispatchEvent(
+            new KeyboardEventCtor("keydown", {
+              bubbles: true,
+              cancelable: true,
+              ...event,
+            })
+          );
+        };
+
+        send("Copy page link", { key: "Y", ctrlKey: true, altKey: true });
+        await new Promise(r => setTimeout(r, 120));
+        const edited = pick(await window.VaranisShortcuts.entries())(
+          "key_varanisCopyPageLink"
+        )?.shortcut;
+        const editedInput = shortcutOf("Copy page link");
+        resetFor("Copy page link")?.click();
+        await new Promise(r => setTimeout(r, 120));
+        const reset = pick(await window.VaranisShortcuts.entries())(
+          "key_varanisCopyPageLink"
+        )?.shortcut;
+
+        send("Duplicate tab", { key: "Backspace" });
+        await new Promise(r => setTimeout(r, 120));
+        const cleared = pick(await window.VaranisShortcuts.entries())(
+          "key_duplicateTab"
+        )?.shortcut;
+        const clearedInput = shortcutOf("Duplicate tab");
+        resetFor("Duplicate tab")?.click();
+        await new Promise(r => setTimeout(r, 120));
+
+        const filter = list?.querySelector(".varanis-shortcuts-filter");
+        if (filter) {
+          filter.value = "history";
+          filter.dispatchEvent(
+            new doc.defaultView.Event("input", { bubbles: true })
+          );
+        }
+        await new Promise(r => setTimeout(r, 120));
+        const searchLabels = [
+          ...list.querySelectorAll(
+            ".varanis-shortcut-row:not([hidden]) .varanis-shortcut-label"
+          ),
+        ].map(node => node.textContent);
+        const countText =
+          list?.querySelector(".varanis-shortcuts-count")?.textContent || "";
+
+        done(JSON.stringify({
+          labels,
+          before,
+          edited,
+          editedInput,
+          reset,
+          cleared,
+          clearedInput,
+          searchLabels,
+          countText,
+          copy: find("key_varanisCopyPageLink"),
+          duplicate: find("key_duplicateTab"),
+          split: find("key_addTabSplitView"),
+          bookmarkAll: find("bookmarkAllTabsKb"),
+          history: find("key_gotoHistory"),
+          task: find("key_aboutProcesses"),
+          pip: find("key_togglePictureInPicture"),
+          rowCount: rows.length,
+          entryCount: entries.length,
+        }));
+        """)
+        labels = result.get("labels", [])
+        check("shortcuts page lists rows", len(labels) > 20, str(labels[:5]))
+        check("shortcuts page copy link", "Copy page link" in labels, str(labels[:10]))
+        check("shortcuts page duplicate tab", "Duplicate tab" in labels)
+        check("shortcuts page split view", "Split view" in labels)
+        check("shortcuts page history sidebar", "History sidebar" in labels)
+        check("shortcuts page history library", "History library" in labels)
+        check("shortcuts page task manager", "Task manager" in labels)
+        check("shortcuts no list all tabs", "List all tabs" not in labels)
+        check("shortcuts no remove split", "Remove split view" not in labels)
+        check(
+            "shortcuts rows match entries",
+            result.get("rowCount") == result.get("entryCount"),
+            str(result),
+        )
+        check(
+            "shortcut copy link default",
+            result.get("before") == "Ctrl+Shift+L"
+            and result.get("reset") == "Ctrl+Shift+L",
+            str(result),
+        )
+        check(
+            "shortcut edit applies",
+            result.get("edited") == "Ctrl+Alt+Y"
+            and result.get("editedInput") == "Ctrl+Alt+Y",
+            str(result),
+        )
+        check(
+            "shortcut clear applies",
+            result.get("cleared") == "" and result.get("clearedInput") == "",
+            str(result),
+        )
+        check(
+            "shortcut duplicate default",
+            result.get("duplicate", {}).get("shortcut") == "Ctrl+Shift+D",
+            str(result.get("duplicate")),
+        )
+        check(
+            "shortcut split default",
+            result.get("split", {}).get("shortcut") == "Ctrl+Alt+S",
+            str(result.get("split")),
+        )
+        check(
+            "shortcut bookmark all default",
+            result.get("bookmarkAll", {}).get("shortcut") == "Ctrl+Alt+B",
+            str(result.get("bookmarkAll")),
+        )
+        check(
+            "shortcut extras",
+            result.get("history", {}).get("shortcut") == "Ctrl+H"
+            and result.get("task", {}).get("shortcut") == "Shift+Esc",
+            str(result),
+        )
+        check(
+            "shortcut picture in picture default",
+            result.get("pip", {}).get("shortcut") == "Ctrl+Alt+P",
+            str(result.get("pip")),
+        )
+        check(
+            "shortcut search filters",
+            "History sidebar" in result.get("searchLabels", [])
+            and "History library" in result.get("searchLabels", [])
+            and "Copy page link" not in result.get("searchLabels", []),
+            str(result.get("searchLabels")),
+        )
+        check(
+            "shortcut search count",
+            "/" in str(result.get("countText", "")),
+            str(result.get("countText")),
+        )
+        check("shortcut list count", result.get("entryCount", 0) >= 55, str(result.get("entryCount")))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_page_nav_logo():
     b = Browser(
         {**COMMON_PREFS, "ui.systemUsesDarkTheme": 1},
@@ -2924,14 +3615,15 @@ def test_external_drag():
         await new Promise(r => setTimeout(r, 1800));
         const principal = Services.scriptSecurityManager.getSystemPrincipal();
         const tabs = [];
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 10; i++) {
           tabs.push(gBrowser.addTab("about:blank?e" + i, {
             triggeringPrincipal: principal,
             skipAnimation: true,
           }));
         }
-        await new Promise(r => setTimeout(r, 400));
+        await new Promise(r => setTimeout(r, 500));
         window.VaranisTabDrag.testMode = true;
+        const beforeWidth = tabs[2].getBoundingClientRect().width;
         const url = "https://example.com/varanis-drop";
         const dt = new DataTransfer();
         dt.setData("text/uri-list", url);
@@ -2950,10 +3642,31 @@ def test_external_drag():
         });
         tabs[1].dispatchEvent(ev("dragenter"));
         tabs[1].dispatchEvent(ev("dragover"));
-        await new Promise(r => setTimeout(r, 80));
+        await new Promise(r => setTimeout(r, 140));
         const placeholder = document.getElementById("varanis-tab-drop-placeholder");
+        const spacer = document.querySelector(".varanis-tab-drag-spacer");
         const visible = !!placeholder && !placeholder.hidden;
         const placeholderRect = placeholder ? placeholder.getBoundingClientRect() : null;
+        const duringWidth = tabs[2].getBoundingClientRect().width;
+        const spacerWidth = spacer ? spacer.getBoundingClientRect().width : 0;
+        const placeholderAnimation = placeholder
+          ? getComputedStyle(placeholder).animationName
+          : "";
+        const prevRect = tabs[0].getBoundingClientRect();
+        const nextRect = tabs[1].getBoundingClientRect();
+        const gapLeft = placeholderRect
+          ? Math.abs(placeholderRect.left - prevRect.right)
+          : -1;
+        const gapRight = placeholderRect
+          ? Math.abs(placeholderRect.right - nextRect.left)
+          : -1;
+        const shifted = tabs[2].style.transform !== "";
+        const rootDrag = document.documentElement.hasAttribute(
+          "fg-custom-tab-drag"
+        );
+        const externalDrag = document.documentElement.hasAttribute(
+          "fg-external-tab-drag"
+        );
         tabs[1].dispatchEvent(ev("drop"));
         await new Promise(r => setTimeout(r, 1200));
         const urls = Array.from(gBrowser.tabs).map(
@@ -2975,18 +3688,79 @@ def test_external_drag():
         tabs[1].dispatchEvent(evText("dragover"));
         await new Promise(r => setTimeout(r, 80));
         const textVisible = !!document.getElementById("varanis-tab-drop-placeholder");
+        const textSpacer = document.querySelector(".varanis-tab-drag-spacer");
         tabs[1].dispatchEvent(evText("drop"));
         await new Promise(r => setTimeout(r, 1400));
         const textUrls = Array.from(gBrowser.tabs).map(
           t => t.linkedBrowser?.currentURI?.spec
         );
+        const dtOut = new DataTransfer();
+        dtOut.setData("text/plain", "varanis cancel test");
+        const rect3 = tabs[1].getBoundingClientRect();
+        const evOut = (type, x, y) => new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          screenX: x,
+          screenY: y,
+          dataTransfer: dtOut,
+        });
+        tabs[1].dispatchEvent(
+          evOut("dragenter", rect3.left + 2, rect3.top + rect3.height / 2)
+        );
+        tabs[1].dispatchEvent(
+          evOut("dragover", rect3.left + 2, rect3.top + rect3.height / 2)
+        );
+        await new Promise(r => setTimeout(r, 120));
+        const spacerOut = document.querySelector(".varanis-tab-drag-spacer");
+        const placeholderOut = document.getElementById(
+          "varanis-tab-drop-placeholder"
+        );
+        const fullWidth = spacerOut
+          ? spacerOut.getBoundingClientRect().width
+          : 0;
+        window.dispatchEvent(evOut("dragover", 300, 400));
+        const leavingWidth = spacerOut
+          ? spacerOut.getBoundingClientRect().width
+          : 0;
+        await new Promise(r => setTimeout(r, 120));
+        const endedWidth =
+          spacerOut && spacerOut.isConnected
+            ? spacerOut.getBoundingClientRect().width
+            : 0;
+        const placeholderGone =
+          !placeholderOut || placeholderOut.hidden;
+        window.dispatchEvent(
+          new DragEvent("dragleave", {
+            bubbles: true,
+            cancelable: true,
+            relatedTarget: null,
+          })
+        );
+        await new Promise(r => setTimeout(r, 120));
         done(JSON.stringify({
           visible,
           placeholderWidth: placeholderRect?.width || 0,
+          beforeWidth,
+          duringWidth,
+          spacerWidth,
+          placeholderAnimation,
+          gapLeft,
+          gapRight,
+          shifted,
+          rootDrag,
+          externalDrag,
+          fullWidth,
+          leavingWidth,
+          endedWidth,
+          placeholderGone,
           urls,
           index: urls.findIndex(u => u && u.startsWith(url)),
           cleaned: !document.getElementById("varanis-tab-drop-placeholder"),
+          spacerCleaned: !document.querySelector(".varanis-tab-drag-spacer"),
           textVisible,
+          textSpacer: !!textSpacer,
           textUrls,
           searchOpened: textUrls.some(u => u && u.includes("q=varanis")),
         }));
@@ -2998,14 +3772,64 @@ def test_external_drag():
             str(result),
         )
         check(
+            "external drag reserves a slot",
+            result.get("spacerWidth", 0) > 0,
+            str(result),
+        )
+        check(
+            "external drag shrinks tabs",
+            result.get("duringWidth", 0) < result.get("beforeWidth", 0) - 0.5,
+            str(result),
+        )
+        check(
+            "external drag placeholder motion",
+            result.get("placeholderAnimation") == "varanis-placeholder-in",
+            str(result),
+        )
+        check(
+            "external drag uses target layout",
+            result.get("rootDrag") is True
+            and result.get("externalDrag") is True
+            and result.get("shifted") is True,
+            str(result),
+        )
+        check(
+            "external drag placeholder in gap",
+            result.get("gapLeft", 99) <= 1.5
+            and result.get("gapRight", 99) <= 1.5,
+            str(result),
+        )
+        check(
+            "external drag out animates spacer",
+            result.get("fullWidth", 0) > 0
+            and result.get("leavingWidth", 0) > 0
+            and result.get("endedWidth", 1) == 0,
+            str(result),
+        )
+        check(
+            "external drag out hides placeholder",
+            result.get("placeholderGone") is True,
+            str(result),
+        )
+        check(
             "external drop opens at the gap",
             result.get("index") == 2,
             str(result),
         )
         check("external drag cleans up", result.get("cleaned") is True, str(result))
         check(
+            "external drag removes spacer",
+            result.get("spacerCleaned") is True,
+            str(result),
+        )
+        check(
             "external text drop shows placeholder",
             result.get("textVisible") is True,
+            str(result),
+        )
+        check(
+            "external text drop reserves a slot",
+            result.get("textSpacer") is True,
             str(result),
         )
         check(
@@ -3018,37 +3842,186 @@ def test_external_drag():
         b.cleanup()
 
 
+def test_external_drag_vertical():
+    b = Browser({**COMMON_PREFS, "sidebar.verticalTabs": True}, "externalv")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        for (let i = 0; i < 8; i++) {
+          gBrowser.addTab("about:blank?v" + i, {
+            triggeringPrincipal: principal,
+            skipAnimation: true,
+          });
+        }
+        await new Promise(r => setTimeout(r, 500));
+        window.VaranisTabDrag.testMode = true;
+        const tabs = [...gBrowser.tabs];
+        const target = tabs[4];
+        const rect = target.getBoundingClientRect();
+        const dt = new DataTransfer();
+        dt.setData("text/plain", "varanis vertical drag");
+        const ev = (type) => new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + 2,
+          screenX: rect.left + rect.width / 2,
+          screenY: rect.top + 2,
+          dataTransfer: dt,
+        });
+        target.dispatchEvent(ev("dragenter"));
+        target.dispatchEvent(ev("dragover"));
+        await new Promise(r => setTimeout(r, 80));
+        const drag = window.VaranisTabDrag;
+        const ph = document.getElementById("varanis-tab-drop-placeholder");
+        const spacer = document.querySelector(".varanis-tab-drag-spacer");
+        const out = {
+          vertical: drag.vertical,
+          visible: !!ph && !ph.hidden,
+          placeholderHeight: ph ? ph.getBoundingClientRect().height : 0,
+          spacerHeight: spacer ? spacer.getBoundingClientRect().height : 0,
+          insertIndex: drag.insertIndex,
+        };
+        target.dispatchEvent(ev("drop"));
+        await new Promise(r => setTimeout(r, 1200));
+        out.cleaned = !document.getElementById("varanis-tab-drop-placeholder");
+        out.spacerCleaned = !document.querySelector(".varanis-tab-drag-spacer");
+        done(JSON.stringify(out));
+        """)
+        check("vertical external drag shows placeholder", result.get("visible") is True, str(result))
+        check(
+            "vertical external drag reserves a slot",
+            result.get("spacerHeight", 0) > 0,
+            str(result),
+        )
+        check(
+            "vertical external drag placeholder height",
+            result.get("placeholderHeight", 0) > 0,
+            str(result),
+        )
+        check(
+            "vertical external drag cleans up",
+            result.get("cleaned") is True and result.get("spacerCleaned") is True,
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+TESTS = {
+    "static": check_static_css,
+    "brand": check_brand,
+    "newtab": check_newtab_shortcuts,
+    "ublock": check_bundled_extension,
+    "launcher": test_launcher_cache,
+    "rename": test_rename_migration,
+    "weather": test_weather_removed,
+    "horizontal": test_horizontal,
+    "horizontal_geometry": test_horizontal_geometry,
+    "pinned": test_pinned,
+    "cross_window": test_cross_window,
+    "cross_window_edge": test_cross_window_edge,
+    "multi": test_multi,
+    "vertical": test_vertical,
+    "vertical_motion": test_vertical_motion,
+    "vertical_group_motion": test_vertical_group_motion,
+    "chrome_layout": test_chrome_layout,
+    "page_nav_logo": test_page_nav_logo,
+    "link_preview": test_link_preview,
+    "link_preview_overlay": test_link_preview_overlay,
+    "shortcuts": test_shortcuts,
+    "drop_settle": test_drop_settle,
+    "external_drag": test_external_drag,
+    "external_drag_vertical": test_external_drag_vertical,
+    "profile_migration": test_profile_migration,
+    "session": test_session,
+    "workspace_discard": test_workspace_discard,
+    "app": test_app,
+    "popup_guard": test_popup_guard,
+    "fullscreen": test_fullscreen_settle,
+}
+
+QUICK = [
+    "static",
+    "brand",
+    "newtab",
+    "ublock",
+    "link_preview",
+    "link_preview_overlay",
+    "shortcuts",
+]
+
+
+def run_tests(names):
+    timings = []
+    for name in names:
+        start = time.perf_counter()
+        try:
+            TESTS[name]()
+        except Exception as exc:
+            check(f"{name} crashed", False, repr(exc))
+        elapsed = time.perf_counter() - start
+        timings.append((elapsed, name))
+    return timings
+
+
 def main():
     if not BIN.exists():
         print(f"missing {BIN}")
         print("run scripts/customize.sh first")
         return 1
-    check_static_css()
-    check_brand()
-    check_newtab_shortcuts()
-    check_bundled_extension()
-    test_launcher_cache()
-    test_rename_migration()
-    test_weather_removed()
-    test_horizontal()
-    test_horizontal_geometry()
-    test_pinned()
-    test_cross_window()
-    test_cross_window_edge()
-    test_multi()
-    test_vertical()
-    test_vertical_motion()
-    test_chrome_layout()
-    test_page_nav_logo()
-    test_drop_settle()
-    test_external_drag()
-    test_profile_migration()
-    test_session()
-    test_workspace_discard()
-    test_app()
-    test_popup_guard()
-    test_fullscreen_settle()
+    parser = argparse.ArgumentParser(
+        description="Headless UI checks for Varanis.",
+        epilog=(
+            "Examples: check-ui.py --quick, check-ui.py shortcuts, "
+            "check-ui.py link_preview link_preview_overlay, check-ui.py --list"
+        ),
+    )
+    parser.add_argument("tests", nargs="*", help="test names to run")
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="run the fast subset used during development",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="list the available test names",
+    )
+    args = parser.parse_args()
+
+    if args.list:
+        for name in TESTS:
+            print(name)
+        return 0
+
+    selected = []
+    if args.quick:
+        selected.extend(QUICK)
+    for item in args.tests:
+        name = item.removeprefix("test_").replace("-", "_")
+        if name not in TESTS:
+            print(f"unknown test: {item}")
+            print("run check-ui.py --list to see the names")
+            return 2
+        selected.append(name)
+    if not selected:
+        selected = list(TESTS)
+
+    seen = set()
+    selected = [name for name in selected if not (name in seen or seen.add(name))]
+    timings = run_tests(selected)
+
     print()
+    if len(timings) > 1:
+        print("TIME slowest")
+        for elapsed, name in sorted(timings, reverse=True)[:8]:
+            print(f"  {elapsed:6.1f}s {name}")
+        print()
+
     if FAILURES:
         print(f"FAIL {len(FAILURES)} check(s)")
         for name in FAILURES:

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1
+
+- Added a link address hint on hover. The destination shows in a floating pill at the bottom left, with a short fade and reduced-motion support.
+- Added page link previews. Shift+Click a link or use Open in preview in the context menu to open a fixed, centered preview overlay with open-in-new-tab and close buttons. Esc closes it from the header or the page. The current tab stays in place. The card scales in and out and the loading surface uses the Varanis palette.
+- Unified tab, link and text drops on the tab bar. All three use the same target slot, placeholder and tab motion. Canceling a drag animates the spacer out instead of snapping the tabs wider.
+- Fixed vertical tab group animation so collapse and expand use the group transition.
+- Removed the Split view and New window drop buttons and their code.
+- Reworked Settings > Shortcuts. It lists only working shortcuts, adds search, keycaps, clear and conflict feedback, and stores changes per profile.
+- Removed the dead List all tabs shortcut and its stale menu reference.
+- Split view is one toggle on Ctrl+Alt+S.
+- Duplicate tab is on Ctrl+Shift+D. Bookmark all tabs moves to Ctrl+Alt+B.
+- Picture in picture is on Ctrl+Alt+P.
+- Updated the Firefox ESR base to 153.8.0.
+- Added a project Ruff config and fixed the Python diagnostics.
+- Added a fast check mode with selectable tests and a timing summary.
+- Added cache and tool state to .gitignore.
+
 ## 2.0
 
 - Renamed the browser to Varanis. The package is now `varanis`.

@@ -42,7 +42,12 @@ run starts the same. Anything after the flags goes to the browser.
 | `./scripts/package.sh deb rpm` | build only the named formats |
 | `./scripts/install.sh dist/varanis-<version>-linux-x86_64.tar.xz` | install the tarball to a prefix |
 | `./scripts/check-commit.sh` | git hygiene before a commit |
-| `./scripts/check-ui.py` | headless UI checks on the built browser |
+| `./scripts/check-fast.sh` | quick checks for a change, about 20 seconds |
+| `./scripts/check-ui.py` | full headless UI suite on the built browser |
+| `./scripts/check-ui.py --quick` | fast subset, same as `check-fast.sh` |
+| `./scripts/check-ui.py --list` | list the test names |
+| `./scripts/check-ui.py shortcuts` | run one named test |
+| `./scripts/check-ui.py link_preview link_preview_overlay` | run several tests |
 
 Formats: `tarball`, `deb`, `rpm`, `arch`, `appimage`.
 
@@ -52,6 +57,11 @@ vendor, homepage, summary and license. Format scripts use the shared values.
 `package.sh` requires a clean committed tree and a `CHANGELOG.md` entry for the
 current version. It replaces `dist/` only when the previous version is already
 archived in `TTP-pkgs/pkgs/varanis/<version>/`.
+
+`check-ui.py` starts one browser profile per test. The full suite is about
+three minutes. Use `check-fast.sh` during a change, then run the full suite
+before a commit. `--list` shows the test names, and names after the command
+run only those tests. The script prints the slowest tests at the end.
 
 ## Requirements
 
@@ -321,6 +331,51 @@ most. The switcher is static markup in `browser.xhtml` and is moved between
 menu width is the live button width, set from `popupshowing`. The current row
 is marked with a check, not accent text, so the label keeps normal contrast
 on the menu surface.
+
+## Tab drag
+
+`VARANIS_TABDRAG_JS` in `browser-sidebar.js` owns the drag image, placeholder,
+target slot and window drop. Local moves reuse the source tab slot. A tab from
+another window and an external link or text drop both use `startTarget` with
+one target state machine: `ensureTargetSpacer`, `buildGeometry`,
+`applyLayout` and `showPlaceholderAt`. External drags set `external = true`
+only to choose the drop handler and skip the source drag image and page shield.
+
+The spacer is an invisible flex child at the end of the arrow scrollbox. It
+reserves the destination slot, so the existing tabs shrink. Its size is set in
+the same pass as the geometry, so the placeholder and the gap use one width.
+The in layout stays instant so the three-pass measurement converges. On leave
+or cancel, `cancelDrag` adds `fg-spacer-out`, sets the spacer to zero and
+fades the placeholder over 80ms before cleanup. The tab transforms use the
+same 80ms token.
+
+## Link previews
+
+`ClickHandlerParent` checks Shift+Click before the stock new-window path and
+calls `window.VaranisPreviewLink.open()`. The API lives in `SB_BOOTSTRAP_JS`.
+A plain click still navigates the current tab, and Ctrl+Click still opens a
+new tab.
+
+The preview is a single overlay `vbox` appended to `gBrowser.tabbox`, with one
+card, a header and one content `browser`. The card is fixed, centered and 80%
+of the content area, at most 1100x800. The header has the page title, an
+open-in-new-tab button and a close button. The card scales from 0.97 to 1 on
+open and back on close over 140ms. Reduced motion skips the scale.
+
+The context menu item `varanis-context-open-preview` uses
+`gContextMenu.linkURL || gContextMenu.mediaURL` and stays hidden when neither
+is present, so it covers links, linked images and media without appearing on
+plain text. The open button uses the current preview URI and opens a new tab.
+
+The browser is transparent and the card, wrapper and browser paint `--fg-bg`,
+so the loading surface is Varanis in normal and private windows. The browser is
+not a tab, so the current tab keeps its page, history and scroll. Esc is
+handled by a chrome keydown listener and by a content frame script with a
+per-preview token. The frame script is loaded on the current message manager
+and refreshed while the overlay is open, so it survives navigation and
+reopening. `LinkHandlerParent` ignores favicon messages for browsers with no
+tab. The title is polled while the page loads. The overlay CSS is
+`LINK_PREVIEW_CSS` in `browser-shared.css`.
 
 ## Changing prefs
 

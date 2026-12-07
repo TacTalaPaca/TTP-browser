@@ -62,6 +62,8 @@ sources/             upstream tarball, ignored
 ```
 
 - Run `./scripts/check-commit.sh` before every commit.
+- Use `./scripts/check-fast.sh` during a change. Run `./scripts/check-ui.py` before a commit.
+- `./scripts/check-ui.py --list` shows test names. Pass names to run only those tests.
 - Check Python syntax with `python3 -m py_compile` on changed scripts.
 - Validate metadata with `desktop-file-validate` and `appstreamcli`.
 - Keep the AppImage tool pinned in `packaging/appimage/appimagetool.sha256`.

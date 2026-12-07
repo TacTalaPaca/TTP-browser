@@ -30,6 +30,17 @@
     <keyword>Firefox</keyword>
   </keywords>
   <releases>
+    <release version="2.1" date="2026-12-04">
+      <description>
+        <p>Adds a link address hint on hover and a fixed, centered preview overlay on Shift+Click or the context menu. The preview has open-in-new-tab and close buttons, closes with Esc, scales in and out, and follows the Varanis palette.</p>
+        <p>Fixes vertical tab group collapse and expand animation.</p>
+        <p>Removes the Split view and New window drop buttons.</p>
+        <p>Reworks the Shortcuts page with search, keycaps, clearing and conflict feedback.</p>
+        <p>Removes the dead List all tabs shortcut. Split view is one toggle.</p>
+        <p>Moves Duplicate tab to Ctrl+Shift+D, Bookmark all tabs to Ctrl+Alt+B and Picture in picture to Ctrl+Alt+P.</p>
+        <p>Updates the Firefox ESR base to 153.8.0.</p>
+      </description>
+    </release>
     <release version="2.0" date="2026-12-02">
       <description>
         <p>Renames the browser to Varanis. The package is now varanis.</p>
