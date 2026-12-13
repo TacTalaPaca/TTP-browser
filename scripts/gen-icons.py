@@ -18,6 +18,8 @@ def render(tool, svg, size, out):
 
 
 def main():
+    if len(sys.argv) < 2:
+        raise SystemExit(f"Usage: {Path(sys.argv[0]).name} ROOT")
     root = Path(sys.argv[1])
     icons = root / "assets" / "icons"
     full = icons / "varanis-logo.svg"
@@ -41,4 +43,5 @@ def main():
     print("icons: rendered window icons and in-app logos")
 
 
-main()
+if __name__ == "__main__":
+    main()

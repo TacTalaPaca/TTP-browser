@@ -15,12 +15,16 @@ def require_paths():
 
 
 def extract(jar, work, label="theme"):
+    if not shutil.which("unzip"):
+        raise SystemExit(f"{label}: unzip is required to read {jar.name}")
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    # unzip warns on the omni layout. Files still extract.
+    # unzip warns on the omni layout and can exit nonzero for warnings.
+    # Verify the result instead of trusting the exit code.
     subprocess.run(["unzip", "-q", "-o", str(jar), "-d", str(work)])
-    if not (work / "chrome").exists():
+    files = sum(1 for path in work.rglob("*") if path.is_file())
+    if files < 100 or not (work / "chrome").exists():
         raise SystemExit(f"{label}: extract failed for {jar.name}")
 
 

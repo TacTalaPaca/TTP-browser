@@ -78,6 +78,7 @@ run only those tests. The script prints the slowest tests at the end.
 | `makepkg`, `fakeroot` | Arch package |
 | `bsdtar`, `zstd` | Arch package tools |
 | `desktop-file-validate`, `appstreamcli` | package metadata checks |
+| `ruff` | Python lint in `check-fast.sh`, skipped with a warning when absent |
 | `sh` | every shell script |
 
 ```sh
@@ -216,14 +217,30 @@ appended to the file that wins the cascade for the thing being styled.
 | `WIDGET_CSS` | toolkit text and select element styles |
 | `NEWTAB_CSS` | both newtab stylesheets, one target list |
 | `TAB_CSS` | `tab.tokens.css` |
+| `TAB_GROUP_CSS` | `tabs.css` |
+| `CONTENT_AREA_CSS` | `content-area.css` |
 | `SB_CHROME_CSS` | `sidebar.css` |
 | `SB_MAIN_CSS` | `sidebar-main.css` |
 | `SB_BOOTSTRAP_JS` | `browser-sidebar.js` |
 | `SB_ANIM_JS` | `browser-sidebar.js` |
 | `SB_WEBPANELS_JS` | `browser-sidebar.js` |
 | `SB_WORKSPACES_JS` | `browser-sidebar.js` |
+| `SB_BOOKMARKS_JS` | `browser-sidebar.js` |
 | `SIDEBAR_PAGE_CSS` | `sidebar/sidebar.css` |
 | `MEGALIST_CSS` | `megalist/megalist.css` |
+| `LINK_PREVIEW_CSS` | `browser-shared.css` |
+| `FINDBAR_CSS` | `browser-shared.css` |
+| `URLBAR_CSS` | `browser-shared.css` |
+| `CLEAN_UI_CSS` | `browser-shared.css`, `preferences.css` |
+| `COMPACT_APP_CSS` | `browser-shared.css` |
+| `BOOKMARK_*_CSS` | `browser-shared.css`, places stylesheets |
+| `VARANIS_SHORTCUTS_CSS` | `preferences.css` |
+| `VARANIS_APP_JS` | `browser.js` |
+| `VARANIS_TABDRAG_JS` | `browser.js` |
+| `PAGE_NAV_LOGO_CSS` | `moz-page-nav.css` in the root jar |
+
+The append lists in the two `patch_jar()` calls at the end of
+`patch-omni-theme.py` are the full source. This table groups the main blocks.
 
 `NEWTAB_CSS` is the five newtab blocks concatenated once. `SB_BOOTSTRAP_JS`
 runs before `SB_ANIM_JS` in the same file. The bootstrap reads the
@@ -504,6 +521,44 @@ const t0 = performance.now();
   }
 })();
 ```
+
+## Performance
+
+Auto-collapse animates the tabs panel width. Collapsed tab, group and
+split-view rules use container queries on the panel. Do not change this
+mechanism without profiler evidence on a real display. A clip-path reveal
+prototype changed the resize behavior and broke opposite-side layout.
+It was reverted.
+
+Kept optimizations are behavior-identical: reveal early return, cached
+motion duration for positive values, navbar metrics written only on
+change, pinned column lookup by sibling walk, the link preview title
+timer stopping once a title exists, the pointer handler installed only
+in auto-hide mode, shortcut defaults captured only for listed keys with
+no-op binding writes skipped, and the preview Esc watch stopping after
+install and reinstalling on page show. Workspace scans and the tab
+select reconcile stay as they were. Their incremental versions were
+reverted with the clip redesign.
+
+Loading progress uses AccentColor. The tab throbber is not inverted in
+dark mode. Search mode chips use the fg surface tokens in both schemes.
+
+The tabs width token is re-read on load. The first read can run before
+the token stylesheet resolves and leave a NaN width, which broke the
+auto-hide pointer collapse path.
+
+Omni jars stay deflated. Stored jars measured neutral to slower under
+load and add about 63MB installed. Headless startup to session ready
+measured about 1.4s to 1.7s across builds. Stock preference experiments
+(process counts, pinned restore on demand, hover previews, urlbar
+providers) were not shipped.
+
+The new tab pattern anchors at the top left corner. Center anchoring
+resampled the repeating pattern at fractional widths during sidebar
+animations and made the background swim while resizing.
+
+Measure frame pacing with the probing block below on a real display.
+Headless frame times do not represent paint or vsync cost.
 
 ## Upgrading the ESR
 

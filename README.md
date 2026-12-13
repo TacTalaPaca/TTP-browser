@@ -100,7 +100,7 @@ changes are overlays on the unpacked tarball, applied by
 - Ships its own `.desktop` entry and launcher. Default profile is
   `$HOME/.varanis`. The launcher never deletes profiles.
 - `varanis.version` records the Varanis release. `varanis.build` records the
-  base ESR (`153.8.0esr`).
+  base ESR from `ESR_VERSION`.
 
 ### Sidebar
 

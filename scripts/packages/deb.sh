@@ -1,6 +1,5 @@
 #!/bin/sh
-# Debian package. Uses the shared staging tree, adds DEBIAN metadata, builds,
-# then removes the metadata so the other formats see a clean tree.
+# Debian package from the shared staging tree.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/scripts/packages/common.sh"
@@ -21,7 +20,7 @@ sed -e "s/@VERSION@/$VERSION/" \
   printf 'varanis (%s-%s) unstable; urgency=medium\n\n' \
     "$VERSION" "$REVISION"
   changelog_bullets | sed 's/^/  * /'
-  printf '\n -- %s  %s\n' "$MAINTAINER" "$(LC_ALL=C date -R)"
+  printf '\n -- %s  %s\n' "$MAINTAINER" "$(LC_ALL=C date -d "@$(release_epoch)" -R)"
 } | gzip -9n > "$stage/usr/share/doc/varanis/changelog.Debian.gz"
 cp "$ROOT/packaging/deb/postinst" "$stage/DEBIAN/postinst"
 cp "$ROOT/packaging/deb/postrm" "$stage/DEBIAN/postrm"

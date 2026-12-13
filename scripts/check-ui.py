@@ -21,7 +21,6 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "build" / "firefox" / "firefox"
 HOST = "127.0.0.1"
-PORT = 2828
 TAB = "application/x-moz-tabbrowser-tab"
 UBLOCK_VERSION = "1.77.4"
 
@@ -72,6 +71,9 @@ def check_static_css():
         tabs = bundle.read(
             "chrome/browser/skin/classic/browser/tabbrowser/tabs.css"
         ).decode()
+        tab_tokens = bundle.read(
+            "chrome/browser/skin/classic/browser/tabbrowser/tab.tokens.css"
+        ).decode()
         sidebar_css = bundle.read(
             "chrome/browser/skin/classic/browser/sidebar.css"
         ).decode()
@@ -90,6 +92,22 @@ def check_static_css():
         "css favicon inverts in dark",
         'image="chrome://branding/content/favicon.svg"' in tabs
         and "filter: invert(1)" in tabs,
+    )
+    check(
+        "css throbber not inverted",
+        'favicon.svg"] .tab-throbber' not in tabs,
+    )
+    check(
+        "css tab loading accent",
+        "--tab-loading-fill: AccentColor" in tab_tokens
+        and "#TabsToolbar[brighttext] .tab-throbber[progress]:not([selected])::before" in tabs
+        and "fill: AccentColor" in tabs,
+    )
+    check(
+        "css search chip theme surface",
+        "#urlbar-search-mode-indicator" in css
+        and "background-color: var(--fg-bg-3)" in css
+        and "--button-background-color: var(--fg-bg-3)" in css,
     )
     check(
         "css no tab drop zones",
@@ -117,7 +135,7 @@ def check_static_css():
     check(
         "link preview styled",
         "#statuspanel-label" in content_area
-        and "border-radius: 8px" in content_area
+        and "border-radius: var(--border-radius-medium)" in content_area
         and "translateY(4px)" in content_area
         and "prefers-reduced-motion" in content_area,
     )
@@ -151,6 +169,37 @@ def check_static_css():
         and "varanis-tab-drop-window" not in browser_ftl,
     )
     check(
+        "css findbar top bar",
+        ".browserContainer > findbar" in css
+        and "border-bottom: 1px solid var(--chrome-content-separator-color)" in css
+        and "margin-top: calc(-1 * (28px + 12px + 1px))" in css
+        and 'findbar [anonid="findbar-textbox-wrapper"]' in css
+        and "mask-image: url(\"chrome://global/skin/icons/search-glass.svg\")" in css
+        and "order: 2" in css,
+    )
+    check(
+        "css urlbar text stable",
+        "#urlbar[persistsearchterms]" in css
+        and "margin-inline-end: 0 !important" in css
+        and "var(--urlbar-input-gap)" in css,
+    )
+    menu_start = sidebar_css.find("#varanis-workspace-menu {")
+    menu_block = (
+        sidebar_css[menu_start : sidebar_css.find("}", menu_start)]
+        if menu_start >= 0
+        else ""
+    )
+    check(
+        "css workspace menu design",
+        "--panel-padding: 4px" in menu_block
+        and "--panel-background-color: var(--fg-bg)" in menu_block
+        and "--panel-border-color: var(--fg-border)" in menu_block
+        and "--panel-width" in menu_block
+        and "--menuitem-border-radius: 6px" in menu_block
+        and "#varanis-workspace-menu > menuitem[_moz-menuactive]:not([disabled])" in sidebar_css,
+        menu_block[:120],
+    )
+    check(
         "css placeholder glides",
         "left var(--fg-tab-drag-motion)" in tabs
         and "top var(--fg-tab-drag-motion)" in tabs,
@@ -177,7 +226,8 @@ def check_static_css():
         "css page nav logo",
         "about-logo-accent.svg" in page_nav
         and "fill: AccentColor" in page_nav
-        and "fill: #ffffff" in page_nav,
+        and "fill: #000000" not in page_nav
+        and "fill: #ffffff" not in page_nav,
     )
     check(
         "css taskbar app hides tabs sensor",
@@ -219,13 +269,13 @@ def check_static_css():
     for index, text in enumerate(newtab):
         check(
             f"newtab {index} logo accent",
-            "fill: #000000" in text and "fill: AccentColor" in text,
+            "fill: AccentColor" in text and "fill: #000000" not in text,
         )
         check(
             f"newtab {index} dark logo",
             ".darkWallpaper .logo-and-wordmark .logo" in text
-            and "fill: #ffffff" in text
-            and "fill: AccentColor" in text,
+            and "fill: AccentColor" in text
+            and "fill: #ffffff" not in text
         )
         check(
             f"newtab {index} accent logo",
@@ -262,8 +312,8 @@ def check_static_css():
     check(
         "about dialog accent logo",
         "about-logo-accent.svg" in about_dialog
-        and "fill: #ffffff" in about_dialog
-        and "fill: AccentColor" in about_dialog,
+        and "fill: AccentColor" in about_dialog
+        and "fill: #ffffff" not in about_dialog,
     )
     check(
         "profile selector dark logo",
@@ -272,8 +322,8 @@ def check_static_css():
     check(
         "private page accent logo",
         "about-logo-accent.svg" in private_page
-        and "fill: #ffffff" in private_page
-        and "fill: AccentColor" in private_page,
+        and "fill: AccentColor" in private_page
+        and "fill: #ffffff" not in private_page,
     )
     check(
         "about logo is vector",
@@ -331,13 +381,22 @@ def check_brand():
             and "Icon=varanis" in text
             and "StartupWMClass=Varanis" in text,
         )
+    readme = ROOT / "README.md"
+    esr_version = (ROOT / "ESR_VERSION").read_text().strip()
+    if readme.exists():
+        check(
+            "readme esr not hardcoded",
+            esr_version not in readme.read_text(),
+            esr_version,
+        )
     metainfo = ROOT / "packaging" / "common" / "org.varanis.Varanis.metainfo.xml"
     if metainfo.exists():
         text = metainfo.read_text()
+        version = (ROOT / "VERSION").read_text().strip()
         check(
             "brand metainfo",
             "<id>org.varanis.Varanis</id>" in text
-            and '<release version="2.0"' in text
+            and f'<release version="{version}"' in text
             and "varanis.desktop" in text,
         )
     check(
@@ -436,11 +495,17 @@ def check_bundled_extension():
     )
 
 
-def wait_port(timeout=40):
+def free_port():
+    with socket.socket() as sock:
+        sock.bind((HOST, 0))
+        return sock.getsockname()[1]
+
+
+def wait_port(port, timeout=40):
     end = time.time() + timeout
     while time.time() < end:
         try:
-            socket.create_connection((HOST, PORT), 1).close()
+            socket.create_connection((HOST, port), 1).close()
             return True
         except OSError:
             time.sleep(0.25)
@@ -448,8 +513,8 @@ def wait_port(timeout=40):
 
 
 class Marionette:
-    def __init__(self):
-        self.sock = socket.create_connection((HOST, PORT), 20)
+    def __init__(self, port):
+        self.sock = socket.create_connection((HOST, port), 20)
         self.sock.settimeout(90)
         self.seq = 0
 
@@ -530,6 +595,7 @@ class Browser:
         self.profile.mkdir()
         self.home.mkdir()
         self.log = self.temp / "browser.log"
+        self.port = free_port()
         with open(self.profile / "user.js", "w") as handle:
             for name, value in prefs.items():
                 if isinstance(value, bool):
@@ -540,48 +606,68 @@ class Browser:
                     handle.write(f"user_pref({json.dumps(name)}, {value});\n")
                 else:
                     handle.write(f"user_pref({json.dumps(name)}, {json.dumps(value)});\n")
+            handle.write(f'user_pref("marionette.port", {self.port});\n')
         self.proc = None
         self.m = None
+
+    def log_tail(self, count=3):
+        if not self.log.exists():
+            return ""
+        lines = self.log.read_text(errors="replace").splitlines()
+        return " | ".join(lines[-count:])
 
     def start(self):
         env = dict(os.environ)
         env["HOME"] = str(self.home)
         env["MOZ_HEADLESS"] = "1"
-        log = open(self.log, "ab")
-        self.proc = subprocess.Popen(
-            [
-                str(BIN),
-                "--no-remote",
-                "--profile",
-                str(self.profile),
-                "--marionette",
-                "--remote-allow-system-access",
-                "--new-instance",
-            ],
-            env=env,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
-        if not wait_port():
-            raise RuntimeError(f"{self.tag}: marionette did not start")
-        self.m = Marionette()
-        self.m.init()
+        port = self.port
+        with open(self.log, "ab") as log:
+            self.proc = subprocess.Popen(
+                [
+                    str(BIN),
+                    "--no-remote",
+                    "--profile",
+                    str(self.profile),
+                    "--marionette",
+                    "--remote-allow-system-access",
+                    "--new-instance",
+                ],
+                env=env,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        if not wait_port(port):
+            raise RuntimeError(
+                f"{self.tag}: marionette did not start: {self.log_tail()}"
+            )
+        try:
+            self.m = Marionette(port)
+            self.m.init()
+        except Exception as exc:
+            raise RuntimeError(
+                f"{self.tag}: marionette session failed: {exc}: {self.log_tail()}"
+            ) from exc
         return self.m
 
     def stop(self):
-        if self.m:
-            try:
-                self.m.js("Services.startup.quit(Ci.nsIAppStartup.eForceQuit); done('bye');", 10000)
-            except Exception:
-                pass
-            self.m.close()
-        if self.proc:
-            try:
-                self.proc.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait(timeout=10)
-        self.scan_log()
+        try:
+            if self.m:
+                try:
+                    self.m.js("Services.startup.quit(Ci.nsIAppStartup.eForceQuit); done('bye');", 10000)
+                except Exception:
+                    pass
+                self.m.close()
+            if self.proc:
+                try:
+                    self.proc.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    try:
+                        self.proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
+        finally:
+            self.scan_log()
 
     def scan_log(self):
         if not self.log.exists():
@@ -609,6 +695,18 @@ class Browser:
 
     def cleanup(self):
         shutil.rmtree(self.temp, ignore_errors=True)
+
+
+def wait_for(m, predicate, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        result = m.value(
+            "done(JSON.stringify({ready: !!(" + predicate + ")}));"
+        )
+        if isinstance(result, dict) and result.get("ready"):
+            return True
+        time.sleep(0.15)
+    raise RuntimeError(f"wait_for timed out: {predicate[:80]}")
 
 
 COMMON_PREFS = {
@@ -2419,6 +2517,174 @@ def test_chrome_layout():
         b.cleanup()
 
 
+def test_findbar():
+    b = Browser(COMMON_PREFS, "findbar")
+    try:
+        m = b.start()
+        wait_for(m, "window.gBrowser && window.gFindBarPromise")
+        result = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const body = '<!doctype html><title>Find</title>' +
+          '<p>hello world. hello again. hello there.</p>' +
+          '<p>end hello</p>';
+        const tab = gBrowser.addTab(
+          'data:text/html;charset=utf-8,' + encodeURIComponent(body),
+          { triggeringPrincipal: principal, skipAnimation: true }
+        );
+        gBrowser.selectedTab = tab;
+        await new Promise(r => setTimeout(r, 400));
+        const findbar = await gFindBarPromise;
+        findbar.open();
+        const field = findbar.querySelector('.findbar-textbox');
+        field.value = 'hello';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise(r => setTimeout(r, 400));
+
+        const rect = findbar.getBoundingClientRect();
+        const parent = findbar.parentNode.getBoundingClientRect();
+        const browser = gBrowser.selectedBrowser.getBoundingClientRect();
+        const container = findbar.querySelector('.findbar-container');
+        const containerRect = container.getBoundingClientRect();
+        const wrapper = findbar.querySelector(
+          '[anonid="findbar-textbox-wrapper"]'
+        );
+        const wrapperRect = wrapper.getBoundingClientRect();
+        const wrapperBefore = getComputedStyle(wrapper, '::before');
+        const input = findbar.querySelector('.findbar-textbox');
+        const inputRect = input.getBoundingClientRect();
+        const status =
+          findbar.querySelector('.found-matches:not([hidden])') ||
+          findbar.querySelector('.findbar-find-status:not([hidden])');
+        const statusRect = status.getBoundingClientRect();
+        const checkbox = findbar.querySelector('checkbox');
+        const checkboxRect = checkbox.getBoundingClientRect();
+        const prev = findbar.querySelector('.findbar-find-previous');
+        const prevRect = prev.getBoundingClientRect();
+        const next = findbar.querySelector('.findbar-find-next');
+        const nextRect = next.getBoundingClientRect();
+        const close = findbar.querySelector('.findbar-closebutton');
+        const closeRect = close.getBoundingClientRect();
+        const fbStyle = getComputedStyle(findbar);
+        const center = rect => rect.top + rect.height / 2;
+        const rowCenter = center(containerRect);
+        const find = {
+          position: fbStyle.position,
+          top: rect.top - parent.top,
+          leftGap: rect.left - parent.left,
+          rightGap: parent.right - rect.right,
+          width: rect.width,
+          parentWidth: parent.width,
+          browserTop: browser.top - rect.bottom,
+          borderTop: fbStyle.borderTopWidth,
+          borderBottom: fbStyle.borderBottomWidth,
+          background: fbStyle.backgroundColor,
+          containerHeight: containerRect.height,
+          wrapperWidth: wrapperRect.width,
+          wrapperHeight: wrapperRect.height,
+          wrapperRadius: getComputedStyle(wrapper).borderRadius,
+          wrapperMask: wrapperBefore.maskImage,
+          wrapperAlign: getComputedStyle(wrapper).alignItems,
+          inputLeft: inputRect.left,
+          statusLeft: statusRect.left,
+          prevHeight: prevRect.height,
+          nextHeight: nextRect.height,
+          checkboxLeft: checkboxRect.left,
+          statusValue: status.value || status.textContent,
+          closeRight: rect.right - closeRect.right,
+          closeCenter: Math.abs(
+            closeRect.top + closeRect.height / 2 -
+              (rect.top + rect.height / 2)
+          ),
+          rowAligned: [
+            center(inputRect),
+            center(statusRect),
+            center(checkboxRect),
+            center(prevRect),
+            center(nextRect),
+            center(closeRect),
+          ].every(value => Math.abs(value - rowCenter) <= 0.5),
+        };
+
+        const command = document.getElementById("cmd_find");
+        command.doCommand();
+        await new Promise(r => setTimeout(r, 300));
+        const toggledClosed = findbar.hidden;
+        command.doCommand();
+        await new Promise(r => setTimeout(r, 300));
+        const toggledOpen = !findbar.hidden;
+
+        findbar.close();
+        await new Promise(r => setTimeout(r, 250));
+        const urlbar = gURLBar;
+        urlbar.focus();
+        urlbar.value = 'tactalapaca';
+        urlbar.setPageProxyState('invalid');
+        await new Promise(r => setTimeout(r, 80));
+        const urlbarInput = document.querySelector('#urlbar-input');
+        const base = urlbarInput.getBoundingClientRect().x;
+        urlbar.setAttribute('persistsearchterms', 'true');
+        await new Promise(r => setTimeout(r, 80));
+        const after = urlbarInput.getBoundingClientRect().x;
+        const identityGap = getComputedStyle(
+          document.querySelector('#identity-box')
+        ).marginInlineEnd;
+        done(JSON.stringify({ find, base, after, identityGap, toggledClosed, toggledOpen }));
+        """)
+        find = result.get("find") or {}
+        check(
+            "findbar bar at top",
+            find.get("position") == "static"
+            and 0 <= find.get("top", -1) <= 2
+            and find.get("leftGap", 99) <= 2
+            and find.get("rightGap", 99) <= 2
+            and abs(
+                find.get("width", 0) - (find.get("parentWidth", 0) - 2)
+            ) <= 1
+            and find.get("borderTop") == "0px"
+            and find.get("borderBottom") == "1px"
+            and abs(find.get("browserTop", 99)) <= 1,
+            str(find),
+        )
+        check(
+            "findbar keeps stock row",
+            find.get("background") not in (None, "", "rgba(0, 0, 0, 0)")
+            and find.get("containerHeight") == 28
+            and 325 <= find.get("wrapperWidth", 0) <= 345
+            and find.get("wrapperHeight") == 25
+            and find.get("wrapperRadius") == "8px"
+            and find.get("wrapperAlign") == "center"
+            and find.get("prevHeight") == 20
+            and find.get("nextHeight") == 20
+            and "search-glass.svg" in str(find.get("wrapperMask", "")),
+            str(find),
+        )
+        check(
+            "findbar inner order",
+            find.get("inputLeft", 0) < find.get("statusLeft", 0)
+            < find.get("checkboxLeft", 0)
+            and "of" in str(find.get("statusValue", ""))
+            and find.get("closeRight", 99) <= 8
+            and find.get("closeCenter", 99) <= 2
+            and find.get("rowAligned") is True,
+            str(find),
+        )
+        check(
+            "findbar shortcut toggles",
+            result.get("toggledClosed") is True
+            and result.get("toggledOpen") is True,
+            str(result),
+        )
+        check(
+            "urlbar text stays still",
+            abs(result.get("after", 0) - result.get("base", 0)) <= 0.5
+            and result.get("identityGap") == "0px",
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_profile_migration():
     b = Browser(COMMON_PREFS, "migration")
     try:
@@ -3929,6 +4195,7 @@ TESTS = {
     "vertical_motion": test_vertical_motion,
     "vertical_group_motion": test_vertical_group_motion,
     "chrome_layout": test_chrome_layout,
+    "findbar": test_findbar,
     "page_nav_logo": test_page_nav_logo,
     "link_preview": test_link_preview,
     "link_preview_overlay": test_link_preview_overlay,
@@ -3949,6 +4216,7 @@ QUICK = [
     "brand",
     "newtab",
     "ublock",
+    "findbar",
     "link_preview",
     "link_preview_overlay",
     "shortcuts",

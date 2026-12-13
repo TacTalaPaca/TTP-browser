@@ -1,6 +1,5 @@
 #!/bin/sh
-# Build every package format into dist/. Pass format names to
-# build a subset: tarball, deb, rpm, arch, appimage.
+# Build package formats into dist/, or only the named subset.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/packages/common.sh"
@@ -27,14 +26,23 @@ fi
 old_name=""
 old=""
 if [ -d "$ROOT/dist" ]; then
-  for file in "$ROOT"/dist/*_*_amd64.deb; do
+  for file in "$ROOT"/dist/varanis_* "$ROOT"/dist/varanis-* "$ROOT"/dist/Varanis-*; do
     [ -e "$file" ] || continue
     base=$(basename "$file")
-    name=${base%%_*}
-    rest=${base#*_}
-    version=${rest%%_*}
-    old_name=$name
+    case "$base" in
+      varanis_*_amd64.deb)
+        rest=${base#*_}
+        version=${rest%%_*}
+        ;;
+      varanis-*.rpm|varanis-*.pkg.tar.zst|varanis-*-linux-x86_64.tar.xz|Varanis-*.AppImage)
+        rest=${base#*-}
+        version=${rest%%-*}
+        ;;
+      *) continue ;;
+    esac
+    old_name=varanis
     old=$version
+    break
   done
 fi
 if [ -n "$old" ] && { [ "$old_name" != "varanis" ] || [ "$old" != "$VERSION" ]; }; then

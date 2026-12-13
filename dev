@@ -47,6 +47,10 @@ fi
 
 [ -x "$LAUNCHER" ] || { echo "dev: run scripts/customize.sh first"; exit 1; }
 
+case "$PROFILE" in
+  ""|"/"|"$HOME")
+    echo "dev: refusing profile: $PROFILE" >&2; exit 1 ;;
+esac
 if [ "$KEEP" -eq 0 ]; then
   rm -rf "$PROFILE"
 fi

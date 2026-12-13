@@ -1,6 +1,5 @@
 #!/bin/sh
-# Arch package. makepkg builds from a generated PKGBUILD that copies the
-# staged tree, so no source download is needed.
+# Arch package from the staged tree.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/scripts/packages/common.sh"

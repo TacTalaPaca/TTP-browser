@@ -50,7 +50,7 @@ def logo(size, dark=False):
 
 
 def svg_at(path, size):
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     return re.sub(r'width="[0-9]+" height="[0-9]+"',
                   f'width="{size}" height="{size}"', text, count=1)
 
@@ -67,8 +67,8 @@ def main():
     if not (WORK / "localization/en-US/branding/brand.ftl").exists():
         raise SystemExit("omni: extract failed")
 
-    (WORK / "localization/en-US/branding/brand.ftl").write_text(BRAND_FTL)
-    (WORK / "chrome/en-US/locale/branding/brand.properties").write_text(BRAND_PROPERTIES)
+    (WORK / "localization/en-US/branding/brand.ftl").write_text(BRAND_FTL, encoding="utf-8")
+    (WORK / "chrome/en-US/locale/branding/brand.properties").write_text(BRAND_PROPERTIES, encoding="utf-8")
 
     bdir = WORK / BRAND_DIR
     for size in (16, 32, 48, 64, 128):
@@ -81,20 +81,20 @@ def main():
     ):
         (bdir / name).write_bytes(logo(size, dark).read_bytes())
     logo_svg = svg_at(LOGO_LIGHT, 512)
-    (bdir / "about-logo.svg").write_text(logo_svg)
+    (bdir / "about-logo.svg").write_text(logo_svg, encoding="utf-8")
     accent_svg = logo_svg.replace('fill="#000000"', 'fill="context-fill"', 1)
     if 'fill="context-fill"' not in accent_svg:
         raise SystemExit("omni: in-app logo has no fill path")
-    (bdir / "about-logo-accent.svg").write_text(accent_svg)
+    (bdir / "about-logo-accent.svg").write_text(accent_svg, encoding="utf-8")
     favicon = svg_at(LOGO_LIGHT, 32)
     favicon = favicon.replace(
         "<title>Varanis logo (inverted, no background)</title>",
         "<title>Varanis logo</title>",
         1,
     )
-    (bdir / "favicon.svg").write_text(favicon)
-    (bdir / "about-wordmark.svg").write_text(WORDMARK_SVG)
-    (bdir / "firefox-wordmark.svg").write_text(WORDMARK_SVG)
+    (bdir / "favicon.svg").write_text(favicon, encoding="utf-8")
+    (bdir / "about-wordmark.svg").write_text(WORDMARK_SVG, encoding="utf-8")
+    (bdir / "firefox-wordmark.svg").write_text(WORDMARK_SVG, encoding="utf-8")
 
     Image.open(icon(256)).save(
         bdir / "document.ico",
@@ -105,4 +105,5 @@ def main():
     print("omni: brand patched")
 
 
-main()
+if __name__ == "__main__":
+    main()

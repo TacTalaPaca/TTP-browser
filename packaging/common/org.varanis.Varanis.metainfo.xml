@@ -30,6 +30,15 @@
     <keyword>Firefox</keyword>
   </keywords>
   <releases>
+    <release version="2.2" date="2026-12-08">
+      <description>
+        <p>Moves the Find in page bar to the top of the content area with a wider field, a centered search icon, inset match arrows and the match count next to the field.</p>
+        <p>Closes the Find in page bar when the find shortcut is pressed again.</p>
+        <p>Keeps the address bar text in place when search terms persist after a search.</p>
+        <p>Loading tabs use the system accent color. Loading dots stay light in dark mode.</p>
+        <p>Fixes auto-hide tabs not collapsing when the pointer leaves the column.</p>
+      </description>
+    </release>
     <release version="2.1" date="2026-12-04">
       <description>
         <p>Adds a link address hint on hover and a fixed, centered preview overlay on Shift+Click or the context menu. The preview has open-in-new-tab and close buttons, closes with Esc, scales in and out, and follows the Varanis palette.</p>

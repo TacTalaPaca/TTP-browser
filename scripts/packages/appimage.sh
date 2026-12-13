@@ -1,6 +1,5 @@
 #!/bin/sh
-# AppImage. Downloads the pinned appimagetool, verifies it, and builds a
-# portable image from the same staged tree as the other formats.
+# AppImage from the staged tree, with the pinned appimagetool.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/scripts/packages/common.sh"
@@ -12,15 +11,24 @@ tool_url="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appim
 tool_sum="$ROOT/packaging/appimage/appimagetool.sha256"
 
 mkdir -p "$tool_dir"
+verify_tool() {
+  (
+    cd "$tool_dir"
+    sha256sum -c "$tool_sum"
+  )
+}
 if [ ! -f "$tool" ]; then
   echo "appimage: downloading appimagetool 1.9.1"
-  curl -L "$tool_url" -o "$tool"
+  curl -fL --retry 3 "$tool_url" -o "$tool"
 fi
 chmod +x "$tool"
-(
-  cd "$tool_dir"
-  sha256sum -c "$tool_sum"
-)
+if ! verify_tool; then
+  echo "appimage: cached appimagetool failed verification, downloading again"
+  rm -f "$tool"
+  curl -fL --retry 3 "$tool_url" -o "$tool"
+  chmod +x "$tool"
+  verify_tool
+fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

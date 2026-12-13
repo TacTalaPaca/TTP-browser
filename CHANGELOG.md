@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2
+
+- Moved the Find in page bar to the top of the content area. The bar keeps its stock size, surface and row.
+- Widened the Find in page field, added a centered search icon, inset match arrows and one aligned row.
+- Moved the match count next to the field so the options read in one row.
+- Pressing Ctrl+F again closes the Find in page bar.
+- Kept the address bar text in place when search terms persist after a search.
+- Loading tabs now use the system accent color. Loading dots stay light in dark mode.
+- The search mode chip uses theme surface colors in light and dark mode.
+- Hardened build and test tooling. Per test Marionette port, patch edit counts, reproducible package dates, verified downloads, version and changelog checks before commit, and new findbar and color checks. Palette and motion tokens are now generated from one list each.
+- Fixed auto-hide tabs not collapsing when the pointer left the column. The tabs width is now read again after load.
+- Reduced repeated chrome work. Cached reveal motion, navbar metrics and pinned column values are written only on change. Pointer handling runs only in auto-hide mode, shortcut defaults are captured only for listed keys, and preview timers stop once their job is done.
+- Existing DevTools previous dock choices survive the one time host migration.
+- Anchored the new tab background pattern to the corner. It no longer swims while the sidebar resizes the page.
+
 ## 2.1
 
 - Added a link address hint on hover. The destination shows in a floating pill at the bottom left, with a short fade and reduced-motion support.

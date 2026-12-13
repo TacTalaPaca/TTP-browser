@@ -19,7 +19,9 @@ FAVICON_ICON = "chrome://branding/content/icon32.png"
 FAVICON_SVG = "chrome://branding/content/favicon.svg"
 
 # Our defaults, written by customize.sh. Appended at the browser patch call.
-VARANIS_PREFS = (BUILD / "defaults" / "pref" / "varanis.js").read_text()
+VARANIS_PREFS = (BUILD / "defaults" / "pref" / "varanis.js").read_text(
+    encoding="utf-8"
+)
 
 GRAY = [
     ("--color-gray-0", "#fafafa"), ("--color-gray-10", "#f2f2f2"),
@@ -50,8 +52,8 @@ GRAY = [
     ("--color-violet-desaturated-70", "#4a4a4a"),
     ("--color-violet-desaturated-80", "#333333"),
     ("--color-violet-desaturated-90", "#1f1f1f"),
-    # Varanis palette variables. Change colors here and in
-    # NEWTAB_PALETTE_CSS below.
+    # Varanis palette variables. The newtab palette is generated from
+    # this list below.
     ("--fg-bg", "light-dark(#fafafa, #1f1f1f)"),
     ("--fg-bg-2", "light-dark(#f5f5f5, #1f1f1f)"),
     ("--fg-bg-3", "light-dark(#ececec, #262626)"),
@@ -116,6 +118,19 @@ TOKEN_VIOLET = [
 def is_token_file(rel):
     return rel.endswith("tokens-shared.css") or rel.endswith("tokens-platform.css")
 
+# One motion token set for chrome and newtab.
+MOTION_TOKENS = [
+    ("--fg-motion-fast", "80ms"),
+    ("--fg-motion-base", "140ms"),
+    ("--fg-motion-panel", "180ms"),
+    ("--fg-ease", "ease"),
+    ("--fg-press-down", "90ms"),
+    ("--fg-press-up", "220ms"),
+    ("--fg-press-ease", "cubic-bezier(0.2, 0, 0, 1)"),
+    ("--fg-press-ease-down", "cubic-bezier(0.3, 0, 0.2, 1)"),
+]
+
+
 # Unlayered block appended to tokens-shared.css. Unlayered beats the token
 # layers. Forced colors are excluded so high contrast keeps working.
 GLOBAL_OVERRIDE_CSS = (
@@ -150,14 +165,7 @@ GLOBAL_OVERRIDE_CSS = (
     # Motion. One set of timings and one curve for the whole browser. Anything
     # that animates reads these, so nothing drifts apart. The sidebar
     # animation reads them back out in JS, see SB_BOOTSTRAP_JS.
-    + "    --fg-motion-fast: 80ms;\n"
-    + "    --fg-motion-base: 140ms;\n"
-    + "    --fg-motion-panel: 180ms;\n"
-    + "    --fg-ease: ease;\n"
-    + "    --fg-press-down: 90ms;\n"
-    + "    --fg-press-up: 220ms;\n"
-    + "    --fg-press-ease: cubic-bezier(0.2, 0, 0, 1);\n"
-    + "    --fg-press-ease-down: cubic-bezier(0.3, 0, 0.2, 1);\n"
+    + "".join(f"    {name}: {value};\n" for name, value in MOTION_TOKENS)
     + "    --toolbar-field-text-color-focus: light-dark(#171717, #fafafa);\n"
     # The system theme keeps these out of the override because the native
     # platform sets them. Pin them so both theme choices match.
@@ -686,51 +694,14 @@ NEWTAB_NOVA_ONLY = [
 
 # Newtab palette. Accent from the system, violet neutralized. One block
 # covers toggles, selects, buttons and cards.
-NEWTAB_PALETTE_CSS = """
-/* Varanis neutral palette for newtab. Keep in sync with the Varanis palette
- * list near the top of this script. */
-:root, :root.nova-tokens, .nova-tokens {
-  --color-accent-primary: AccentColor;
-  --color-accent-primary-hover: color-mix(in srgb, black 12%, AccentColor);
-  --color-accent-primary-active: color-mix(in srgb, black 25%, AccentColor);
-  --color-accent-primary-selected: color-mix(in srgb, black 25%, AccentColor);
-  --color-accent-attention: AccentColor;
-  --color-violet-0: #fafafa;
-  --color-violet-10: #f2f2f2;
-  --color-violet-20: #e6e6e6;
-  --color-violet-30: #d9d9d9;
-  --color-violet-40: #cccccc;
-  --color-violet-50: #b8b8b8;
-  --color-violet-60: #8f8f8f;
-  --color-violet-70: #6e6e6e;
-  --color-violet-80: #4a4a4a;
-  --color-violet-90: #333333;
-  --color-violet-100: #262626;
-  --color-violet-110: #1f1f1f;
-  --color-violet-desaturated-0: #f2f2f2;
-  --color-violet-desaturated-10: #e6e6e6;
-  --color-violet-desaturated-20: #d9d9d9;
-  --color-violet-desaturated-30: #c4c4c4;
-  --color-violet-desaturated-40: #a6a6a6;
-  --color-violet-desaturated-50: #8f8f8f;
-  --color-violet-desaturated-60: #6e6e6e;
-  --color-violet-desaturated-70: #4a4a4a;
-  --color-violet-desaturated-80: #333333;
-  --color-violet-desaturated-90: #1f1f1f;
-  --fg-bg: light-dark(#fafafa, #1f1f1f);
-  --fg-bg-2: light-dark(#f5f5f5, #1f1f1f);
-  --fg-bg-3: light-dark(#ececec, #262626);
-  --fg-bg-4: light-dark(#e0e0e0, #2e2e2e);
-  --fg-tabbar: light-dark(#f2f2f2, #1a1a1a);
-  --fg-navbar: light-dark(#f7f7f7, #262626);
-  --fg-hover: light-dark(#e0e0e0, #3d3d3d);
-  --fg-active: light-dark(#d4d4d4, #4a4a4a);
-  --fg-border: light-dark(#d0d0d0, #3d3d3d);
-  --fg-divider: light-dark(#e0e0e0, #2f2f2f);
-  --fg-separator: light-dark(#d9d9d9, #333333);
-  --fg-text: light-dark(#171717, #fafafa);
-  --fg-text-dim: light-dark(#4a4a4a, #b8b8b8);
-  --button-background-color-hover: var(--fg-hover);
+NEWTAB_ACCENT = [
+    ("--color-accent-primary", "AccentColor"),
+    ("--color-accent-primary-hover", "color-mix(in srgb, black 12%, AccentColor)"),
+    ("--color-accent-primary-active", "color-mix(in srgb, black 25%, AccentColor)"),
+    ("--color-accent-primary-selected", "color-mix(in srgb, black 25%, AccentColor)"),
+    ("--color-accent-attention", "AccentColor"),
+]
+NEWTAB_PALETTE_EXTRA = """  --button-background-color-hover: var(--fg-hover);
   --button-background-color-active: var(--fg-active);
   --newtab-button-static-hover-background: var(--fg-hover);
   --newtab-button-static-active-background: var(--fg-active);
@@ -763,25 +734,31 @@ NEWTAB_PALETTE_CSS = """
   --text-color: var(--fg-text);
   --icon-color: var(--fg-text);
   --newtab-background-card: var(--fg-bg-3);
-}
 """
+NEWTAB_PALETTE_CSS = (
+    "\n/* Varanis neutral palette for newtab. Generated from GRAY above. */\n"
+    ":root, :root.nova-tokens, .nova-tokens {\n"
+    + "".join(
+        f"  {name}: {value};\n"
+        for name, value in NEWTAB_ACCENT
+        + [
+            pair
+            for pair in GRAY
+            if pair[0].startswith("--color-violet") or pair[0].startswith("--fg-")
+        ]
+    )
+    + NEWTAB_PALETTE_EXTRA
+    + "}\n"
+)
 
 
 # Solid accent for newtab action buttons. Appended to both newtab files.
-NEWTAB_BUTTONS_CSS = """
-/* Motion tokens. Same names and values as the chrome theme. */
-:root {
-  --fg-motion-fast: 80ms;
-  --fg-motion-base: 140ms;
-  --fg-motion-panel: 180ms;
-  --fg-ease: ease;
-  --fg-press-down: 90ms;
-  --fg-press-up: 220ms;
-  --fg-press-ease: cubic-bezier(0.2, 0, 0, 1);
-  --fg-press-ease-down: cubic-bezier(0.3, 0, 0.2, 1);
-  --fg-fade-label: 120ms;
-}
-/* Varanis newtab action buttons. Darker neutral fill in dark mode. */
+NEWTAB_BUTTONS_CSS = (
+    "\n/* Motion tokens. Same names and values as the chrome theme. */\n"
+    ":root {\n"
+    + "".join(f"  {name}: {value};\n" for name, value in MOTION_TOKENS)
+    + "  --fg-fade-label: 120ms;\n}\n"
+    + """/* Varanis newtab action buttons. Darker neutral fill in dark mode. */
 .personalize-button,
 .lightWallpaper .personalize-button,
 .darkWallpaper .personalize-button {
@@ -931,6 +908,8 @@ NEWTAB_BUTTONS_CSS = """
   display: none !important;
 }
 """
+)
+
 
 BROWSER_EDITS = {
     "chrome/browser/content/browser/browser-fullScreenAndPointerLock.js": [
@@ -4232,6 +4211,8 @@ function getTopSitesCount(prefValues) {
         ("rgba(251, 251, 254, 0.7)", "#9f9f9f"),
     ],
     "chrome/browser/content/browser/tabbrowser/tabbrowser.js": [
+        ("""      browser.parentNode.insertAdjacentElement("afterend", findBar);""",
+         """      browser.parentNode.insertAdjacentElement("beforebegin", findBar);""", 1),
         ("""      let animate =
         !skipAnimation &&
         !pinned &&
@@ -4250,6 +4231,20 @@ function getTopSitesCount(prefValues) {
 """,
          """        this._removingTabs.size >
 """),
+    ],
+    "chrome/browser/content/browser/browser-sets.js": [
+        ("""          case "cmd_find":
+            gLazyFindCommand("onFindCommand");
+            break;
+""",
+         """          case "cmd_find":
+            if (gFindBarInitialized && !gFindBar.hidden) {
+              gFindBar.close();
+            } else {
+              gLazyFindCommand("onFindCommand");
+            }
+            break;
+""", 1),
     ],
     "chrome/browser/content/browser/tabbrowser/tabs.js": [
         ("""    on_transitionend(event) {
@@ -4356,6 +4351,7 @@ TAB_CSS = """
   --tab-background-color-hover: var(--fg-tab-bg-hover);
   --tab-selected-textcolor: light-dark(#171717, #fafafa);
   --tab-border-color-accent: AccentColor;
+  --tab-loading-fill: AccentColor;
   --tab-selected-shadow: none;
 }
 .tabbrowser-tab:not([selected], [multiselected]) > .tab-stack > .tab-background {
@@ -4511,15 +4507,18 @@ TAB_GROUP_CSS = """
 /* Internal page favicons follow the tab bar theme. The SVG artwork is black,
  * so the dark theme inverts it to white. */
 @media (prefers-color-scheme: dark) {
-  .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image,
-  .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-throbber {
+  .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image {
     filter: invert(1);
   }
 }
 
-:root[lwtheme-brighttext] .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image,
-:root[lwtheme-brighttext] .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-throbber {
+:root[lwtheme-brighttext] .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image {
   filter: invert(1);
+}
+
+/* Loading progress uses the system accent, including on bright themes. */
+#TabsToolbar[brighttext] .tab-throbber[progress]:not([selected])::before {
+  fill: AccentColor;
 }
 
 /* Vertical tabs use the same open and close motion as horizontal tabs.
@@ -5416,7 +5415,7 @@ CONTENT_AREA_CSS = """
   padding: 6px 10px !important;
   overflow: hidden;
   border: 1px solid var(--fg-border) !important;
-  border-radius: 8px !important;
+  border-radius: var(--border-radius-medium) !important;
   background: var(--fg-bg-3) !important;
   color: var(--fg-text) !important;
   font: menu !important;
@@ -5582,6 +5581,163 @@ LINK_PREVIEW_CSS = """
     opacity: 1;
     transform: none;
   }
+}
+"""
+
+FINDBAR_CSS = """
+/* The find bar keeps its stock surface and moves to the top of the content
+ * area. The separator follows the new edge and the slide motion follows the
+ * new position. */
+:root .browserContainer > findbar {
+  border-top: 0;
+  border-bottom: 1px solid var(--chrome-content-separator-color);
+  transition-property: margin-top, visibility;
+}
+
+:root .browserContainer > findbar[hidden] {
+  display: flex;
+  margin-top: calc(-1 * (28px + 12px + 1px));
+  margin-bottom: 0 !important;
+  visibility: collapse;
+  transition-delay: 0s, 150ms;
+}
+
+/* The address field and the match arrows share one control. */
+:root findbar [anonid="findbar-textbox-wrapper"] {
+  display: flex;
+  box-sizing: border-box;
+  width: 24em;
+  height: 25px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  border: 1px solid var(--input-border-color);
+  border-radius: var(--border-radius-small);
+  background-color: var(--input-text-background-color);
+}
+
+:root findbar [anonid="findbar-textbox-wrapper"]:focus-within {
+  border-color: AccentColor;
+  background-color: var(--toolbar-field-background-color-focus);
+}
+
+:root findbar [anonid="findbar-textbox-wrapper"]::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-inline: 8px 6px;
+  background-color: var(--fg-text-dim);
+  mask-image: url("chrome://global/skin/icons/search-glass.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+:root findbar .findbar-textbox {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 23px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--input-text-color);
+  line-height: 23px;
+  outline: none;
+}
+
+:root findbar .findbar-textbox:focus {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+:root findbar .findbar-find-previous,
+:root findbar .findbar-find-next {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+:root findbar .findbar-find-previous {
+  margin: 0 2px 0 0;
+}
+
+:root findbar .findbar-find-next {
+  margin: 0 2px 0 0;
+}
+
+:root findbar .findbar-find-previous:not([disabled]):hover,
+:root findbar .findbar-find-next:not([disabled]):hover {
+  background-color: var(--fg-hover);
+  fill: var(--fg-text);
+}
+
+:root findbar .findbar-find-previous:not([disabled]):active,
+:root findbar .findbar-find-next:not([disabled]):active {
+  background-color: var(--fg-active);
+}
+
+/* The match count sits next to the field. The options keep one row order. */
+:root findbar .found-matches,
+:root findbar .findbar-find-status {
+  order: 2;
+  height: 28px;
+  margin: 0 8px;
+  color: var(--fg-text-dim);
+  font-size: 13px;
+  line-height: 28px;
+}
+
+:root findbar .findbar-container > checkbox,
+:root findbar .findbar-container > .findbar-label:not(.found-matches, .findbar-find-status) {
+  order: 3;
+}
+
+:root findbar .checkbox-label {
+  margin: 0;
+  line-height: 19px;
+}
+"""
+
+URLBAR_CSS = """
+/* Persisted search terms keep an empty identity box in the urlbar. Its end
+ * gap moved the address text after a search. Drop the gap unless the box
+ * carries a permission or notification icon. */
+:root #urlbar[persistsearchterms] .urlbar-input-container > #identity-box {
+  margin-inline-end: 0 !important;
+}
+
+:root #urlbar[persistsearchterms] .urlbar-input-container > #identity-box > :is(#identity-permission-box, #notification-popup-box):not([hidden]) {
+  margin-inline-end: var(--urlbar-input-gap);
+}
+
+/* Search chips use the theme surface, not the stock box colors. */
+:root #urlbar-search-mode-indicator {
+  background-color: var(--fg-bg-3);
+  color: var(--fg-text);
+}
+
+:root #urlbar[focused] > .urlbar-input-container > #urlbar-search-mode-indicator {
+  background-color: var(--fg-bg-4);
+}
+
+:root #urlbar .searchmode-switcher {
+  --button-background-color: var(--fg-bg-3);
+}
+
+:root #urlbar[focused] .searchmode-switcher {
+  --button-background-color: var(--fg-bg-4);
 }
 """
 
@@ -5806,11 +5962,9 @@ NEWTAB_TWEAKS_CSS = """
   background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   background-size: 150px 150px !important;
   -moz-context-properties: fill;
-  fill: #000000;
   fill: AccentColor;
 }
 .darkWallpaper .logo-and-wordmark .logo {
-  fill: #ffffff;
   fill: AccentColor;
 }
 .logo-and-wordmark .wordmark {
@@ -5885,18 +6039,19 @@ def patch_jar(jar, edits, remove_dirs=(), art=(), appends=(), sweep=False,
     extract(jar, work)
     for rel, pairs in edits.items():
         p = work / rel
-        text = p.read_text()
-        for old, new in pairs:
+        text = p.read_text(encoding="utf-8")
+        for edit in pairs:
+            old, new = edit[0], edit[1]
+            expected = edit[2] if len(edit) > 2 else None
             n = text.count(old)
-            assert n >= 1, f"theme: not found in {rel}: {old[:70]}"
+            if n < 1 or (expected is not None and n != expected):
+                raise SystemExit(
+                    f"theme: edit in {rel} matched {n} time(s), "
+                    f"expected {expected or 'at least 1'}: {old[:70]!r}"
+                )
             text = text.replace(old, new)
             print(f"{jar.name} {rel} {n}x")
-        p.write_text(text)
-    for rel, block in appends:
-        p = work / rel
-        with p.open("a") as f:
-            f.write(block)
-        print(f"{jar.name} appended {rel}")
+        p.write_text(text, encoding="utf-8")
     if sweep:
         n_swept = 0
         for dirpath, dirnames, filenames in os.walk(work):
@@ -5905,16 +6060,21 @@ def patch_jar(jar, edits, remove_dirs=(), art=(), appends=(), sweep=False,
                     continue
                 full = Path(dirpath) / fn
                 rel = full.relative_to(work).as_posix()
-                text = full.read_text()
+                text = full.read_text(encoding="utf-8")
                 pairs = OLD_GRAYS + (TOKEN_VIOLET if is_token_file(rel) else OLD_ACCENTS)
                 new_text = text
                 for old, new in pairs:
                     if old in new_text:
                         new_text = new_text.replace(old, new)
                 if new_text != text:
-                    full.write_text(new_text)
+                    full.write_text(new_text, encoding="utf-8")
                     n_swept += 1
         print(f"{jar.name} swept {n_swept} stylesheets")
+    for rel, block in appends:
+        p = work / rel
+        with p.open("a", encoding="utf-8") as f:
+            f.write(block)
+        print(f"{jar.name} appended {rel}")
     n_favicons = 0
     for dirpath, dirnames, filenames in os.walk(work):
         for fn in sorted(filenames):
@@ -5923,11 +6083,13 @@ def patch_jar(jar, edits, remove_dirs=(), art=(), appends=(), sweep=False,
                 continue
             full = Path(dirpath) / fn
             try:
-                text = full.read_text()
+                text = full.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
             if FAVICON_ICON in text:
-                full.write_text(text.replace(FAVICON_ICON, FAVICON_SVG))
+                full.write_text(
+                    text.replace(FAVICON_ICON, FAVICON_SVG), encoding="utf-8"
+                )
                 n_favicons += 1
     if n_favicons:
         print(f"{jar.name} favicon refs {n_favicons}x")
@@ -5935,14 +6097,14 @@ def patch_jar(jar, edits, remove_dirs=(), art=(), appends=(), sweep=False,
         shutil.rmtree(work / d, ignore_errors=True)
         print(f"{jar.name} removed {d}")
     if art:
-        svg = LOGO_SVG.read_text()
+        svg = LOGO_SVG.read_text(encoding="utf-8")
         svg = re.sub(r'width="[0-9]+" height="[0-9]+"',
                      'width="256" height="256"', svg, count=1)
         for rel in art:
-            (work / rel).write_text(svg)
+            (work / rel).write_text(svg, encoding="utf-8")
             print(f"{jar.name} art {rel}")
     for rel, content in overwrites:
-        (work / rel).write_text(content)
+        (work / rel).write_text(content, encoding="utf-8")
         print(f"{jar.name} overwrote {rel}")
     replace(jar, work)
     print(f"theme: patched {jar.name}")
@@ -6862,7 +7024,7 @@ SB_CHROME_CSS = """
   margin: 4px;
   padding: 0 8px;
   border: 1px solid var(--fg-tab-border);
-  border-radius: 8px;
+  border-radius: var(--border-radius-medium);
   background-color: var(--fg-tab-bg);
   color: var(--fg-text);
 }
@@ -6980,7 +7142,7 @@ SB_CHROME_CSS = """
   margin-inline: var(--fg-tabs-margin);
   padding-inline: calc(var(--fg-tabs-inset) + 1px);
   border: 1px solid var(--fg-tab-border);
-  border-radius: 8px;
+  border-radius: var(--border-radius-medium);
   background-color: var(--fg-tab-bg);
 }
 
@@ -7181,6 +7343,7 @@ SB_BOOTSTRAP_JS = """
   const AUTO_HIDE_PREF = "varanis.sidebar.autoHideTabs";
   const AUTO_COLLAPSE_PREF = "varanis.sidebar.autoCollapseTabs";
   const OPPOSITE_PREF = "varanis.sidebar.tabsOpposite";
+  const VERTICAL_TABS_PREF = "sidebar.verticalTabs";
   const { SessionStore } = ChromeUtils.importESModule(
     "resource:///modules/sessionstore/SessionStore.sys.mjs"
   );
@@ -7196,6 +7359,7 @@ SB_BOOTSTRAP_JS = """
   let revealTimer = 0;
   let openTimer = 0;
   let collapseTimer = 0;
+  let tabsMotionCache = 0;
   let contextPins = 0;
   let interactionPinned = false;
   let pointerHeld = false;
@@ -7300,7 +7464,9 @@ SB_BOOTSTRAP_JS = """
         );
       }
       Services.prefs.setBoolPref(DONE, true);
-    } catch (e) {}
+    } catch (e) {
+      console.error("Varanis: renamed pref import failed", e);
+    }
   }
 
   // Profiles made before the default bookmarks patch still carry the four
@@ -7320,7 +7486,9 @@ SB_BOOTSTRAP_JS = """
           "strict"
         );
       }
-    } catch (e) {}
+    } catch (e) {
+      console.error("Varanis: strict tracking migration failed", e);
+    }
   }
 
   // Tell sites not to sell or share data. Existing profiles opt in once on
@@ -7332,7 +7500,9 @@ SB_BOOTSTRAP_JS = """
         true
       );
       Services.prefs.setBoolPref("privacy.globalprivacycontrol.enabled", true);
-    } catch (e) {}
+    } catch (e) {
+      console.error("Varanis: global privacy control migration failed", e);
+    }
   }
 
   // Existing profiles keep the stock bottom dock after the default changes.
@@ -7346,8 +7516,14 @@ SB_BOOTSTRAP_JS = """
       ) {
         Services.prefs.setStringPref("devtools.toolbox.host", "right");
       }
-      Services.prefs.setStringPref("devtools.toolbox.previousHost", "bottom");
-    } catch (e) {}
+      if (
+        !Services.prefs.prefHasUserValue("devtools.toolbox.previousHost")
+      ) {
+        Services.prefs.setStringPref("devtools.toolbox.previousHost", "bottom");
+      }
+    } catch (e) {
+      console.error("Varanis: devtools host migration failed", e);
+    }
   }
 
   // Older builds left web app desktop entries in the application menu with
@@ -7568,16 +7744,20 @@ SB_BOOTSTRAP_JS = """
       return;
     }
     const style = document.documentElement.style;
+    let lastHeight = "";
+    let lastIconSize = "";
     const sync = () => {
-      style.setProperty(
-        "--fg-navbar-height",
-        `${navBar.getBoundingClientRect().height}px`
-      );
+      const height = `${navBar.getBoundingClientRect().height}px`;
+      if (height !== lastHeight) {
+        lastHeight = height;
+        style.setProperty("--fg-navbar-height", height);
+      }
       if (navIcon) {
-        style.setProperty(
-          "--fg-navbar-button-size",
-          `${navIcon.getBoundingClientRect().width}px`
-        );
+        const iconSize = `${navIcon.getBoundingClientRect().width}px`;
+        if (iconSize !== lastIconSize) {
+          lastIconSize = iconSize;
+          style.setProperty("--fg-navbar-button-size", iconSize);
+        }
       }
     };
     sync();
@@ -7591,7 +7771,7 @@ SB_BOOTSTRAP_JS = """
     if (!tabs) {
       return;
     }
-    const vertical = Services.prefs.getBoolPref("sidebar.verticalTabs", false);
+    const vertical = Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false);
     tabs.toggleAttribute("expanded", vertical);
     syncTabsMode();
     if (!vertical) {
@@ -7615,6 +7795,7 @@ SB_BOOTSTRAP_JS = """
     window.setTimeout(() => {
       runSchemaMigrations();
     }, 1200);
+    readTabsWidth();
     watchSidebarHidden();
     watchRevealEnter();
     watchRevealLeave();
@@ -7628,7 +7809,7 @@ SB_BOOTSTRAP_JS = """
     installLinkPreview();
     watchPinnedTabs();
     watchPinnedColumn();
-    Services.prefs.addObserver("sidebar.verticalTabs", syncTabStripExpanded);
+    Services.prefs.addObserver(VERTICAL_TABS_PREF, syncTabStripExpanded);
   }
 
   // Auto-hide tabs. The column floats at the window edge, so a reveal is one
@@ -7636,7 +7817,7 @@ SB_BOOTSTRAP_JS = """
   // before the sidebar renders, so the first frame is already collapsed.
   function syncAutoHide() {
     const on =
-      Services.prefs.getBoolPref("sidebar.verticalTabs", false) &&
+      Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false) &&
       !inDomFullscreen() &&
       (inBrowserFullscreen() ||
         (Services.prefs.getBoolPref(AUTO_HIDE_PREF, false) &&
@@ -7653,7 +7834,7 @@ SB_BOOTSTRAP_JS = """
   // pointer handling and only one can be active.
   function syncAutoCollapse() {
     const on =
-      Services.prefs.getBoolPref("sidebar.verticalTabs", false) &&
+      Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false) &&
       !inDomFullscreen() &&
       !inBrowserFullscreen() &&
       Services.prefs.getBoolPref(AUTO_COLLAPSE_PREF, false);
@@ -7690,11 +7871,15 @@ SB_BOOTSTRAP_JS = """
 
   function syncTabsMode() {
     if (isCompactWindow()) {
+      setPointerMoveWatching(false);
       clearTabsPresentation();
       return;
     }
     syncAutoHide();
     syncAutoCollapse();
+    setPointerMoveWatching(
+      document.documentElement.hasAttribute("fg-autohide-tabs")
+    );
   }
 
   // The column switches sides by attribute. The order and the edge checks read
@@ -7723,11 +7908,18 @@ SB_BOOTSTRAP_JS = """
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return 0;
     }
-    return parseFloat(
+    if (tabsMotionCache > 0) {
+      return tabsMotionCache;
+    }
+    const duration = parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue(
         "--fg-tabs-motion"
       )
     );
+    if (duration > 0) {
+      tabsMotionCache = duration;
+    }
+    return duration;
   }
 
   function inDomFullscreen() {
@@ -7745,10 +7937,13 @@ SB_BOOTSTRAP_JS = """
     if (isCompactWindow() || (on && inDomFullscreen())) {
       return;
     }
+    const root = document.documentElement;
+    if (on && root.hasAttribute("fg-tabs-revealed")) {
+      return;
+    }
     clearTimeout(revealTimer);
     clearTimeout(openTimer);
     clearTimeout(collapseTimer);
-    const root = document.documentElement;
     if (
       !on &&
       (root.hasAttribute("fg-tabs-reveal-pinned") ||
@@ -7796,7 +7991,7 @@ SB_BOOTSTRAP_JS = """
   function pinContextReveal() {
     if (
       isCompactWindow() ||
-      !Services.prefs.getBoolPref("sidebar.verticalTabs", false) ||
+      !Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false) ||
       inDomFullscreen()
     ) {
       return;
@@ -7824,7 +8019,7 @@ SB_BOOTSTRAP_JS = """
   function pinInteraction() {
     if (
       isCompactWindow() ||
-      !Services.prefs.getBoolPref("sidebar.verticalTabs", false) ||
+      !Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false) ||
       inDomFullscreen()
     ) {
       return;
@@ -7848,7 +8043,7 @@ SB_BOOTSTRAP_JS = """
 
   function syncInteractionPin() {
     const vertical = Services.prefs.getBoolPref(
-      "sidebar.verticalTabs",
+      VERTICAL_TABS_PREF,
       false
     );
     const active =
@@ -7901,7 +8096,7 @@ SB_BOOTSTRAP_JS = """
       event => {
         if (
           !isTabDrag(event) ||
-          !Services.prefs.getBoolPref("sidebar.verticalTabs", false)
+          !Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false)
         ) {
           return;
         }
@@ -7917,7 +8112,7 @@ SB_BOOTSTRAP_JS = """
       event => {
         if (
           !isTabDrag(event) ||
-          !Services.prefs.getBoolPref("sidebar.verticalTabs", false)
+          !Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false)
         ) {
           return;
         }
@@ -8234,24 +8429,26 @@ SB_BOOTSTRAP_JS = """
   }
 
   function captureShortcutDefaults() {
-    const keyset = document.getElementById("mainKeyset");
-    if (!keyset) {
-      return;
-    }
     shortcutDefaults = new Map();
     shortcutDefaultLabels = new Map();
-    let index = 0;
-    for (const key of keyset.querySelectorAll("key")) {
-      if (!key.id) {
-        key.id = `varanis-key-${index}`;
+    const wanted = new Set();
+    for (const [id, entry] of SHORTCUT_KEYS) {
+      wanted.add(id);
+      for (const alias of entry.aliases) {
+        wanted.add(alias);
       }
-      index++;
-      shortcutDefaults.set(key.id, shortcutBinding(key));
+    }
+    for (const id of Object.keys(readShortcuts())) {
+      wanted.add(id);
+    }
+    for (const id of wanted) {
+      const key = document.getElementById(id);
+      if (!key) {
+        continue;
+      }
+      shortcutDefaults.set(id, shortcutBinding(key));
       try {
-        shortcutDefaultLabels.set(
-          key.id,
-          ShortcutUtils.prettifyShortcut(key)
-        );
+        shortcutDefaultLabels.set(id, ShortcutUtils.prettifyShortcut(key));
       } catch (e) {}
     }
   }
@@ -8293,6 +8490,15 @@ SB_BOOTSTRAP_JS = """
     return list;
   }
 
+  function bindingMatches(key, binding) {
+    const current = shortcutBinding(key);
+    return (
+      current.key === (binding.key || "") &&
+      current.keycode === (binding.keycode || "") &&
+      current.modifiers === (binding.modifiers || "")
+    );
+  }
+
   function applyShortcuts() {
     if (!shortcutDefaults) {
       captureShortcutDefaults();
@@ -8303,8 +8509,10 @@ SB_BOOTSTRAP_JS = """
       if (!key) {
         continue;
       }
-      setShortcutBinding(key, def);
-      if (map[id]) {
+      if (!bindingMatches(key, def)) {
+        setShortcutBinding(key, def);
+      }
+      if (map[id] && !bindingMatches(key, map[id])) {
         setShortcutBinding(key, map[id]);
       }
     }
@@ -8405,28 +8613,37 @@ SB_BOOTSTRAP_JS = """
 
   function startLinkPreviewTitleTimer() {
     stopLinkPreviewTitleTimer();
-    updateLinkPreviewTitle();
-    linkPreviewTitleTimer = window.setInterval(updateLinkPreviewTitle, 500);
+    if (updateLinkPreviewTitle()) {
+      return;
+    }
+    linkPreviewTitleTimer = window.setInterval(() => {
+      if (updateLinkPreviewTitle()) {
+        stopLinkPreviewTitleTimer();
+      }
+    }, 500);
   }
 
   function updateLinkPreviewTitle() {
     if (!linkPreview) {
-      return;
+      return false;
     }
     let title = "";
     try {
       title = linkPreview.browser.contentTitle || "";
     } catch (e) {}
-    if (!title) {
-      try {
-        title = linkPreview.browser.currentURI?.host || "";
-      } catch (e) {
-        title = "";
-      }
+    if (title) {
+      linkPreview.titleLabel.textContent = title;
+      return true;
+    }
+    try {
+      title = linkPreview.browser.currentURI?.host || "";
+    } catch (e) {
+      title = "";
     }
     if (title) {
       linkPreview.titleLabel.textContent = title;
     }
+    return false;
   }
 
   function linkPreviewElement() {
@@ -8492,7 +8709,10 @@ SB_BOOTSTRAP_JS = """
     browser.style.setProperty("background-color", "var(--fg-bg)", "important");
     browser.style.setProperty("background-image", "none", "important");
     browser.addEventListener("DOMTitleChanged", updateLinkPreviewTitle);
-    browser.addEventListener("pageshow", updateLinkPreviewTitle);
+    browser.addEventListener("pageshow", () => {
+      updateLinkPreviewTitle();
+      installLinkPreviewEsc();
+    });
 
     const wrap = document.createXULElement("vbox");
     wrap.className = "varanis-link-preview-browser-wrap";
@@ -8524,16 +8744,16 @@ SB_BOOTSTRAP_JS = """
 
   function installLinkPreviewEsc() {
     if (!linkPreview) {
-      return;
+      return false;
     }
     let mm;
     try {
       mm = linkPreview.browser.messageManager;
     } catch (e) {
-      return;
+      return false;
     }
     if (!mm) {
-      return;
+      return false;
     }
     if (!linkPreviewEscManagers.has(mm)) {
       linkPreviewEscManagers.add(mm);
@@ -8558,6 +8778,7 @@ SB_BOOTSTRAP_JS = """
       "data:text/javascript," + encodeURIComponent(script),
       true
     );
+    return true;
   }
 
   function startLinkPreviewEscWatch() {
@@ -8565,7 +8786,11 @@ SB_BOOTSTRAP_JS = """
       return;
     }
     stopLinkPreviewEscWatch();
-    linkPreview.escWatch = window.setInterval(installLinkPreviewEsc, 500);
+    linkPreview.escWatch = window.setInterval(() => {
+      if (installLinkPreviewEsc()) {
+        stopLinkPreviewEscWatch();
+      }
+    }, 500);
   }
 
   function stopLinkPreviewEscWatch() {
@@ -8800,7 +9025,7 @@ SB_BOOTSTRAP_JS = """
   // leaves the column. Keep the column open while either panel is visible.
   function watchTabGroupPanels() {
     const pinIfVertical = () => {
-      if (Services.prefs.getBoolPref("sidebar.verticalTabs", false)) {
+      if (Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false)) {
         pinContextReveal();
       }
     };
@@ -8831,6 +9056,20 @@ SB_BOOTSTRAP_JS = """
     );
   }
 
+  let pointerMoveWatching = false;
+
+  function setPointerMoveWatching(on) {
+    if (on === pointerMoveWatching) {
+      return;
+    }
+    pointerMoveWatching = on;
+    if (on) {
+      window.addEventListener("mousemove", onPointerMove);
+    } else {
+      window.removeEventListener("mousemove", onPointerMove);
+    }
+  }
+
   function onPointerMove(event) {
     if (isCompactWindow()) {
       return;
@@ -8847,6 +9086,9 @@ SB_BOOTSTRAP_JS = """
     const target = event.originalTarget || event.target;
     if (target?.ownerDocument && target.ownerDocument !== document) {
       return;
+    }
+    if (!Number.isFinite(tabsWidth)) {
+      readTabsWidth();
     }
     const x = pointerX(event);
     const onRight = tabsOnTheRight();
@@ -9072,11 +9314,24 @@ SB_BOOTSTRAP_JS = """
     if (!pinned || !gb) {
       return;
     }
-    const pins = [...pinned.querySelectorAll("tab")];
-    const index = pins.indexOf(gb.selectedTab);
+    let index = -1;
+    let count = 0;
+    for (const node of pinned.children) {
+      if (node.localName !== "tab") {
+        continue;
+      }
+      if (node === gb.selectedTab) {
+        index = count;
+        break;
+      }
+      count++;
+    }
     const column =
       index >= 0 && pinnedColumns > 0 ? index % pinnedColumns : 0;
-    pinned.style.setProperty("--fg-pinned-column", String(column));
+    const value = String(column);
+    if (pinned.style.getPropertyValue("--fg-pinned-column") !== value) {
+      pinned.style.setProperty("--fg-pinned-column", value);
+    }
   }
 
   function watchPinnedColumn() {
@@ -9190,7 +9445,6 @@ SB_BOOTSTRAP_JS = """
   Services.prefs.addObserver(AUTO_HIDE_PREF, syncTabsMode);
   Services.prefs.addObserver(AUTO_COLLAPSE_PREF, syncTabsMode);
   Services.prefs.addObserver(OPPOSITE_PREF, syncTabsSide);
-  window.addEventListener("mousemove", onPointerMove);
 
   if (document.readyState === "complete") {
     start();
@@ -10228,6 +10482,7 @@ SB_WORKSPACES_JS = """
   const LIST_PREF = "varanis.workspaces.list";
   const DISCARD_PREF = "varanis.workspaces.discardHidden";
   const DISCARD_DELAY_PREF = "varanis.workspaces.discardDelaySec";
+  const VERTICAL_TABS_PREF = "sidebar.verticalTabs";
   const TAB_VALUE = "varanis.workspace";
   const LEGACY_TAB_VALUE = "firegila.workspace";
   const HIDDEN_SOURCE = "varanis-workspace";
@@ -10263,7 +10518,7 @@ SB_WORKSPACES_JS = """
   // pointer leaves the column to use the menu, so without this the column
   // collapses and the next popup anchors to a moved button.
   function pinReveal() {
-    if (!Services.prefs.getBoolPref("sidebar.verticalTabs", false)) {
+    if (!Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false)) {
       return;
     }
     revealPins++;
@@ -10308,7 +10563,7 @@ SB_WORKSPACES_JS = """
   // Use the resting width, not the animating one. In vertical tabs the
   // button is the column width minus its fixed inline margins.
   function workspaceMenuWidth(button) {
-    const vertical = Services.prefs.getBoolPref("sidebar.verticalTabs", false);
+    const vertical = Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false);
     let width = Math.round(button.getBoundingClientRect().width);
     if (vertical) {
       const rootStyle = getComputedStyle(document.documentElement);
@@ -10738,7 +10993,7 @@ SB_WORKSPACES_JS = """
     if (!button) {
       return;
     }
-    const vertical = Services.prefs.getBoolPref("sidebar.verticalTabs", false);
+    const vertical = Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false);
     if (vertical) {
       const container = document.getElementById("vertical-tabs-container");
       const tabs = document.getElementById("vertical-tabs");
@@ -11117,11 +11372,11 @@ SB_WORKSPACES_JS = """
 
     Services.prefs.addObserver(ENABLED_PREF, onPrefsChanged);
     Services.prefs.addObserver(LIST_PREF, onPrefsChanged);
-    Services.prefs.addObserver("sidebar.verticalTabs", placeSwitcher);
+    Services.prefs.addObserver(VERTICAL_TABS_PREF, placeSwitcher);
     window.addEventListener("unload", () => {
       Services.prefs.removeObserver(ENABLED_PREF, onPrefsChanged);
       Services.prefs.removeObserver(LIST_PREF, onPrefsChanged);
-      Services.prefs.removeObserver("sidebar.verticalTabs", placeSwitcher);
+      Services.prefs.removeObserver(VERTICAL_TABS_PREF, placeSwitcher);
     });
   }
 
@@ -11255,7 +11510,9 @@ patch_jar(BUILD / "omni.ja", MAIN_EDITS, sweep=True,
                    ("chrome/toolkit/content/global/megalist/megalist.css", MEGALIST_CSS)])
 # Both newtab stylesheets get the same four blocks. The dialog rules land in
 # both because classic and nova each ship their own copy of the modal.
-NEWTAB_PATTERN_SVG = (ROOT / "assets" / "newtab-pattern.svg").read_text()
+NEWTAB_PATTERN_SVG = (ROOT / "assets" / "newtab-pattern.svg").read_text(
+    encoding="utf-8"
+)
 
 
 def newtab_pattern_url(color):
@@ -11279,7 +11536,7 @@ body:not(.lightWallpaper):not(.darkWallpaper) {{
   background-color: var(--fg-bg);
   background-image: var(--fg-newtab-pattern);
   background-size: 600px 600px;
-  background-position: center center;
+  background-position: 0 0;
   background-repeat: repeat;
 }}
 """
@@ -11303,18 +11560,16 @@ ABOUT_DIALOG_LOGO_CSS = """
   #leftBox {
     background-image: url("chrome://branding/content/about-logo-accent.svg");
     -moz-context-properties: fill;
-    fill: #ffffff;
     fill: AccentColor;
   }
 }
 """
 
 PRIVATE_LOGO_CSS = """
-/* Private browsing logo follows the accent color, with white as fallback. */
+/* Private browsing logo follows the accent color. */
 .logo {
   background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   -moz-context-properties: fill;
-  fill: #ffffff;
   fill: AccentColor;
 }
 """
@@ -11332,19 +11587,16 @@ PAGE_NAV_LOGO_CSS = """
 .logo {
   background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   -moz-context-properties: fill;
-  fill: #000000;
   fill: AccentColor;
 }
 
 @media (prefers-color-scheme: dark) {
   .logo {
-    fill: #ffffff;
     fill: AccentColor;
   }
 }
 
 :host-context([lwtheme-brighttext]) .logo {
-  fill: #ffffff;
   fill: AccentColor;
 }
 """
@@ -14950,7 +15202,7 @@ COMPACT_APP_CSS = """
   justify-content: center;
   align-items: center;
   border: 0 !important;
-  border-radius: 8px !important;
+  border-radius: var(--border-radius-medium) !important;
   background: transparent !important;
   box-shadow: none !important;
 }
@@ -15046,6 +15298,10 @@ COMPACT_APP_CSS = """
 """
 
 ROOT_EDITS = {
+    "chrome/toolkit/content/global/elements/findbar.js": [
+        ('<hbox anonid="findbar-textbox-wrapper" align="stretch">',
+         '<hbox anonid="findbar-textbox-wrapper" align="center">'),
+    ],
     "moz-src/browser/components/places/PlacesUIUtils.sys.mjs": [
         ("""export var PlacesUIUtils = {
 """,
@@ -15141,6 +15397,8 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/content/browser/browser.js", VARANIS_APP_JS),
                    ("chrome/browser/content/browser/browser.js", VARANIS_TABDRAG_JS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", LINK_PREVIEW_CSS),
+                   ("chrome/browser/skin/classic/browser/browser-shared.css", FINDBAR_CSS),
+                   ("chrome/browser/skin/classic/browser/browser-shared.css", URLBAR_CSS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", COMPACT_APP_CSS),
                    ("chrome/browser/skin/classic/browser/browser-shared.css", CLEAN_UI_CSS),
                    ("chrome/browser/skin/classic/browser/preferences/preferences.css", CLEAN_UI_CSS),

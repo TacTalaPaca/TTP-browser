@@ -16,26 +16,32 @@ for a in "$@"; do
     continue
   fi
   case "$a" in
-    --profile=*|-profile=*) PROFILE_PATH="${a#*=}"; mkdir -p "$PROFILE_PATH"; HAS_PROFILE=1 ;;
+    --profile=*|-profile=*) PROFILE_PATH="${a#*=}";
+      if [ -z "$PROFILE_PATH" ]; then
+        echo "varanis: empty profile path" >&2; exit 1
+      fi
+      mkdir -p "$PROFILE_PATH"; HAS_PROFILE=1 ;;
     --profile|-profile) NEED_PATH=1; HAS_PROFILE=1 ;;
     -P|-ProfileManager) HAS_PROFILE=1 ;;
   esac
 done
+if [ "$NEED_PATH" -eq 1 ]; then
+  echo "varanis: --profile needs a path" >&2; exit 1
+fi
 
-# Default run. Keep data in HOME/.varanis, away from Firefox. A first run
-# moves the old Firegila profile when the new path does not exist.
+# Default profile in HOME/.varanis, moved from the old Firegila path once.
 if [ "$HAS_PROFILE" -eq 0 ]; then
   PROFILE_PATH="${HOME}/.varanis"
   LEGACY_PATH="${HOME}/.firegila"
   if [ ! -e "$PROFILE_PATH" ] && [ -d "$LEGACY_PATH" ]; then
-    mv "$LEGACY_PATH" "$PROFILE_PATH" 2>/dev/null || true
+    mv "$LEGACY_PATH" "$PROFILE_PATH" 2>/dev/null ||
+      echo "varanis: could not move old profile $LEGACY_PATH" >&2
   fi
   mkdir -p "$PROFILE_PATH"
   set -- --profile "$PROFILE_PATH" "$@"
 fi
 
-# A product update rebuilds the startup cache once. Only the cache directory
-# is removed. Preferences and personal data stay.
+# A product update rebuilds only the startup cache, once.
 PRODUCT="$(cat "$DIR/varanis.version" 2>/dev/null || true)"
 if [ -n "$PRODUCT" ] && [ -n "$PROFILE_PATH" ]; then
   MARKER="$PROFILE_PATH/.varanis-version"

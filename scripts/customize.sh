@@ -2,8 +2,16 @@
 # Unpack clean ESR and apply Varanis branding and configs. Linux only.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PRODUCT="$(tr -d ' \n' < "$ROOT/VERSION")"
-ESR="$(tr -d ' \n' < "$ROOT/ESR_VERSION")"
+PRODUCT="$(tr -d ' \r\n\t' < "$ROOT/VERSION")"
+ESR="$(tr -d ' \r\n\t' < "$ROOT/ESR_VERSION")"
+case "$PRODUCT" in
+  ""|.*|*.|*.*.*|*[!0-9.]*)
+    echo "customize: bad VERSION: $PRODUCT" >&2; exit 1 ;;
+esac
+case "$ESR" in
+  [0-9]*.[0-9]*.[0-9]*esr) ;;
+  *) echo "customize: bad ESR_VERSION: $ESR" >&2; exit 1 ;;
+esac
 SRC_TAR="$ROOT/sources/firefox-${ESR}.tar.xz"
 BUILD="$ROOT/build/firefox"
 
@@ -27,7 +35,8 @@ sed "s/@PRODUCT@/$PRODUCT/g" "$ROOT/configs/distribution.ini" \
 grep -q "@PRODUCT@" "$BUILD/distribution/distribution.ini" \
   && { echo "customize: version placeholder left in distribution.ini"; exit 1; }
 cp "$ROOT/configs/policies.json" "$BUILD/distribution/policies.json"
-python3 -c "import json;json.load(open('$BUILD/distribution/policies.json'));print('policies.json: valid JSON')"
+python3 -m json.tool "$BUILD/distribution/policies.json" >/dev/null
+echo "policies.json: valid JSON"
 
 # default prefs. Product version and base ESR come from the two version files.
 sed "s/@PRODUCT@/$PRODUCT/g; s/@ESR@/$ESR/g" "$ROOT/configs/varanis.js" \

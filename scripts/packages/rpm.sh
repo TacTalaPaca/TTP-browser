@@ -1,5 +1,5 @@
 #!/bin/sh
-# RPM package. rpmbuild gets a source tar of the staged tree and a spec.
+# RPM package from the staged tree.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/scripts/packages/common.sh"
@@ -25,7 +25,7 @@ tar -czf "$top/SOURCES/varanis-${VERSION}.tar.gz" \
       -e "s|@MAINTAINER@|$MAINTAINER|" \
       "$ROOT/packaging/rpm/varanis.spec.in"
   printf '\n%%changelog\n* %s %s - %s-%s\n' \
-    "$(LC_ALL=C date '+%a %b %d %Y')" "$MAINTAINER" "$VERSION" "$REVISION"
+    "$(LC_ALL=C date -d "@$(release_epoch)" '+%a %b %d %Y')" "$MAINTAINER" "$VERSION" "$REVISION"
   changelog_bullets | sed 's/^/- /'
 } > "$top/SPECS/varanis.spec"
 
