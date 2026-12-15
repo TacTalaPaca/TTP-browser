@@ -2,6 +2,8 @@
 # Varanis launcher. Uses a separate profile from Firefox.
 DIR="$(dirname "$(readlink -f "$0")")"
 export MOZ_APP_LAUNCHER="$DIR/varanis"
+export MOZ_DESKTOP_FILE_NAME="${MOZ_DESKTOP_FILE_NAME:-varanis}"
+export PULSE_PROP="${PULSE_PROP:+$PULSE_PROP }application.name=Varanis application.icon_name=varanis"
 
 # ESR requires the profile path to exist. Create it when given.
 NEED_PATH=0

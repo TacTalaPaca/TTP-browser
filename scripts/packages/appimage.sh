@@ -37,7 +37,7 @@ mkdir -p "$appdir"
 cp -a "$stage"/. "$appdir"/
 cp "$ROOT/assets/varanis.desktop" "$appdir/varanis.desktop"
 cp "$ROOT/build/icons/icon512.png" "$appdir/varanis.png"
-cp "$ROOT/assets/icons/varanis-logo.svg" "$appdir/varanis.svg"
+cp "$ROOT/build/icons/varanis.svg" "$appdir/varanis.svg"
 cp "$ROOT/packaging/appimage/AppRun" "$appdir/AppRun"
 chmod +x "$appdir/AppRun"
 ln -sf varanis.png "$appdir/.DirIcon"

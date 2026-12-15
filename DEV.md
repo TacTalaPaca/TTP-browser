@@ -95,14 +95,23 @@ the deb and rpm scripts and by `install.sh`, and skipped when missing.
 
 Three SVG sources cover the build:
 
-- `varanis-logo.svg`: full badge for window, desktop and AppImage icons.
-- `varanis-logo-inverted-nobg.svg`: artwork that the app tints with `AccentColor`.
-- `varanis-logo-nobg.svg`: white artwork for the private page PNG fallback.
+- `varanis-logo.svg`: full badge source artwork.
+- `varanis-logo-inverted-nobg.svg`: black artwork for the adaptive favicon and about logo. The app tints the accent variants with `AccentColor`.
+- `varanis-logo-nobg.svg`: white artwork for the private page PNG fallback and for desktop icons.
 
 `scripts/gen-icons.py` renders the PNG sizes into `build/icons/` with
-`rsvg-convert`. `patch-omni-branding.py` writes the window icons, about
-logos, dark about logos and `document.ico` into `omni.ja`. Package scripts use
-`build/icons/icon512.png` and install the full SVG for scalable desktop icons.
+`rsvg-convert`. Desktop and window icons are the white artwork with a dark
+outline, so they read on light and dark panels. The scalable desktop icon is
+generated the same way into `build/icons/varanis.svg`. `patch-omni-branding.py`
+writes the window icons, about logos, dark about logos, the adaptive favicon
+and `document.ico` into `omni.ja`. Package hooks refresh desktop and icon
+caches on install and upgrade, including menu caches when a supported tool
+is present. The launcher sets the PulseAudio and PipeWire stream name and
+icon to Varanis for desktop volume controls.
+It also sets `MOZ_DESKTOP_FILE_NAME=varanis` so the Wayland app id matches
+`varanis.desktop`. Titlebar buttons, borders and shadows stay with the
+system theme. Stock Firefox draws them from GTK symbolic icons and CSD
+placement media queries. Varanis adds no titlebar color overrides.
 
 ## Running the browser
 

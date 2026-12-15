@@ -55,6 +55,12 @@ def svg_at(path, size):
                   f'width="{size}" height="{size}"', text, count=1)
 
 
+def adaptive_svg(text):
+    style = ("<style>@media (prefers-color-scheme: dark) "
+             "{ path { fill: #ffffff; } }</style>")
+    return re.sub(r"(</title>)", rf"\1{style}", text, count=1)
+
+
 def main():
     for size in (16, 32, 48, 64, 128, 192, 256, 384):
         if not icon(size).exists():
@@ -81,12 +87,12 @@ def main():
     ):
         (bdir / name).write_bytes(logo(size, dark).read_bytes())
     logo_svg = svg_at(LOGO_LIGHT, 512)
-    (bdir / "about-logo.svg").write_text(logo_svg, encoding="utf-8")
+    (bdir / "about-logo.svg").write_text(adaptive_svg(logo_svg), encoding="utf-8")
     accent_svg = logo_svg.replace('fill="#000000"', 'fill="context-fill"', 1)
     if 'fill="context-fill"' not in accent_svg:
         raise SystemExit("omni: in-app logo has no fill path")
     (bdir / "about-logo-accent.svg").write_text(accent_svg, encoding="utf-8")
-    favicon = svg_at(LOGO_LIGHT, 32)
+    favicon = adaptive_svg(svg_at(LOGO_LIGHT, 32))
     favicon = favicon.replace(
         "<title>Varanis logo (inverted, no background)</title>",
         "<title>Varanis logo</title>",

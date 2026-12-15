@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3
+
+- Desktop and window icons now use the transparent artwork with a dark outline. They read on light and dark panels.
+- Internal page icons adapt inside the SVG itself. They stay correct on light and dark surfaces, including prompts.
+- Dragging a tab keeps its icon color in dark mode.
+- The sidebar customize panel can quickly add ChatGPT, DeepSeek, Gemini, Claude, Grok, Qwen, Kimi and Z.ai. Gemini takes an optional account number.
+- Desktop volume controls show Varanis. Audio streams carry the Varanis name and icon, and package hooks refresh desktop caches on install and upgrade.
+- The window reports itself as Varanis to the desktop. Icons associate correctly on X11 and Wayland.
+- Auto-collapse now opens with a clip instead of resizing the column. Labels fade on the same timing, box widths animate smoothly, and tab labels and the workspace name hold their final width during the motion.
+- Fixed group tab layout and dragging across vertical and horizontal tabs. Collapsed groups keep split views hidden, reordering within a group keeps its tabs together, end-of-strip drops ungroup cleanly, and closing a grouped tab fills its row. Cross-window drops clean up the reserved slot. The new window and move here drop overlay is clearer.
+
 ## 2.2
 
 - Moved the Find in page bar to the top of the content area. The bar keeps its stock size, surface and row.

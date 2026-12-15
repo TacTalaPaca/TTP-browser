@@ -90,8 +90,7 @@ def check_static_css():
     check("css tab drag motion", "transform var(--fg-tab-drag-motion)" in tabs)
     check(
         "css favicon inverts in dark",
-        'image="chrome://branding/content/favicon.svg"' in tabs
-        and "filter: invert(1)" in tabs,
+        "filter: invert(1)" not in tabs,
     )
     check(
         "css throbber not inverted",
@@ -116,6 +115,9 @@ def check_static_css():
     with zipfile.ZipFile(jar) as extra:
         sidebar_js = extra.read(
             "chrome/browser/content/browser/sidebar/browser-sidebar.js"
+        ).decode()
+        sidebar_customize = extra.read(
+            "chrome/browser/content/browser/sidebar/sidebar-customize.mjs"
         ).decode()
         browser_ftl = extra.read(
             "localization/en-US/browser/browser.ftl"
@@ -143,6 +145,20 @@ def check_static_css():
         "link preview native panel",
         'id="statuspanel"' in browser_xhtml
         and 'id="statuspanel-label"' in browser_xhtml,
+    )
+    check(
+        "quick sites wired",
+        "quickToggle" in sidebar_js
+        and "quickUrls" in sidebar_js
+        and "https://chatgpt.com/" in sidebar_customize
+        and "https://chat.deepseek.com/" in sidebar_customize
+        and "https://gemini.google.com/u/" in sidebar_customize
+        and "https://claude.ai/" in sidebar_customize
+        and "https://grok.com/" in sidebar_customize
+        and "https://chat.qwen.ai/" in sidebar_customize
+        and "https://www.kimi.com/" in sidebar_customize
+        and "https://chat.z.ai/" in sidebar_customize
+        and "varanis-gemini-account" in sidebar_customize,
     )
     check(
         "preview overlay wired",
@@ -340,6 +356,8 @@ def check_static_css():
         "favicon follows theme",
         "<svg" in favicon
         and 'fill="#000000"' in favicon
+        and "@media (prefers-color-scheme: dark)" in favicon
+        and "fill: #ffffff" in favicon
         and favicon.count("<path") == 1,
     )
     check(
@@ -380,6 +398,15 @@ def check_brand():
             and "Exec=varanis %u" in text
             and "Icon=varanis" in text
             and "StartupWMClass=Varanis" in text,
+        )
+        check(
+            "desktop entry fields",
+            "Type=Application" in text
+            and "StartupNotify=true" in text
+            and "Categories=Network;WebBrowser;" in text
+            and "MimeType=text/html;" in text
+            and "application/xhtml+xml" in text,
+            text,
         )
     readme = ROOT / "README.md"
     esr_version = (ROOT / "ESR_VERSION").read_text().strip()
@@ -433,6 +460,47 @@ def check_brand():
             "brand launcher profiles",
             ".varanis" in text and ".firegila" in text,
         )
+        check(
+            "launcher desktop identity",
+            "MOZ_DESKTOP_FILE_NAME" in text
+            and "PULSE_PROP" in text
+            and "application.name=Varanis" in text
+            and "application.icon_name=varanis" in text
+            and "--class Varanis --name Varanis" in text,
+            text,
+        )
+    hooks = (
+        ROOT / "packaging" / "deb" / "postinst",
+        ROOT / "packaging" / "deb" / "postrm",
+        ROOT / "packaging" / "rpm" / "varanis.spec.in",
+        ROOT / "packaging" / "arch" / "varanis.install",
+        ROOT / "scripts" / "install.sh",
+    )
+    for hook in hooks:
+        text = hook.read_text()
+        check(
+            f"desktop cache hooks {hook.relative_to(ROOT)}",
+            "command -v update-desktop-database" in text
+            and "command -v gtk-update-icon-cache" in text
+            and ("kbuildsycoca" not in text or "command -v kbuildsycoca" in text),
+            str(hook),
+        )
+    tarball = (ROOT / "scripts" / "packages" / "tarball.sh").read_text()
+    install = (ROOT / "scripts" / "install.sh").read_text()
+    check(
+        "tarball icon set",
+        "for size in 16 32 48 64 128 256" in tarball
+        and 'icon${size}.png' in tarball
+        and "varanis.svg" in tarball,
+    )
+    check(
+        "user install desktop metadata",
+        "for size in 16 32 48 64 128 256" in install
+        and "share/metainfo" in install
+        and "org.varanis.Varanis.metainfo.xml" in install
+        and 'Exec="%s" %%u' in install,
+    )
+
 
 
 def check_newtab_shortcuts():
@@ -754,7 +822,14 @@ def test_launcher_cache():
         launcher.chmod(0o755)
         (temp / "varanis.version").write_text("1.4\n")
         fake = temp / "firefox"
-        fake.write_text("#!/bin/sh\nexit 0\n")
+        fake.write_text(
+            "#!/bin/sh\n"
+            'if [ -n "$VARANIS_TEST_CAPTURE" ]; then\n'
+            '  printf "%s\\n%s\\n%s\\n" "$MOZ_DESKTOP_FILE_NAME" '
+            '"$PULSE_PROP" "$*" > "$VARANIS_TEST_CAPTURE"\n'
+            "fi\n"
+            "exit 0\n"
+        )
         fake.chmod(0o755)
 
         first = temp / "first"
@@ -848,6 +923,164 @@ def test_launcher_cache():
             old.is_dir() and (old / "keep.txt").exists(),
             str(both_home),
         )
+
+        capture_home = temp / "capture home"
+        capture_home.mkdir(parents=True)
+        capture_profile = capture_home / "profile"
+        capture_file = temp / "captured env.txt"
+        env = dict(os.environ)
+        env["HOME"] = str(capture_home)
+        env["PULSE_PROP"] = "media.role=music"
+        env["VARANIS_TEST_CAPTURE"] = str(capture_file)
+        subprocess.run(
+            [str(launcher), "--profile", str(capture_profile)],
+            check=True,
+            timeout=20,
+            env=env,
+        )
+        lines = capture_file.read_text().splitlines()
+        desktop_name = lines[0] if lines else ""
+        pulse_prop = lines[1] if len(lines) > 1 else ""
+        args = lines[2] if len(lines) > 2 else ""
+        check(
+            "launcher desktop app id",
+            desktop_name == "varanis",
+            desktop_name,
+        )
+        check(
+            "launcher pulse identity merge",
+            "media.role=music" in pulse_prop
+            and pulse_prop.endswith(
+                "application.name=Varanis application.icon_name=varanis"
+            ),
+            pulse_prop,
+        )
+        check(
+            "launcher x11 class args",
+            "--class Varanis" in args
+            and "--name Varanis" in args
+            and f"--profile {capture_profile}" in args,
+            args,
+        )
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+
+def test_install_tarball():
+    temp = Path(tempfile.mkdtemp(prefix="varanis install "))
+    try:
+        src = temp / "src"
+        app = src / "varanis"
+        (app / "icons").mkdir(parents=True)
+        shutil.copy(
+            ROOT / "assets" / "varanis.desktop", app / "varanis.desktop"
+        )
+        shutil.copy(
+            ROOT / "packaging" / "common" / "org.varanis.Varanis.metainfo.xml",
+            app / "org.varanis.Varanis.metainfo.xml",
+        )
+        binary = app / "varanis"
+        binary.write_text("#!/bin/sh\n")
+        binary.chmod(0o755)
+        sizes = (16, 32, 48, 64, 128, 256)
+        for size in sizes:
+            (app / "icons" / f"icon{size}.png").write_bytes(b"png")
+        (app / "icons" / "varanis.png").write_bytes(b"png512")
+        (app / "icons" / "varanis.svg").write_text("<svg/>\n")
+        tarball = temp / "varanis-test.tar.xz"
+        subprocess.run(
+            ["tar", "-cJf", str(tarball), "-C", str(src), "varanis"],
+            check=True,
+            timeout=60,
+        )
+        prefix = temp / "prefix with space"
+        fakebin = temp / "fakebin"
+        fakebin.mkdir()
+        cache_log = temp / "cache.log"
+        for name in (
+            "update-desktop-database",
+            "gtk-update-icon-cache",
+            "kbuildsycoca6",
+        ):
+            tool = fakebin / name
+            tool.write_text(
+                "#!/bin/sh\n"
+                f'echo "{name} $*" >> "$VARANIS_CACHE_LOG"\n'
+            )
+            tool.chmod(0o755)
+        env = dict(os.environ)
+        env["PREFIX"] = str(prefix)
+        env["VARANIS_CACHE_LOG"] = str(cache_log)
+        env["PATH"] = f"{fakebin}{os.pathsep}{env.get('PATH', '')}"
+        subprocess.run(
+            [str(ROOT / "scripts" / "install.sh"), str(tarball)],
+            check=True,
+            timeout=120,
+            env=env,
+        )
+        desktop = prefix / "share" / "applications" / "varanis.desktop"
+        text = desktop.read_text()
+        exec_line = next(
+            (line for line in text.splitlines() if line.startswith("Exec=")),
+            "",
+        )
+        check(
+            "install desktop exec quoted path",
+            exec_line == f'Exec="{prefix}/bin/varanis" %u',
+            exec_line,
+        )
+        icons = [
+            prefix
+            / "share"
+            / "icons"
+            / "hicolor"
+            / f"{size}x{size}"
+            / "apps"
+            / "varanis.png"
+            for size in (*sizes, 512)
+        ]
+        icons.append(
+            prefix
+            / "share"
+            / "icons"
+            / "hicolor"
+            / "scalable"
+            / "apps"
+            / "varanis.svg"
+        )
+        check(
+            "install icon set",
+            all(path.exists() for path in icons),
+            str([str(path) for path in icons if not path.exists()]),
+        )
+        metainfo = (
+            prefix
+            / "share"
+            / "metainfo"
+            / "org.varanis.Varanis.metainfo.xml"
+        )
+        check("install metainfo", metainfo.exists(), str(metainfo))
+        caches = cache_log.read_text() if cache_log.exists() else ""
+        check(
+            "install cache refresh",
+            "update-desktop-database" in caches
+            and "gtk-update-icon-cache" in caches
+            and "kbuildsycoca6" in caches,
+            caches,
+        )
+        validator = shutil.which("desktop-file-validate")
+        if validator:
+            result = subprocess.run(
+                [validator, str(desktop)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            check(
+                "install desktop validates",
+                result.returncode == 0,
+                result.stderr.strip(),
+            )
     finally:
         shutil.rmtree(temp, ignore_errors=True)
 
@@ -2325,6 +2558,1159 @@ def test_vertical_group_motion():
         b.cleanup()
 
 
+def test_vertical_label_fade():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    prefs["varanis.sidebar.autoCollapseTabs"] = True
+    prefs["varanis.workspaces.enabled"] = True
+    b = Browser(prefs, "vfade")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const tab = gBrowser.addTab("about:blank?fade", {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        await new Promise(r => setTimeout(r, 500));
+        const root = document.documentElement;
+        const container = document.getElementById("vertical-tabs-container");
+        const label = tab.querySelector(".tab-label-container");
+        const workspaces = document.getElementById("varanis-workspaces");
+        const wsText = workspaces?.querySelector(".toolbarbutton-text");
+        const wsArrow = workspaces?.querySelector(".varanis-workspace-arrow-box");
+        // Slow the motion so mid-state samples never race the end of the
+        // transition on a loaded machine.
+        root.style.setProperty("--fg-tabs-motion", "500ms");
+        const read = () => {
+          const cs = getComputedStyle(label);
+          const cr = container.getBoundingClientRect();
+          const clip = getComputedStyle(container).clipPath || "";
+          const nums = (clip.match(/-?[\d.]+px/g) || []).map(parseFloat);
+          const barW = nums.length >= 4 ? cr.width - nums[1] - nums[3] : cr.width;
+          const wr = workspaces?.getBoundingClientRect();
+          const ar = wsArrow?.getBoundingClientRect();
+          return {
+            labelMax: cs.maxWidth,
+            labelOpacity: parseFloat(cs.opacity),
+            labelW: label.getBoundingClientRect().width,
+            bgW: tab.querySelector(".tab-background")?.getBoundingClientRect().width ?? 0,
+            tabW: tab.getBoundingClientRect().width,
+            wsTextW: wsText?.getBoundingClientRect().width ?? 0,
+            wsArrowStart: wr && ar ? ar.x - wr.x : null,
+            barW,
+            transition: cs.transition,
+          };
+        };
+        const collapsed = read();
+        const tabRect = tab.getBoundingClientRect();
+        const hitInside = document.elementFromPoint(
+          tabRect.x + tabRect.width / 2, tabRect.y + tabRect.height / 2
+        )?.closest?.("#vertical-tabs-container");
+        const hitOutside = document.elementFromPoint(
+          tabRect.x + 100, tabRect.y + tabRect.height / 2
+        )?.closest?.("#vertical-tabs-container");
+        root.setAttribute("fg-tabs-revealed", "");
+        await new Promise(r => setTimeout(r, 90));
+        const midExpand = read();
+        root.setAttribute("fg-tabs-open", "");
+        await new Promise(r => setTimeout(r, 600));
+        const openSettled = read();
+        root.removeAttribute("fg-tabs-revealed");
+        await new Promise(r => setTimeout(r, 90));
+        const midCollapse = read();
+        await new Promise(r => setTimeout(r, 550));
+        root.removeAttribute("fg-tabs-open");
+        await new Promise(r => setTimeout(r, 50));
+        const collapsedAgain = read();
+        root.setAttribute("fg-tabs-revealed", "");
+        root.setAttribute("fg-tabs-open", "");
+        await new Promise(r => setTimeout(r, 600));
+        container.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+        await new Promise(r => setTimeout(r, 90));
+        const leaveMid = {
+          ...read(),
+          revealed: root.hasAttribute("fg-tabs-revealed"),
+          open: root.hasAttribute("fg-tabs-open"),
+        };
+        await new Promise(r => setTimeout(r, 700));
+        const leaveDone = {
+          ...read(),
+          revealed: root.hasAttribute("fg-tabs-revealed"),
+        };
+        root.setAttribute("fg-tabs-opposite", "");
+        root.setAttribute("fg-tabs-revealed", "");
+        await new Promise(r => setTimeout(r, 90));
+        const oppMid = read();
+        await new Promise(r => setTimeout(r, 550));
+        root.setAttribute("fg-tabs-open", "");
+        await new Promise(r => setTimeout(r, 50));
+        root.removeAttribute("fg-tabs-revealed");
+        await new Promise(r => setTimeout(r, 90));
+        const oppMidCollapse = {
+          ...read(),
+          open: root.hasAttribute("fg-tabs-open"),
+        };
+        await new Promise(r => setTimeout(r, 550));
+        root.removeAttribute("fg-tabs-open");
+        root.removeAttribute("fg-tabs-opposite");
+        await new Promise(r => setTimeout(r, 100));
+        const sidebar = document.getElementById("sidebar-container");
+        const hadEnd = sidebar?.hasAttribute("sidebar-positionend");
+        sidebar?.setAttribute("sidebar-positionend", "");
+        await new Promise(r => setTimeout(r, 100));
+        root.setAttribute("fg-tabs-revealed", "");
+        await new Promise(r => setTimeout(r, 90));
+        const endMid = read();
+        root.setAttribute("fg-tabs-open", "");
+        await new Promise(r => setTimeout(r, 550));
+        const endOpen = read();
+        root.removeAttribute("fg-tabs-revealed");
+        await new Promise(r => setTimeout(r, 90));
+        const endMidCollapse = {
+          ...read(),
+          open: root.hasAttribute("fg-tabs-open"),
+        };
+        await new Promise(r => setTimeout(r, 50));
+        root.removeAttribute("fg-tabs-open");
+        if (!hadEnd) {
+          sidebar?.removeAttribute("sidebar-positionend");
+        }
+        await new Promise(r => setTimeout(r, 50));
+        done(JSON.stringify({
+          collapsed, midExpand, openSettled,
+          midCollapse, collapsedAgain, leaveMid, leaveDone,
+          oppMid, oppMidCollapse, endMid, endOpen, endMidCollapse,
+          hitInside: !!hitInside, hitOutside: !!hitOutside,
+        }));
+        """)
+        check(
+            "clip hit test follows visible strip",
+            result.get("hitInside") is True and result.get("hitOutside") is False,
+            str(result),
+        )
+        check(
+            "label fade collapsed labels hidden",
+            result.get("collapsed", {}).get("labelMax") == "0px"
+            and result.get("collapsed", {}).get("labelOpacity") == 0,
+            str(result.get("collapsed")),
+        )
+        check(
+            "label fade in during expand",
+            result.get("midExpand", {}).get("barW", 0) > 60
+            and result.get("midExpand", {}).get("labelW", 0) > 0
+            and 0 < result.get("midExpand", {}).get("labelOpacity", 0) < 1
+            and "opacity" in str(result.get("midExpand", {}).get("transition", "")),
+            str(result.get("midExpand")),
+        )
+        check(
+            "label layout frozen during expand",
+            abs(
+                result.get("midExpand", {}).get("labelW", 0)
+                - result.get("openSettled", {}).get("labelW", 999)
+            ) < 1
+            and result.get("midExpand", {}).get("tabW", 0) > 200,
+            str(result.get("midExpand")),
+        )
+        check(
+            "label fade open settled",
+            result.get("openSettled", {}).get("labelOpacity") == 1
+            and result.get("openSettled", {}).get("labelW", 0) > 10,
+            str(result.get("openSettled")),
+        )
+        check(
+            "workspace text and icon fixed during expand",
+            result.get("collapsed", {}).get("wsTextW") == 0
+            and result.get("midExpand", {}).get("wsTextW", 0) > 100
+            and abs(
+                result.get("midExpand", {}).get("wsTextW", 0)
+                - result.get("openSettled", {}).get("wsTextW", 999)
+            ) < 1
+            and result.get("openSettled", {}).get("wsArrowStart", 99) < 12
+            and abs(
+                result.get("midExpand", {}).get("wsArrowStart", 99)
+                - result.get("openSettled", {}).get("wsArrowStart", 999)
+            ) < 1,
+            str(result),
+        )
+        check(
+            "tab background grows with clip",
+            30 < result.get("collapsed", {}).get("bgW", 0) < 35
+            and 60 < result.get("midExpand", {}).get("bgW", 0) < 219
+            and result.get("openSettled", {}).get("bgW", 0) > 200
+            and 60 < result.get("midCollapse", {}).get("bgW", 0) < 219,
+            str(result),
+        )
+        check(
+            "label fade out during shrink",
+            60 < result.get("midCollapse", {}).get("barW", 999) < 219
+            and result.get("midCollapse", {}).get("labelW", 0) > 0
+            and 0 < result.get("midCollapse", {}).get("labelOpacity", 1) < 1,
+            str(result.get("midCollapse")),
+        )
+        check(
+            "label fade collapsed again",
+            result.get("collapsedAgain", {}).get("barW", 999) < 60
+            and result.get("collapsedAgain", {}).get("labelMax") == "0px"
+            and result.get("collapsedAgain", {}).get("labelOpacity") == 0,
+            str(result.get("collapsedAgain")),
+        )
+        check(
+            "label fade leave shrinks at once",
+            result.get("leaveMid", {}).get("revealed") is False
+            and result.get("leaveMid", {}).get("open") is True
+            and result.get("leaveMid", {}).get("barW", 999) < 219
+            and result.get("leaveMid", {}).get("labelOpacity", 1) < 1,
+            str(result.get("leaveMid")),
+        )
+        check(
+            "label layout frozen opposite expand",
+            result.get("oppMid", {}).get("barW", 0) > 60
+            and abs(
+                result.get("oppMid", {}).get("labelW", 0)
+                - result.get("openSettled", {}).get("labelW", 999)
+            ) < 1,
+            str(result.get("oppMid")),
+        )
+        check(
+            "label layout frozen opposite collapse",
+            result.get("oppMidCollapse", {}).get("open") is True
+            and 60 < result.get("oppMidCollapse", {}).get("barW", 999) < 219
+            and abs(
+                result.get("oppMidCollapse", {}).get("labelW", 0)
+                - result.get("openSettled", {}).get("labelW", 999)
+            ) < 1
+            and 0 < result.get("oppMidCollapse", {}).get("labelOpacity", 1) < 1,
+            str(result.get("oppMidCollapse")),
+        )
+        check(
+            "label fade leave finishes collapsed",
+            result.get("leaveDone", {}).get("revealed") is False
+            and result.get("leaveDone", {}).get("barW", 999) < 60
+            and result.get("leaveDone", {}).get("labelOpacity") == 0,
+            str(result.get("leaveDone")),
+        )
+        check(
+            "label layout frozen end anchor expand",
+            result.get("endMid", {}).get("barW", 0) > 60
+            and result.get("endOpen", {}).get("barW", 0) > 200
+            and abs(
+                result.get("endMid", {}).get("labelW", 0)
+                - result.get("openSettled", {}).get("labelW", 999)
+            ) < 1
+            and abs(
+                result.get("endMid", {}).get("wsTextW", 0)
+                - result.get("openSettled", {}).get("wsTextW", 999)
+            ) < 1
+            and abs(
+                result.get("endMid", {}).get("wsArrowStart", 99)
+                - result.get("openSettled", {}).get("wsArrowStart", 98)
+            ) < 1,
+            str(result),
+        )
+        check(
+            "label layout frozen end anchor collapse",
+            result.get("endMidCollapse", {}).get("open") is True
+            and 60 < result.get("endMidCollapse", {}).get("barW", 999) < 219
+            and abs(
+                result.get("endMidCollapse", {}).get("labelW", 0)
+                - result.get("openSettled", {}).get("labelW", 999)
+            ) < 1
+            and abs(
+                result.get("endMidCollapse", {}).get("wsTextW", 0)
+                - result.get("openSettled", {}).get("wsTextW", 999)
+            ) < 1
+            and 0 < result.get("endMidCollapse", {}).get("labelOpacity", 1) < 1,
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_group_layout_orientation():
+    b = Browser(COMMON_PREFS, "grouplayout")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const a = mk("about:blank?ga1"), s1 = mk("about:blank?gs1"), s2 = mk("about:blank?gs2");
+        const b = mk("about:blank?gb1"), c = mk("about:blank?gc1"), d = mk("about:blank?gc2");
+        const plain = mk("about:blank?gplain");
+        await new Promise(r => setTimeout(r, 350));
+        const wrapper = gBrowser.addTabSplitView([s1, s2], { trigger: "menu_add" });
+        await new Promise(r => setTimeout(r, 350));
+        const splitGroup = gBrowser.addTabGroup([a, s1, s2, b], {
+          label: "SplitGroup", color: "blue", isUserTriggered: true,
+        });
+        const otherGroup = gBrowser.addTabGroup([c, d], {
+          label: "Other", color: "green", isUserTriggered: true,
+        });
+        otherGroup.collapsed = true;
+        gBrowser.selectedTab = plain;
+        await new Promise(r => setTimeout(r, 500));
+        const readLayout = () => {
+          const tc = gBrowser.tabContainer;
+          const orient = tc.getAttribute("orient");
+          const box = tc.arrowScrollbox;
+          const items = [];
+          const add = (el, label) => {
+            if (!el) return;
+            const cs = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            if (
+              cs.display === "none" ||
+              cs.visibility === "hidden" ||
+              parseFloat(cs.opacity) === 0 ||
+              !rect.width ||
+              !rect.height
+            ) {
+              return;
+            }
+            items.push({
+              label,
+              start: orient === "vertical" ? rect.top : rect.left,
+              end: orient === "vertical" ? rect.bottom : rect.right,
+              width: rect.width,
+              height: rect.height,
+            });
+          };
+          for (const child of Array.from(box.children)) {
+            if (child.matches?.("tab")) {
+              add(child, "tab");
+            } else if (child.localName === "tab-group") {
+              const labelContainer = child.labelElement.closest(
+                ".tab-group-label-container"
+              );
+              add(labelContainer, "label:" + child.label);
+              for (const groupChild of Array.from(child.children)) {
+                if (groupChild.matches?.("tab")) {
+                  add(groupChild, "group-tab");
+                } else if (groupChild.localName === "tab-split-view-wrapper") {
+                  add(groupChild, "split");
+                }
+              }
+            } else if (child.localName === "tab-split-view-wrapper") {
+              add(child, "split");
+            }
+          }
+          items.sort((x, y) => x.start - y.start);
+          let overlaps = 0;
+          for (let i = 1; i < items.length; i++) {
+            if (items[i].start < items[i - 1].end - 0.6) overlaps++;
+          }
+          const wcs = getComputedStyle(wrapper);
+          const wr = wrapper.getBoundingClientRect();
+          return {
+            orient,
+            overlaps,
+            items,
+            wrapperDisplay: wcs.display,
+            wrapperWidth: wr.width,
+            wrapperHeight: wr.height,
+            splitCollapsed: splitGroup.collapsed,
+            otherCollapsed: otherGroup.collapsed,
+            transforms: Array.from(
+              box.querySelectorAll(".tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper")
+            ).filter(el => getComputedStyle(el).transform !== "none").length,
+          };
+        };
+        const states = {};
+        states.hOpen = readLayout();
+        splitGroup.collapsed = true;
+        await new Promise(r => setTimeout(r, 550));
+        states.hCollapsed = readLayout();
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+        await new Promise(r => setTimeout(r, 650));
+        states.vCollapsed = readLayout();
+        splitGroup.collapsed = false;
+        await new Promise(r => setTimeout(r, 550));
+        states.vOpen = readLayout();
+        Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+        await new Promise(r => setTimeout(r, 650));
+        states.hOpenAgain = readLayout();
+        splitGroup.collapsed = true;
+        await new Promise(r => setTimeout(r, 550));
+        states.hCollapsedAgain = readLayout();
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+        await new Promise(r => setTimeout(r, 650));
+        states.vCollapsedAgain = readLayout();
+        done(JSON.stringify(states));
+        """)
+        expected_orient = {
+            "hOpen": "horizontal",
+            "hCollapsed": "horizontal",
+            "vCollapsed": "vertical",
+            "vOpen": "vertical",
+            "hOpenAgain": "horizontal",
+            "hCollapsedAgain": "horizontal",
+            "vCollapsedAgain": "vertical",
+        }
+        collapsed_states = (
+            "hCollapsed",
+            "vCollapsed",
+            "hCollapsedAgain",
+            "vCollapsedAgain",
+        )
+        open_states = ("hOpen", "vOpen", "hOpenAgain")
+        for name, orient in expected_orient.items():
+            state = result.get(name, {})
+            check(
+                f"group layout {name} orient",
+                state.get("orient") == orient
+                and state.get("otherCollapsed") is True
+                and state.get("overlaps") == 0
+                and state.get("transforms") == 0,
+                str(state),
+            )
+            labels = [item.get("label") for item in state.get("items", [])]
+            check(
+                f"group layout {name} labels",
+                "label:SplitGroup" in labels and "label:Other" in labels,
+                str(labels),
+            )
+            if name in collapsed_states:
+                check(
+                    f"group layout {name} collapsed wrapper hidden",
+                    state.get("wrapperDisplay") == "none"
+                    and state.get("wrapperWidth") == 0
+                    and state.get("wrapperHeight") == 0,
+                    str(state),
+                )
+            if name in open_states:
+                check(
+                    f"group layout {name} split visible",
+                    state.get("wrapperDisplay") != "none"
+                    and state.get("wrapperWidth", 0) > 100
+                    and state.get("wrapperHeight", 0) > 20,
+                    str(state),
+                )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_drag_groups():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    b = Browser(prefs, "draggroups")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        window.VaranisTabDrag.testMode = true;
+        window.mk = u =>
+          gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        window.dragEl = async (el, x, y, opts = {}) => {
+          const { hold = 0, hover = 6, delay = 30 } = opts;
+          const r = el.getBoundingClientRect();
+          const dt = new DataTransfer();
+          dt.mozSetDataAt("application/x-moz-tabbrowser-tab", el, 0);
+          dt.effectAllowed = "move";
+          el._dragData = {
+            movingTabs: [el], movingTabsSet: new Set([el]), fromTabList: false,
+            offsetX: 0, offsetY: 0, screenX: r.left + r.width / 2,
+            screenY: r.top + r.height / 2,
+          };
+          const ev = (type, ex, ey) => new DragEvent(type, {
+            bubbles: true, cancelable: true, clientX: ex, clientY: ey,
+            screenX: ex, screenY: ey, dataTransfer: dt,
+          });
+          gBrowser.tabContainer.dispatchEvent(
+            ev("dragstart", r.left + r.width / 2, r.top + r.height / 2)
+          );
+          await new Promise(r => setTimeout(r, 80));
+          for (let i = 0; i < hover; i++) {
+            window.dispatchEvent(ev("dragover", x, y));
+            await new Promise(r => setTimeout(r, delay));
+          }
+          if (hold) await new Promise(r => setTimeout(r, hold));
+          const during = {
+            active: window.VaranisTabDrag.active,
+            groupActive: window.VaranisTabDrag.groupActive,
+            insert: window.VaranisTabDrag.insertIndex,
+            shifts: window.VaranisTabDrag.shifts.size,
+          };
+          window.dispatchEvent(ev("drop", x, y));
+          await new Promise(r => setTimeout(r, 350));
+          el.dispatchEvent(ev("dragend", x, y));
+          await new Promise(r => setTimeout(r, 250));
+          return during;
+        };
+        window.snapTabs = () => ({
+          order: Array.from(gBrowser.tabs).map(t => ({
+            url: t.linkedBrowser?.currentURI?.spec || "",
+            group: t.group?.label || "",
+          })),
+          groups: Array.from(document.querySelectorAll("tab-group")).map(g => ({
+            label: g.label,
+            collapsed: g.collapsed,
+            tabs: g.tabs.map(t => t.linkedBrowser?.currentURI?.spec || ""),
+          })),
+          transforms: Array.from(
+            document.querySelectorAll(
+              "#tabbrowser-tabs .tabbrowser-tab, #tabbrowser-tabs .tab-group-label-container, #tabbrowser-tabs tab-split-view-wrapper"
+            )
+          ).filter(el => getComputedStyle(el).transform !== "none").length,
+          placeholder: !!document.getElementById("varanis-tab-drop-placeholder"),
+          spacer: !!document.querySelector(".varanis-tab-drag-spacer"),
+          active: window.VaranisTabDrag.active,
+        });
+        done(JSON.stringify({ ok: true }));
+        """)
+
+        boundary = m.value(r"""
+        const p = mk("about:blank?gp");
+        const a1 = mk("about:blank?a1"), a2 = mk("about:blank?a2"), a3 = mk("about:blank?a3");
+        const b1 = mk("about:blank?b1"), b2 = mk("about:blank?b2");
+        await new Promise(r => setTimeout(r, 300));
+        window.alpha = gBrowser.addTabGroup([a1, a2, a3], {
+          label: "Alpha", color: "blue", isUserTriggered: true,
+        });
+        window.beta = gBrowser.addTabGroup([b1, b2], {
+          label: "Beta", color: "green", isUserTriggered: true,
+        });
+        gBrowser.selectedTab = p;
+        await new Promise(r => setTimeout(r, 450));
+        const ar = a3.getBoundingClientRect();
+        const during = await dragEl(a1, ar.left + ar.width / 2, ar.bottom - 2, { hover: 8 });
+        done(JSON.stringify({
+          during,
+          snap: snapTabs(),
+          alphaTabs: alpha.tabs.map(t => t.linkedBrowser?.currentURI?.spec),
+          betaTabs: beta.tabs.map(t => t.linkedBrowser?.currentURI?.spec),
+          a1Group: a1.group?.label || "",
+        }));
+        """)
+        check(
+            "drag intra-group boundary stays in group",
+            boundary.get("during", {}).get("active") is True
+            and boundary.get("alphaTabs") == [
+                "about:blank?a2",
+                "about:blank?a3",
+                "about:blank?a1",
+            ]
+            and boundary.get("betaTabs") == ["about:blank?b1", "about:blank?b2"]
+            and boundary.get("a1Group") == "Alpha"
+            and boundary.get("snap", {}).get("transforms") == 0
+            and boundary.get("snap", {}).get("active") is False,
+            str(boundary),
+        )
+
+        end_drop = m.value(r"""
+        const a2 = Array.from(gBrowser.tabs).find(
+          t => t.linkedBrowser?.currentURI?.spec?.includes("about:blank?a2")
+        );
+        const box = gBrowser.tabContainer.arrowScrollbox.getBoundingClientRect();
+        const during = await dragEl(a2, box.left + box.width / 2, box.bottom - 2, { hover: 8 });
+        done(JSON.stringify({
+          during,
+          snap: snapTabs(),
+          a2Group: a2.group?.label || "",
+          last: gBrowser.tabs[gBrowser.tabs.length - 1]?.linkedBrowser?.currentURI?.spec,
+        }));
+        """)
+        check(
+            "drag out to strip end ungroups",
+            end_drop.get("a2Group") == ""
+            and end_drop.get("last") == "about:blank?a2"
+            and end_drop.get("snap", {}).get("transforms") == 0
+            and end_drop.get("snap", {}).get("placeholder") is False
+            and end_drop.get("snap", {}).get("active") is False,
+            str(end_drop),
+        )
+
+        collapsed_drop = m.value(r"""
+        alpha.collapsed = true;
+        const c = mk("about:blank?collapse-drop");
+        gBrowser.selectedTab = c;
+        await new Promise(r => setTimeout(r, 450));
+        const lr = alpha.labelElement.getBoundingClientRect();
+        const during = await dragEl(
+          c, lr.left + lr.width / 2, lr.top + lr.height / 2, { hold: 650, hover: 4 }
+        );
+        done(JSON.stringify({
+          during,
+          collapsed: alpha.collapsed,
+          alphaTabs: alpha.tabs.map(t => t.linkedBrowser?.currentURI?.spec),
+          snap: snapTabs(),
+        }));
+        """)
+        check(
+            "drag into collapsed group label dwell",
+            collapsed_drop.get("during", {}).get("groupActive") is True
+            and collapsed_drop.get("during", {}).get("shifts") == 0
+            and collapsed_drop.get("collapsed") is True
+            and "about:blank?collapse-drop" in collapsed_drop.get("alphaTabs", [])
+            and collapsed_drop.get("snap", {}).get("transforms") == 0,
+            str(collapsed_drop),
+        )
+
+        create_group = m.value(r"""
+        const u1 = mk("about:blank?u1"), u2 = mk("about:blank?u2");
+        await new Promise(r => setTimeout(r, 300));
+        gBrowser.selectedTab = u1;
+        await new Promise(r => setTimeout(r, 150));
+        const ur = u2.getBoundingClientRect();
+        const before = document.querySelectorAll("tab-group").length;
+        const during = await dragEl(
+          u1, ur.left + ur.width / 2, ur.top + ur.height / 2, { hold: 650, hover: 4 }
+        );
+        const groups = document.querySelectorAll("tab-group");
+        done(JSON.stringify({
+          during,
+          before,
+          after: groups.length,
+          same: !!u1.group && u1.group === u2.group,
+          tabs: u1.group ? u1.group.tabs.map(t => t.linkedBrowser?.currentURI?.spec) : [],
+          snap: snapTabs(),
+        }));
+        """)
+        check(
+            "drag create group vertical",
+            create_group.get("during", {}).get("groupActive") is True
+            and create_group.get("after") == create_group.get("before", 0) + 1
+            and create_group.get("same") is True
+            and "about:blank?u1" in create_group.get("tabs", [])
+            and "about:blank?u2" in create_group.get("tabs", [])
+            and create_group.get("snap", {}).get("transforms") == 0,
+            str(create_group),
+        )
+
+        label_drag = m.value(r"""
+        const t = mk("about:blank?label-target");
+        const x = mk("about:blank?lx"), y = mk("about:blank?ly");
+        await new Promise(r => setTimeout(r, 300));
+        const g = gBrowser.addTabGroup([x, y], {
+          label: "LabelDrag", color: "green", isUserTriggered: true,
+        });
+        await new Promise(r => setTimeout(r, 400));
+        gBrowser.selectedTab = t;
+        await new Promise(r => setTimeout(r, 150));
+        const tr = t.getBoundingClientRect();
+        const label = g.labelElement;
+        const during = await dragEl(
+          label, tr.left + tr.width / 2, tr.top + 6, { hover: 8 }
+        );
+        const order = Array.from(gBrowser.tabs).map(tab => tab.linkedBrowser?.currentURI?.spec);
+        done(JSON.stringify({
+          during,
+          order,
+          collapsed: g.collapsed,
+          tabs: g.tabs.map(tab => tab.linkedBrowser?.currentURI?.spec),
+          selected: gBrowser.selectedTab?.linkedBrowser?.currentURI?.spec,
+          snap: snapTabs(),
+        }));
+        """)
+        label_order = label_drag.get("order", [])
+        check(
+            "drag group label vertical",
+            label_drag.get("during", {}).get("active") is True
+            and label_drag.get("collapsed") is False
+            and label_drag.get("tabs") == ["about:blank?lx", "about:blank?ly"]
+            and label_drag.get("selected") == "about:blank?label-target"
+            and "about:blank?lx" in label_order
+            and "about:blank?label-target" in label_order
+            and label_order.index("about:blank?lx")
+            < label_order.index("about:blank?label-target")
+            and label_drag.get("snap", {}).get("transforms") == 0,
+            str(label_drag),
+        )
+
+        horizontal_boundary = m.value(r"""
+        Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+        await new Promise(r => setTimeout(r, 650));
+        const hp = mk("about:blank?hp");
+        const h1 = mk("about:blank?h1"), h2 = mk("about:blank?h2"), h3 = mk("about:blank?h3");
+        const k1 = mk("about:blank?k1"), k2 = mk("about:blank?k2");
+        await new Promise(r => setTimeout(r, 350));
+        const ha = gBrowser.addTabGroup([h1, h2, h3], {
+          label: "HAlpha", color: "blue", isUserTriggered: true,
+        });
+        gBrowser.addTabGroup([k1, k2], {
+          label: "HBeta", color: "green", isUserTriggered: true,
+        });
+        gBrowser.selectedTab = hp;
+        await new Promise(r => setTimeout(r, 450));
+        const h3r = h3.getBoundingClientRect();
+        const during = await dragEl(h1, h3r.right - 2, h3r.top + h3r.height / 2, { hover: 8 });
+        done(JSON.stringify({
+          during,
+          tabs: ha.tabs.map(t => t.linkedBrowser?.currentURI?.spec),
+          group: h1.group?.label || "",
+          snap: snapTabs(),
+        }));
+        """)
+        check(
+            "drag intra-group boundary horizontal",
+            horizontal_boundary.get("during", {}).get("active") is True
+            and horizontal_boundary.get("tabs") == [
+                "about:blank?h2",
+                "about:blank?h3",
+                "about:blank?h1",
+            ]
+            and horizontal_boundary.get("group") == "HAlpha"
+            and horizontal_boundary.get("snap", {}).get("transforms") == 0,
+            str(horizontal_boundary),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_drag_hint():
+    b = Browser(COMMON_PREFS, "draghint")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = (gb, url) =>
+          gb.addTab(url, { triggeringPrincipal: principal, skipAnimation: true });
+        const src1 = mk(gBrowser, "about:blank?hint1");
+        const src2 = mk(gBrowser, "about:blank?hint2");
+        await new Promise(r => setTimeout(r, 350));
+        gBrowser.selectedTab = src1;
+        await new Promise(r => setTimeout(r, 150));
+        const startDrag = (win, el) => {
+          const r = el.getBoundingClientRect();
+          const dt = new win.DataTransfer();
+          dt.mozSetDataAt("application/x-moz-tabbrowser-tab", el, 0);
+          dt.effectAllowed = "move";
+          el._dragData = {
+            movingTabs: [el], movingTabsSet: new Set([el]), fromTabList: false,
+            offsetX: 0, offsetY: 0, screenX: r.left + r.width / 2,
+            screenY: r.top + r.height / 2,
+          };
+          const ev = (type, x, y) => new win.DragEvent(type, {
+            bubbles: true, cancelable: true, clientX: x, clientY: y,
+            screenX: x, screenY: y, dataTransfer: dt,
+          });
+          win.gBrowser.tabContainer.dispatchEvent(
+            ev("dragstart", r.left + r.width / 2, r.top + r.height / 2)
+          );
+          return { dt, ev };
+        };
+        const readHint = (win, tag) => {
+          const c = win.VaranisTabDrag;
+          const shield = win.document.getElementById("varanis-tab-drag-shield");
+          const hint = shield?.querySelector(".varanis-tab-drag-hint");
+          const sr = shield?.getBoundingClientRect();
+          const hr = hint?.getBoundingClientRect();
+          const scs = shield ? win.getComputedStyle(shield) : null;
+          const hcs = hint ? win.getComputedStyle(hint) : null;
+          return {
+            tag,
+            mode: c.mode,
+            active: c.active,
+            hintText: hint?.textContent || "",
+            hintHidden: hint?.hidden,
+            shieldActive: shield?.hasAttribute("fg-active") || false,
+            shieldW: sr?.width || 0,
+            shieldH: sr?.height || 0,
+            outlineWidth: scs?.outlineWidth || "",
+            outlineColor: scs?.outlineColor || "",
+            shieldBg: scs?.backgroundColor || "",
+            hintW: hr?.width || 0,
+            hintH: hr?.height || 0,
+            hintBorder: hcs?.borderTopWidth || "",
+            hintBg: hcs?.backgroundColor || "",
+            hintRadius: hcs?.borderRadius || "",
+            hintPaddingTop: hcs?.paddingTop || "",
+            hintPaddingLeft: hcs?.paddingLeft || "",
+            hintBefore: hint ? win.getComputedStyle(hint, "::before").content : "",
+            rootRadius: win
+              .getComputedStyle(win.document.documentElement)
+              .getPropertyValue("--fg-radius")
+              .trim(),
+            hintAnim: hcs?.animationName || "",
+          };
+        };
+        const { dt: srcDt, ev: srcEv } = startDrag(window, src1);
+        await new Promise(r => setTimeout(r, 80));
+        window.dispatchEvent(
+          srcEv("dragover", window.innerWidth / 2, window.innerHeight / 2)
+        );
+        await new Promise(r => setTimeout(r, 180));
+        const sourceHint = readHint(window, "source");
+        window.VaranisTabDrag.cleanup();
+        window.dispatchEvent(
+          srcEv("dragend", window.innerWidth / 2, window.innerHeight / 2)
+        );
+        await new Promise(r => setTimeout(r, 180));
+        const sourceClean = {
+          active: window.VaranisTabDrag.active,
+          placeholder: !!document.getElementById("varanis-tab-drop-placeholder"),
+          shield: !!document.getElementById("varanis-tab-drag-shield"),
+        };
+
+        const w2 = window.OpenBrowserWindow({ private: false });
+        await new Promise(r => setTimeout(r, 1500));
+        mk(w2.gBrowser, "about:blank?dst0");
+        mk(w2.gBrowser, "about:blank?dst1");
+        await new Promise(r => setTimeout(r, 450));
+        const src3 = mk(gBrowser, "about:blank?hint3");
+        await new Promise(r => setTimeout(r, 250));
+        const { dt, ev } = startDrag(window, src3);
+        await new Promise(r => setTimeout(r, 80));
+        const cx = w2.innerWidth / 2, cy = w2.innerHeight / 2;
+        const w2Ev = (type, x, y) => new w2.DragEvent(type, {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+          screenX: x, screenY: y, dataTransfer: dt,
+        });
+        w2.dispatchEvent(w2Ev("dragenter", cx, cy));
+        w2.dispatchEvent(w2Ev("dragover", cx, cy));
+        await new Promise(r => setTimeout(r, 180));
+        const targetHint = readHint(w2, "target");
+        w2.dispatchEvent(w2Ev("dragleave", cx, cy));
+        await new Promise(r => setTimeout(r, 250));
+        window.dispatchEvent(ev("dragend", 300, 80));
+        await new Promise(r => setTimeout(r, 180));
+        const targetClean = {
+          active: w2.VaranisTabDrag.active,
+          placeholder: !!w2.document.getElementById("varanis-tab-drop-placeholder"),
+          shield: !!w2.document.getElementById("varanis-tab-drag-shield"),
+          sourceActive: window.VaranisTabDrag.active,
+        };
+        done(JSON.stringify({ sourceHint, sourceClean, targetHint, targetClean }));
+        """)
+        for name in ("sourceHint", "targetHint"):
+            hint = result.get(name, {})
+            check(
+                f"drag hint {name} visible",
+                hint.get("hintHidden") is False
+                and hint.get("shieldActive") is True
+                and hint.get("hintW", 0) > 140
+                and 30 <= hint.get("hintH", 0) <= 36
+                and hint.get("shieldW", 0) > 300
+                and hint.get("shieldH", 0) > 200,
+                str(hint),
+            )
+            check(
+                f"drag hint {name} styling",
+                hint.get("outlineWidth") == "1px"
+                and hint.get("outlineColor") not in ("", "transparent")
+                and "rgba(0, 0, 0, 0)" not in str(hint.get("hintBg"))
+                and hint.get("hintBorder") == "1px"
+                and hint.get("hintRadius") == hint.get("rootRadius")
+                and hint.get("hintRadius") not in ("", "0px")
+                and hint.get("hintPaddingTop") == "5px"
+                and hint.get("hintPaddingLeft") == "12px"
+                and hint.get("hintBefore") == "none"
+                and hint.get("hintAnim") == "varanis-hint-in",
+                str(hint),
+            )
+        check(
+            "drag hint source text",
+            result.get("sourceHint", {}).get("hintText") == "Drop for new window"
+            and result.get("sourceHint", {}).get("mode") == "move",
+            str(result.get("sourceHint")),
+        )
+        check(
+            "drag hint target text",
+            result.get("targetHint", {}).get("hintText") == "Drop to this window"
+            and result.get("targetHint", {}).get("mode") == "target",
+            str(result.get("targetHint")),
+        )
+        check(
+            "drag hint cleanup",
+            result.get("sourceClean", {}).get("active") is False
+            and result.get("sourceClean", {}).get("placeholder") is False
+            and result.get("sourceClean", {}).get("shield") is False
+            and result.get("targetClean", {}).get("active") is False
+            and result.get("targetClean", {}).get("placeholder") is False
+            and result.get("targetClean", {}).get("shield") is False
+            and result.get("targetClean", {}).get("sourceActive") is False,
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_cross_window_group():
+    b = Browser(COMMON_PREFS, "crossgroup")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = (gb, url) =>
+          gb.addTab(url, { triggeringPrincipal: principal, skipAnimation: true });
+        for (let i = 0; i < 3; i++) mk(gBrowser, "about:blank?src" + i);
+        await new Promise(r => setTimeout(r, 450));
+        const srcTabs = Array.from(gBrowser.tabs).filter(t =>
+          t.linkedBrowser?.currentURI?.spec?.includes("about:blank?src")
+        );
+        const group = gBrowser.addTabGroup([srcTabs[0], srcTabs[1]], {
+          label: "CrossGroup", color: "blue", isUserTriggered: true,
+        });
+        await new Promise(r => setTimeout(r, 450));
+        const label = group.labelElement;
+        const w2 = window.OpenBrowserWindow({ private: false });
+        await new Promise(r => setTimeout(r, 1500));
+        for (let i = 0; i < 4; i++) mk(w2.gBrowser, "about:blank?dst" + i);
+        await new Promise(r => setTimeout(r, 550));
+        const dstTabs = Array.from(w2.gBrowser.tabs).filter(t =>
+          t.linkedBrowser?.currentURI?.spec?.includes("about:blank?dst")
+        );
+        const evFor = (win, dt) => (type, x, y) =>
+          new win.DragEvent(type, {
+            bubbles: true, cancelable: true, clientX: x, clientY: y,
+            screenX: x, screenY: y, dataTransfer: dt,
+          });
+        const lr = label.getBoundingClientRect();
+        const dt = new DataTransfer();
+        dt.mozSetDataAt("application/x-moz-tabbrowser-tab", label, 0);
+        dt.effectAllowed = "move";
+        label._dragData = {
+          movingTabs: [label], movingTabsSet: new Set([label]), fromTabList: false,
+          offsetX: 0, offsetY: 0, screenX: lr.left + lr.width / 2,
+          screenY: lr.top + lr.height / 2,
+        };
+        const srcEv = evFor(window, dt);
+        const dstEv = evFor(w2, dt);
+        gBrowser.tabContainer.dispatchEvent(
+          srcEv("dragstart", lr.left + lr.width / 2, lr.top + lr.height / 2)
+        );
+        await new Promise(r => setTimeout(r, 90));
+        const target = dstTabs[1];
+        const tr0 = target.getBoundingClientRect();
+        w2.dispatchEvent(dstEv("dragenter", tr0.left + 2, tr0.top + tr0.height / 2));
+        for (let i = 0; i < 6; i++) {
+          const tr = target.getBoundingClientRect();
+          w2.dispatchEvent(dstEv("dragover", tr.left + 2, tr.top + tr.height / 2));
+          await new Promise(r => setTimeout(r, 35));
+        }
+        await new Promise(r => setTimeout(r, 200));
+        const ph = w2.document.getElementById("varanis-tab-drop-placeholder");
+        const during = {
+          mode: w2.VaranisTabDrag.mode,
+          block: w2.VaranisTabDrag.block,
+          placeholderHidden: !ph || ph.hidden,
+          hintText: w2.document.querySelector(".varanis-tab-drag-hint")?.textContent || "",
+        };
+        const tr = target.getBoundingClientRect();
+        w2.dispatchEvent(dstEv("drop", tr.left + 2, tr.top + tr.height / 2));
+        await new Promise(r => setTimeout(r, 500));
+        gBrowser.tabContainer.dispatchEvent(
+          srcEv("dragend", tr.left + 2, tr.top + tr.height / 2)
+        );
+        await new Promise(r => setTimeout(r, 300));
+        const dstTabsAfter = Array.from(w2.gBrowser.tabs);
+        const dstGroups = Array.from(w2.document.querySelectorAll("tab-group"));
+        done(JSON.stringify({
+          during,
+          dstCount: dstTabsAfter.length,
+          dstUnlinked: dstTabsAfter.filter(t => !t.linkedBrowser).length,
+          dstBrowsersOk: Array.from(w2.gBrowser.browsers).every(Boolean),
+          dstGroups: dstGroups.map(g => ({
+            label: g.label,
+            tabs: g.tabs.map(t => t.linkedBrowser?.currentURI?.spec || ""),
+          })),
+          srcActive: window.VaranisTabDrag.active,
+          dstActive: w2.VaranisTabDrag.active,
+          cleaned:
+            !w2.document.getElementById("varanis-tab-drop-placeholder") &&
+            !w2.document.getElementById("varanis-tab-drag-shield") &&
+            !w2.document.querySelector(".varanis-tab-drag-spacer"),
+        }));
+        """)
+        check(
+            "cross group target mode",
+            result.get("during", {}).get("mode") == "target"
+            and result.get("during", {}).get("block") is True
+            and result.get("during", {}).get("placeholderHidden") is False,
+            str(result.get("during")),
+        )
+        check(
+            "cross group adopted",
+            result.get("dstCount") == 7
+            and result.get("dstUnlinked") == 0
+            and result.get("dstBrowsersOk") is True
+            and any(
+                g.get("label") == "CrossGroup"
+                and g.get("tabs") == ["about:blank?src0", "about:blank?src1"]
+                for g in result.get("dstGroups", [])
+            ),
+            str(result),
+        )
+        check(
+            "cross group cleanup",
+            result.get("srcActive") is False
+            and result.get("dstActive") is False
+            and result.get("cleaned") is True,
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_group_close_spacing():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    b = Browser(prefs, "groupclose")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u =>
+          gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const p = mk("about:blank?plain");
+        const g1 = mk("about:blank?g1"), g2 = mk("about:blank?g2");
+        const g3 = mk("about:blank?g3"), g4 = mk("about:blank?g4");
+        await new Promise(r => setTimeout(r, 400));
+        const group = gBrowser.addTabGroup([g1, g2, g3, g4], {
+          label: "Closable", color: "blue", isUserTriggered: true,
+        });
+        gBrowser.selectedTab = p;
+        await new Promise(r => setTimeout(r, 500));
+        const read = tag => {
+          const tc = gBrowser.tabContainer;
+          const orient = tc.getAttribute("orient");
+          const vertical = orient === "vertical";
+          const labelBox = group.labelElement
+            .closest(".tab-group-label-container")
+            .getBoundingClientRect();
+          const tabs = group.tabs.map(t => {
+            const r = t.getBoundingClientRect();
+            const cs = getComputedStyle(t);
+            return {
+              url: t.linkedBrowser?.currentURI?.spec || "",
+              x: r.x,
+              y: r.y,
+              width: r.width,
+              height: r.height,
+              closing: t.closing,
+              fadein: t.hasAttribute("fadein"),
+              opacity: cs.opacity,
+            };
+          });
+          const sorted = tabs.slice().sort((a, b) =>
+            vertical ? a.y - b.y : a.x - b.x
+          );
+          const gaps = [];
+          for (let i = 1; i < sorted.length; i++) {
+            gaps.push(vertical
+              ? sorted[i].y - (sorted[i - 1].y + sorted[i - 1].height)
+              : sorted[i].x - (sorted[i - 1].x + sorted[i - 1].width));
+          }
+          return {
+            tag,
+            orient,
+            groupCount: group.tabs.length,
+            domCount: document.querySelectorAll(".tabbrowser-tab").length,
+            closingInDom: document.querySelectorAll(".tabbrowser-tab[closing]").length,
+            labelBox: {
+              x: labelBox.x,
+              y: labelBox.y,
+              width: labelBox.width,
+              height: labelBox.height,
+            },
+            labelGap: vertical
+              ? sorted.length
+                ? sorted[0].y - (labelBox.y + labelBox.height)
+                : 0
+              : sorted.length
+                ? sorted[0].x - (labelBox.x + labelBox.width)
+                : 0,
+            tabs: sorted,
+            gaps,
+            transforms: Array.from(
+              document.querySelectorAll(
+                "#tabbrowser-tabs .tabbrowser-tab, #tabbrowser-tabs .tab-group-label-container, #tabbrowser-tabs tab-split-view-wrapper"
+              )
+            ).filter(el => getComputedStyle(el).transform !== "none").length,
+          };
+        };
+        const states = {};
+        gBrowser.removeTab(g2, { animate: true });
+        await new Promise(r => setTimeout(r, 30));
+        const closingTabV = Array.from(gBrowser.tabs).find(t => t.closing);
+        states.vCloseTransition = closingTabV
+          ? getComputedStyle(closingTabV).transition
+          : "";
+        await new Promise(r => setTimeout(r, 570));
+        states.vAfterClose = read("vAfterClose");
+        Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+        await new Promise(r => setTimeout(r, 650));
+        states.hAfterClose = read("hAfterClose");
+        gBrowser.removeTab(g4, { animate: true });
+        await new Promise(r => setTimeout(r, 30));
+        const closingTabH = Array.from(gBrowser.tabs).find(t => t.closing);
+        states.hCloseTransition = closingTabH
+          ? getComputedStyle(closingTabH).transition
+          : "";
+        await new Promise(r => setTimeout(r, 570));
+        states.hAfterSecondClose = read("hAfterSecondClose");
+        Services.prefs.setBoolPref("sidebar.verticalTabs", true);
+        await new Promise(r => setTimeout(r, 650));
+        states.vAgain = read("vAgain");
+        Services.prefs.setBoolPref("sidebar.verticalTabs", false);
+        await new Promise(r => setTimeout(r, 650));
+        states.hAgain = read("hAgain");
+        done(JSON.stringify(states));
+        """)
+        for name, state in result.items():
+            if not isinstance(state, dict):
+                continue
+            vertical = state.get("orient") == "vertical"
+            expected = 2 if name in ("hAfterSecondClose", "vAgain", "hAgain") else 3
+            tabs = state.get("tabs", [])
+            check(
+                f"group close {name} counts",
+                state.get("groupCount") == expected
+                and len(tabs) == expected
+                and state.get("closingInDom") == 0
+                and state.get("transforms") == 0
+                and all(t.get("closing") is False for t in tabs),
+                str(state),
+            )
+            if vertical:
+                check(
+                    f"group close {name} vertical spacing",
+                    all(abs(t.get("height", 0) - 36) < 0.6 for t in tabs)
+                    and all(abs(gap) < 0.6 for gap in state.get("gaps", []))
+                    and abs(state.get("labelGap", 99)) < 0.6,
+                    str(state),
+                )
+            else:
+                widths = [t.get("width", 0) for t in tabs]
+                check(
+                    f"group close {name} horizontal spacing",
+                    widths
+                    and all(abs(widths[0] - w) < 0.6 for w in widths)
+                    and all(abs(gap) < 0.6 for gap in state.get("gaps", []))
+                    and 0 <= state.get("labelGap", 99) <= 4,
+                    str(state),
+                )
+        v_transition = str(result.get("vCloseTransition", ""))
+        h_transition = str(result.get("hCloseTransition", ""))
+        check(
+            "group close vertical short transition",
+            "max-height 0.1s" in v_transition
+            and "opacity 0.1s" in v_transition
+            and "flex-basis" not in v_transition,
+            v_transition,
+        )
+        check(
+            "group close horizontal short transition",
+            "max-width 0.1s" in h_transition
+            and "min-width 0.1s" in h_transition
+            and "0.18s" not in h_transition,
+            h_transition,
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_chrome_layout():
     b = Browser({**COMMON_PREFS, "varanis.workspaces.enabled": True}, "layout")
     try:
@@ -2678,6 +4064,197 @@ def test_findbar():
             "urlbar text stays still",
             abs(result.get("after", 0) - result.get("base", 0)) <= 0.5
             and result.get("identityGap") == "0px",
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_webpanel_quick():
+    b = Browser(
+        {
+            **COMMON_PREFS,
+            "sidebar.verticalTabs": True,
+            "varanis.sidebar.webPanelsEnabled": True,
+        },
+        "webpanelquick",
+    )
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const shown = await SidebarController.show("viewCustomizeSidebar");
+        const deep = sel => {
+          const out = [];
+          const walk = node => {
+            if (node.querySelectorAll) out.push(...node.querySelectorAll(sel));
+            for (const el of node.querySelectorAll?.("*") || []) {
+              if (el.shadowRoot) walk(el.shadowRoot);
+            }
+          };
+          const sbDoc = SidebarController.browser?.contentDocument;
+          if (sbDoc) walk(sbDoc);
+          walk(document);
+          return out;
+        };
+        for (let i = 0; i < 25 && !deep(".varanis-quick-site").length; i++) {
+          await new Promise(r => setTimeout(r, 200));
+        }
+        const details = deep(".varanis-quick-sites")[0];
+        const closedInitially = !!details && !details.open;
+        details?.querySelector("summary")?.click();
+        await new Promise(r => setTimeout(r, 300));
+        const rows = () => deep(".varanis-quick-site");
+        const rowFor = name =>
+          rows().find(r =>
+            (r.querySelector("moz-checkbox")?.label || "").includes(name)
+          );
+        const labels = rows().map(
+          r => r.querySelector("moz-checkbox")?.label || ""
+        );
+        const input = deep("#varanis-gemini-account")[0];
+        window.VaranisWebPanels.quickToggle(
+          "https://gemini.google.com/u/7/", "Google Gemini 7"
+        );
+        await new Promise(r => setTimeout(r, 500));
+        const discovered = {
+          value: deep("#varanis-gemini-account")[0]?.value,
+          label: rowFor("Gemini")?.querySelector("moz-checkbox")?.label,
+          checked: rowFor("Gemini")?.querySelector("moz-checkbox")?.checked,
+        };
+        window.VaranisWebPanels.quickToggle(
+          "https://gemini.google.com/u/7/", "Google Gemini 7"
+        );
+        await new Promise(r => setTimeout(r, 500));
+        const discoveredCleared = {
+          value: deep("#varanis-gemini-account")[0]?.value,
+          label: rowFor("Gemini")?.querySelector("moz-checkbox")?.label,
+          checked: rowFor("Gemini")?.querySelector("moz-checkbox")?.checked,
+        };
+        const sanitized = {};
+        if (input) {
+          const typeText = async text => {
+            input.value = text;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            await new Promise(r => setTimeout(r, 120));
+            return input.value;
+          };
+          sanitized.letter = await typeText("e5x");
+          sanitized.over99 = await typeText("100");
+          sanitized.zero = await typeText("0");
+          sanitized.leadingZero = await typeText("04");
+          await new Promise(r => setTimeout(r, 300));
+        }
+        const gemLabel = rowFor("Gemini")?.querySelector("moz-checkbox")?.label;
+        rowFor("ChatGPT")?.querySelector("moz-checkbox")?.click();
+        await new Promise(r => setTimeout(r, 400));
+        rowFor("Gemini")?.querySelector("moz-checkbox")?.click();
+        await new Promise(r => setTimeout(r, 400));
+        const afterAdd = window.VaranisWebPanels.quickUrls();
+        const chatChecked = rowFor("ChatGPT")?.querySelector("moz-checkbox")?.checked;
+        const gemChecked = rowFor("Gemini")?.querySelector("moz-checkbox")?.checked;
+        rowFor("ChatGPT")?.querySelector("moz-checkbox")?.click();
+        await new Promise(r => setTimeout(r, 400));
+        const afterRemove = window.VaranisWebPanels.quickUrls();
+        window.VaranisWebPanels.quickToggle("https://chatgpt.com/", "ChatGPT");
+        await new Promise(r => setTimeout(r, 500));
+        const chatCheckedExternal = rowFor("ChatGPT")?.querySelector("moz-checkbox")?.checked;
+        const freshInput = deep("#varanis-gemini-account")[0];
+        if (freshInput) {
+          freshInput.value = "";
+          freshInput.dispatchEvent(new Event("input", { bubbles: true }));
+          await new Promise(r => setTimeout(r, 200));
+        }
+        const gemUncheckedOnEmpty = rowFor("Gemini")?.querySelector("moz-checkbox")?.checked;
+        if (freshInput) {
+          freshInput.value = "4";
+          freshInput.dispatchEvent(new Event("input", { bubbles: true }));
+          await new Promise(r => setTimeout(r, 200));
+        }
+        const gemCheckedOnFour = rowFor("Gemini")?.querySelector("moz-checkbox")?.checked;
+        done(JSON.stringify({
+          shown,
+          rowCount: rows().length,
+          labels,
+          hasInput: !!input,
+          discovered,
+          discoveredCleared,
+          sanitized,
+          closedInitially,
+          openAfterToggles: deep(".varanis-quick-sites")[0]?.open ?? null,
+          gemLabel,
+          afterAdd,
+          chatChecked,
+          gemChecked,
+          afterRemove,
+          chatCheckedExternal,
+          gemUncheckedOnEmpty,
+          gemCheckedOnFour,
+        }));
+        """)
+        check(
+            "quick sites list",
+            result.get("shown") is True
+            and result.get("closedInitially") is True
+            and result.get("openAfterToggles") is True
+            and result.get("rowCount") == 8
+            and result.get("labels") == [
+                "ChatGPT",
+                "DeepSeek",
+                "Google Gemini",
+                "Claude",
+                "Grok",
+                "Qwen",
+                "Kimi",
+                "Z.ai",
+            ],
+            str(result),
+        )
+        check(
+            "quick sites gemini discovers external panel",
+            result.get("discovered") == {
+                "value": "7",
+                "label": "Google Gemini 7",
+                "checked": True,
+            }
+            and result.get("discoveredCleared") == {
+                "value": "",
+                "label": "Google Gemini",
+                "checked": False,
+            },
+            str(result),
+        )
+        check(
+            "quick sites gemini sanitized",
+            result.get("sanitized") == {
+                "letter": "5",
+                "over99": "10",
+                "zero": "",
+                "leadingZero": "4",
+            },
+            str(result.get("sanitized")),
+        )
+        check(
+            "quick sites gemini account",
+            result.get("hasInput") is True
+            and result.get("gemLabel") == "Google Gemini 4"
+            and "https://gemini.google.com/u/4/" in (result.get("afterAdd") or [])
+            and result.get("gemChecked") is True,
+            str(result),
+        )
+        check(
+            "quick sites sync external",
+            result.get("chatCheckedExternal") is True
+            and result.get("gemUncheckedOnEmpty") is False
+            and result.get("gemCheckedOnFour") is True,
+            str(result),
+        )
+        check(
+            "quick sites toggle",
+            "https://chatgpt.com/" in (result.get("afterAdd") or [])
+            and result.get("chatChecked") is True
+            and "https://chatgpt.com/" not in (result.get("afterRemove") or []),
             str(result),
         )
     finally:
@@ -4183,6 +5760,7 @@ TESTS = {
     "newtab": check_newtab_shortcuts,
     "ublock": check_bundled_extension,
     "launcher": test_launcher_cache,
+    "install_tarball": test_install_tarball,
     "rename": test_rename_migration,
     "weather": test_weather_removed,
     "horizontal": test_horizontal,
@@ -4194,8 +5772,15 @@ TESTS = {
     "vertical": test_vertical,
     "vertical_motion": test_vertical_motion,
     "vertical_group_motion": test_vertical_group_motion,
+    "vertical_label_fade": test_vertical_label_fade,
+    "group_layout_orientation": test_group_layout_orientation,
+    "group_close_spacing": test_group_close_spacing,
+    "drag_groups": test_drag_groups,
+    "drag_hint": test_drag_hint,
+    "cross_window_group": test_cross_window_group,
     "chrome_layout": test_chrome_layout,
     "findbar": test_findbar,
+    "webpanel_quick": test_webpanel_quick,
     "page_nav_logo": test_page_nav_logo,
     "link_preview": test_link_preview,
     "link_preview_overlay": test_link_preview_overlay,
@@ -4217,6 +5802,7 @@ QUICK = [
     "newtab",
     "ublock",
     "findbar",
+    "webpanel_quick",
     "link_preview",
     "link_preview_overlay",
     "shortcuts",

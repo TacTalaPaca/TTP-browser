@@ -30,6 +30,17 @@
     <keyword>Firefox</keyword>
   </keywords>
   <releases>
+    <release version="2.3" date="2026-12-15">
+      <description>
+        <p>Desktop and window icons now use the transparent artwork with a dark outline.</p>
+        <p>Internal page icons stay correct on light and dark surfaces. Dragging a tab keeps its icon color in dark mode.</p>
+        <p>The window identifies itself to the desktop, and icons associate correctly on X11 and Wayland.</p>
+        <p>Desktop volume controls show Varanis, and package hooks refresh desktop caches on install and upgrade.</p>
+        <p>The sidebar customize panel can quickly add ChatGPT, DeepSeek, Gemini, Claude, Grok, Qwen, Kimi and Z.ai. Gemini takes an optional account number.</p>
+        <p>Auto-collapse opens with a clip motion. Labels fade with the motion, and box widths animate smoothly.</p>
+        <p>Fixed group tab layout, tab closing and drag spacing across vertical and horizontal tabs. The window drop hint is clearer.</p>
+      </description>
+    </release>
     <release version="2.2" date="2026-12-08">
       <description>
         <p>Moves the Find in page bar to the top of the content area with a wider field, a centered search icon, inset match arrows and the match count next to the field.</p>

@@ -93,7 +93,7 @@ stage_root() {
     "$dest/usr/share/icons/hicolor/scalable/apps"
   cp "$ROOT/build/icons/icon512.png" \
     "$dest/usr/share/icons/hicolor/512x512/apps/varanis.png"
-  cp "$ROOT/assets/icons/varanis-logo.svg" \
+  cp "$ROOT/build/icons/varanis.svg" \
     "$dest/usr/share/icons/hicolor/scalable/apps/varanis.svg"
   cp "$ROOT/packaging/common/org.varanis.Varanis.metainfo.xml" \
     "$dest/usr/share/metainfo/org.varanis.Varanis.metainfo.xml"

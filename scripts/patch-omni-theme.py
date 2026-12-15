@@ -2212,6 +2212,59 @@ SettingGroupManager.registerGroups({
                 false
               )}
             ></moz-checkbox>
+            ${when(
+              Services.prefs.getBoolPref(
+                "varanis.sidebar.webPanelsEnabled",
+                false
+              ),
+              () => html`
+                <details
+                  class="varanis-quick-sites"
+                  ?open=${!!this._quickOpen}
+                  @click=${e => {
+                    if (e.target.closest(".varanis-quick-sites-summary")) {
+                      e.preventDefault();
+                      this._quickOpen = !this._quickOpen;
+                      this.requestUpdate();
+                    }
+                  }}
+                >
+                  <summary
+                    class="varanis-quick-sites-summary"
+                    data-l10n-id="varanis-quick-sites-heading"
+                    >Quick add websites</summary>
+                  <div class="varanis-quick-sites-list">
+                    ${this.#quickSites().map(
+                      site => html`
+                        <div class="varanis-quick-site">
+                          <moz-checkbox
+                            type="checkbox"
+                            label=${site.label}
+                            ?checked=${this.#quickSiteChecked(site)}
+                            @change=${e => this.#toggleQuickSite(e, site)}
+                          ></moz-checkbox>
+                          ${site.gemini
+                            ? html`<label
+                                  class="varanis-quick-gemini-label"
+                                  data-l10n-id="varanis-quick-gemini-account-label"
+                                  >Account No.</label
+                                ><span
+                                  class="varanis-quick-gemini-slot"
+                                ></span>`
+                            : ""}
+                        </div>
+                      `
+                    )}
+                    ${this._quickLimit
+                      ? html`<div
+                          class="varanis-quick-limit"
+                          data-l10n-id="varanis-webpanel-error-limit"
+                        ></div>`
+                      : ""}
+                  </div>
+                </details>
+              `
+            )}
           </moz-fieldset>
 """),
         ("""  #toggleExpandOnHover(e) {
@@ -2270,6 +2323,139 @@ SettingGroupManager.registerGroups({
       "varanis.sidebar.webPanelsEnabled",
       e.target.checked
     );
+    this.requestUpdate();
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this._quickSyncHandler = () => this.requestUpdate();
+    Services.prefs.addObserver(
+      "varanis.sidebar.webPanels",
+      this._quickSyncHandler
+    );
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this._quickSyncHandler) {
+      Services.prefs.removeObserver(
+        "varanis.sidebar.webPanels",
+        this._quickSyncHandler
+      );
+      this._quickSyncHandler = null;
+    }
+  }
+
+  #geminiAccountDigits() {
+    const value =
+      this._geminiAccount !== undefined
+        ? this._geminiAccount
+        : this.#discoveredGeminiDigits();
+    const digits = String(value).trim().replace(/\\D+/g, "").slice(0, 2);
+    const number = Number(digits);
+    return digits && number >= 1 && number <= 99 ? String(number) : "";
+  }
+
+  updated() {
+    const slot =
+      this.querySelector(".varanis-quick-gemini-slot") ||
+      this.shadowRoot?.querySelector(".varanis-quick-gemini-slot");
+    if (!slot) {
+      return;
+    }
+    const existing = slot.querySelector("input");
+    if (existing) {
+      // A panel added or removed outside the panel updates the field while
+      // the user has not typed a value of their own.
+      if (this._geminiAccount === undefined) {
+        const discovered = this.#discoveredGeminiDigits();
+        if (existing.value !== discovered) {
+          existing.value = discovered;
+        }
+      }
+      return;
+    }
+    const input = document.createElement("input");
+    input.id = "varanis-gemini-account";
+    input.className = "varanis-quick-gemini-account";
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.autocomplete = "off";
+    input.placeholder = "Optional";
+    input.setAttribute("data-l10n-id", "varanis-quick-gemini-account");
+    input.value = this.#geminiAccountDigits();
+    input.maxLength = 2;
+    input.addEventListener("input", e => {
+      const digits = e.target.value.replace(/\\D+/g, "").slice(0, 2);
+      const number = Number(digits);
+      e.target.value =
+        digits && number >= 1 && number <= 99 ? String(number) : "";
+      this._geminiAccount = e.target.value;
+      const box = e.target
+        .closest(".varanis-quick-site")
+        ?.querySelector("moz-checkbox");
+      if (box) {
+        const target = this.#geminiUrlAndLabel();
+        box.label = target.label;
+        box.checked = this.#quickUrls().includes(target.url);
+      }
+    });
+    slot.appendChild(input);
+  }
+
+  #quickUrls() {
+    return this.getWindow().VaranisWebPanels?.quickUrls?.() || [];
+  }
+
+  #discoveredGeminiDigits() {
+    for (const url of this.#quickUrls()) {
+      const match = url.match(/^https:\\/\\/gemini\\.google\\.com\\/u\\/(\\d+)\\/$/);
+      const number = match ? Number(match[1]) : NaN;
+      if (number >= 1 && number <= 99) {
+        return String(number);
+      }
+    }
+    return "";
+  }
+
+  #geminiUrlAndLabel() {
+    const digits = this.#geminiAccountDigits();
+    return {
+      url: digits
+        ? `https://gemini.google.com/u/${digits}/`
+        : "https://gemini.google.com/",
+      label: digits ? `Google Gemini ${digits}` : "Google Gemini",
+    };
+  }
+
+  #quickSites() {
+    return [
+      { label: "ChatGPT", url: "https://chatgpt.com/" },
+      { label: "DeepSeek", url: "https://chat.deepseek.com/" },
+      { ...this.#geminiUrlAndLabel(), gemini: true },
+      { label: "Claude", url: "https://claude.ai/" },
+      { label: "Grok", url: "https://grok.com/" },
+      { label: "Qwen", url: "https://chat.qwen.ai/" },
+      { label: "Kimi", url: "https://www.kimi.com/" },
+      { label: "Z.ai", url: "https://chat.z.ai/" },
+    ];
+  }
+
+  #quickSiteChecked(site) {
+    return this.#quickUrls().includes(site.url);
+  }
+
+  #toggleQuickSite(e, site) {
+    e.stopPropagation();
+    const api = this.getWindow().VaranisWebPanels;
+    if (!api?.quickToggle) {
+      this.requestUpdate();
+      return;
+    }
+    const target = site.gemini ? this.#geminiUrlAndLabel() : site;
+    const result = api.quickToggle(target.url, target.label);
+    this._quickLimit = result === null;
+    this.requestUpdate();
   }
 """),
     ],
@@ -2281,6 +2467,9 @@ SettingGroupManager.registerGroups({
          "varanis-auto-collapse-tabs =\n  .label = Auto-collapse tabs\n\n"
          "varanis-tabs-opposite =\n  .label = Tabs on the opposite side\n\n"
          "varanis-webpanels-toggle =\n  .label = Add websites to sidebar\n\n"
+         "varanis-quick-sites-heading = Quick add websites\n\n"
+         "varanis-quick-gemini-account =\n  .placeholder = Optional\n  .aria-label = Google Gemini account number\n\n"
+         "varanis-quick-gemini-account-label = Account No.\n\n"
          "varanis-webpanel-add-heading = Add website to sidebar\n\n"
          "varanis-webpanel-url-field =\n  .placeholder = https://example.com\n\n"
          "varanis-webpanel-name-field =\n  .placeholder = Name (optional)\n\n"
@@ -4260,6 +4449,21 @@ function getTopSitesCount(prefValues) {
         return;
       }
 """),
+        ("""      let unpinnedChildren = Array.from(this.arrowScrollbox.children);
+      // remove arrowScrollbox periphery element.
+      unpinnedChildren.pop();
+""",
+         """      let unpinnedChildren = Array.from(this.arrowScrollbox.children);
+      // remove arrowScrollbox periphery element.
+      unpinnedChildren.pop();
+      // The cross-window drop spacer is a flex child of the row, not a tab.
+      unpinnedChildren = unpinnedChildren.filter(
+        child =>
+          child.tagName == "tab" ||
+          child.tagName == "tab-group" ||
+          child.tagName == "tab-split-view-wrapper"
+      );
+"""),
     ],
     # Shift+Click on a link opens the Varanis preview overlay. The check
     # runs before the stock new-window path, and falls through when the
@@ -4504,17 +4708,7 @@ TAB_GROUP_CSS = """
   --fg-tab-row-height: calc(var(--tab-min-height) + 2 * var(--fg-tabs-tab-padding));
 }
 
-/* Internal page favicons follow the tab bar theme. The SVG artwork is black,
- * so the dark theme inverts it to white. */
-@media (prefers-color-scheme: dark) {
-  .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image {
-    filter: invert(1);
-  }
-}
-
-:root[lwtheme-brighttext] .tabbrowser-tab[image="chrome://branding/content/favicon.svg"] .tab-icon-image {
-  filter: invert(1);
-}
+/* Internal page favicons adapt inside the SVG itself. No CSS inversion. */
 
 /* Loading progress uses the system accent, including on bright themes. */
 #TabsToolbar[brighttext] .tab-throbber[progress]:not([selected])::before {
@@ -4687,6 +4881,7 @@ tab-group > tab-split-view-wrapper .tabbrowser-tab[multiselected] > .tab-stack >
   background-repeat: no-repeat;
   -moz-context-properties: fill;
   fill: currentColor;
+  color: var(--fg-group-accent);
   pointer-events: none;
 }
 
@@ -4751,11 +4946,6 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
  * zero height. The row keeps its box, so the strip settles in one motion and
  * no other tab jumps. Stock hides these rows with display: none. */
 #tabbrowser-tabs[orient="vertical"] #tabbrowser-arrowscrollbox[orient="vertical"] tab-group > .tabbrowser-tab {
-  flex: 0 0 var(--fg-tab-row-height) !important;
-  height: var(--fg-tab-row-height) !important;
-  min-height: var(--fg-tab-row-height) !important;
-  max-height: var(--fg-tab-row-height) !important;
-  opacity: 1;
   transition:
     flex-basis var(--fg-tabs-motion) var(--fg-ease),
     height var(--fg-tabs-motion) var(--fg-ease),
@@ -4763,6 +4953,25 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
     max-height var(--fg-tabs-motion) var(--fg-ease),
     padding-block var(--fg-tabs-motion) var(--fg-ease),
     opacity var(--fg-tabs-motion) var(--fg-ease);
+}
+
+/* Only open tabs hold the fixed row size. Closing tabs lose fadein and
+ * must collapse through the stock max-height transition so the tab
+ * container removes them and the remaining rows fill the gap. */
+#tabbrowser-tabs[orient="vertical"] #tabbrowser-arrowscrollbox[orient="vertical"] tab-group > .tabbrowser-tab[fadein] {
+  flex: 0 0 var(--fg-tab-row-height) !important;
+  height: var(--fg-tab-row-height) !important;
+  min-height: var(--fg-tab-row-height) !important;
+  max-height: var(--fg-tab-row-height) !important;
+  opacity: 1;
+}
+
+/* Closing tabs use the stock short row transition, not the slower group
+ * open and collapse timing. */
+#tabbrowser-tabs[orient="vertical"] #tabbrowser-arrowscrollbox[orient="vertical"] tab-group > .tabbrowser-tab:not([fadein]) {
+  transition:
+    max-height 100ms ease-out,
+    opacity 100ms ease-out;
 }
 
 #tabbrowser-tabs[orient="vertical"] #tabbrowser-arrowscrollbox[orient="vertical"] tab-group[collapsed]:not([movingtabgroup]) > .tabbrowser-tab:not([visuallyselected], [multiselected]) {
@@ -4788,8 +4997,23 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
     opacity var(--fg-tabs-motion) var(--fg-ease);
 }
 
+#tabbrowser-tabs[orient="horizontal"] tab-group > .tabbrowser-tab:not([fadein]) {
+  transition:
+    min-width 100ms ease-out,
+    max-width 100ms ease-out,
+    opacity 100ms ease-out;
+}
+
 #tabbrowser-tabs[orient="horizontal"] tab-group[collapsed]:not([movingtabgroup]) > .tabbrowser-tab:not([visuallyselected], [multiselected]) {
   opacity: 0;
+}
+
+/* Collapsed horizontal groups hide a split view wrapper the same way
+ * vertical groups do. The split view size rules above carry important
+ * declarations and otherwise keep the wrapper at half width. */
+#tabbrowser-tabs[orient="horizontal"] tab-group[collapsed] > tab-split-view-wrapper:not([hasactivetab]),
+#tabbrowser-tabs[orient="horizontal"] tab-group[movingtabgroup][collapsed] > tab-split-view-wrapper {
+  display: none !important;
 }
 
 .tab-group-label[dragover-groupTarget] {
@@ -4843,38 +5067,36 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 }
 
 /* Collapsed strip tile. Same box and spacing as a collapsed tab. */
-@container fg-tabs-width (max-width: 48px) {
-  #tabbrowser-tabs[orient="vertical"] .tab-group-label-container {
-    width: var(--tab-min-height) !important;
-    margin: 0 var(--fg-tabs-margin) !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-group-label-container {
+  width: var(--tab-min-height) !important;
+  margin: 0 var(--fg-tabs-margin) !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] .tab-group-label {
-    width: var(--tab-min-height) !important;
-    max-width: var(--tab-min-height) !important;
-    min-width: var(--tab-min-height) !important;
-    height: var(--tab-min-height) !important;
-    min-height: var(--tab-min-height) !important;
-    padding: 0 !important;
-    font-size: 0;
-    line-height: calc(var(--tab-min-height) - 2 * var(--fg-group-border-width)) !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-group-label {
+  width: var(--tab-min-height) !important;
+  max-width: var(--tab-min-height) !important;
+  min-width: var(--tab-min-height) !important;
+  height: var(--tab-min-height) !important;
+  min-height: var(--tab-min-height) !important;
+  padding: 0 !important;
+  font-size: 0;
+  line-height: calc(var(--tab-min-height) - 2 * var(--fg-group-border-width)) !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] .tab-group-label::before {
-    inset-inline-start: 50%;
-    transform: translate(calc(-50% - var(--fg-tabs-tab-padding)), -50%);
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-group-label::before {
+  inset-inline-start: 50%;
+  transform: translate(calc(-50% - var(--fg-tabs-tab-padding)), -50%);
+}
 
-  #tabbrowser-tabs[orient="vertical"] .tab-group-label:-moz-locale-dir(rtl)::before {
-    transform: translate(calc(-50% + var(--fg-tabs-tab-padding)), -50%);
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-group-label:-moz-locale-dir(rtl)::before {
+  transform: translate(calc(-50% + var(--fg-tabs-tab-padding)), -50%);
+}
 
-  #tabbrowser-tabs[orient="vertical"] .tab-group-label::after {
-    inset-inline-end: var(--fg-tabs-tab-padding);
-    width: var(--fg-group-chevron-size-compact);
-    height: var(--fg-group-chevron-size-compact);
-    background-size: var(--fg-group-chevron-size-compact);
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-group-label::after {
+  inset-inline-end: var(--fg-tabs-tab-padding);
+  width: var(--fg-group-chevron-size-compact);
+  height: var(--fg-group-chevron-size-compact);
+  background-size: var(--fg-group-chevron-size-compact);
 }
 
 /* Split view. One tab slot, two half tabs. The wrapper adds no surface,
@@ -4948,58 +5170,56 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 
 /* Collapsed strip: one 32px tile split into two 16px rows. The inset border
  * belongs to the tile, not to either tab, so there is no middle divider. */
-@container fg-tabs-width (max-width: 48px) {
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
-    width: var(--tab-min-height) !important;
-    height: var(--tab-min-height) !important;
-    margin: var(--fg-tabs-tab-padding) var(--fg-tabs-margin) !important;
-    border: 0 !important;
-    border-radius: var(--fg-radius) !important;
-    box-shadow: inset 0 0 0 1px var(--fg-tab-border) !important;
-    overflow: hidden;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+  width: var(--tab-min-height) !important;
+  height: var(--tab-min-height) !important;
+  margin: var(--fg-tabs-tab-padding) var(--fg-tabs-margin) !important;
+  border: 0 !important;
+  border-radius: var(--fg-radius) !important;
+  box-shadow: inset 0 0 0 1px var(--fg-tab-border) !important;
+  overflow: hidden;
+}
 
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] {
-    box-shadow: inset 0 0 0 1px AccentColor !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] {
+  box-shadow: inset 0 0 0 1px AccentColor !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab {
-    height: calc(var(--tab-min-height) / 2) !important;
-    min-height: calc(var(--tab-min-height) / 2) !important;
-    max-height: calc(var(--tab-min-height) / 2) !important;
-    padding: 0 !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab {
+  height: calc(var(--tab-min-height) / 2) !important;
+  min-height: calc(var(--tab-min-height) / 2) !important;
+  max-height: calc(var(--tab-min-height) / 2) !important;
+  padding: 0 !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack > .tab-background {
-    width: 100% !important;
-    height: calc(var(--tab-min-height) / 2) !important;
-    min-height: calc(var(--tab-min-height) / 2) !important;
-    margin: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack > .tab-background {
+  width: 100% !important;
+  height: calc(var(--tab-min-height) / 2) !important;
+  min-height: calc(var(--tab-min-height) / 2) !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-content {
-    box-sizing: border-box;
-    width: 100% !important;
-    height: 100% !important;
-    padding: 0 !important;
-    justify-content: center !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-content {
+  box-sizing: border-box;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  justify-content: center !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-icon-image,
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-throbber {
-    width: 12px !important;
-    height: 12px !important;
-    margin: 0 !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-icon-image,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-throbber {
+  width: 12px !important;
+  height: 12px !important;
+  margin: 0 !important;
+}
 
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-close-button,
-  #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-label-container {
-    display: none !important;
-  }
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-close-button,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-label-container {
+  display: none !important;
 }
 
 /* Horizontal split uses the same one-slot footprint as a normal tab. */
@@ -5278,6 +5498,10 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   width: 16px;
   height: 16px;
   flex: none;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  -moz-context-properties: fill;
 }
 
 .varanis-tab-drag-label {
@@ -5307,12 +5531,17 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   position: fixed;
   z-index: 3;
   pointer-events: auto;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background-color: transparent;
+  transition:
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    outline-color var(--fg-motion-fast) var(--fg-ease);
 }
 
 #varanis-tab-drag-shield[fg-active] {
-  outline: 1px solid color-mix(in srgb, AccentColor 55%, transparent);
-  outline-offset: -1px;
-  background-color: color-mix(in srgb, AccentColor 4%, transparent);
+  outline-color: AccentColor;
+  background-color: color-mix(in srgb, AccentColor 6%, transparent);
 }
 
 .varanis-tab-drag-hint {
@@ -5322,13 +5551,19 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   min-height: 32px;
-  padding: 4px 12px;
+  padding: 5px 12px;
   border: 1px solid AccentColor;
   border-radius: var(--fg-radius);
-  background-color: var(--fg-bg);
+  background-color: var(--fg-bg-3);
   color: var(--fg-text);
+  font-size: 14px;
   font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 10px 28px light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.45));
   pointer-events: none;
 }
 
@@ -5336,15 +5571,32 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   display: none !important;
 }
 
+.varanis-tab-drag-hint:not([hidden]) {
+  animation: varanis-hint-in 110ms var(--fg-ease);
+}
+
+@keyframes varanis-hint-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #varanis-tab-drop-placeholder,
   .varanis-tab-drag-spacer,
+  #varanis-tab-drag-shield,
   #tabbrowser-tabs[fg-custom-tab-drag] :is(.tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper) {
     transition: none !important;
   }
 
   #varanis-tab-drop-placeholder:not([hidden]),
-  #varanis-tab-drop-placeholder.fg-placeholder-out {
+  #varanis-tab-drop-placeholder.fg-placeholder-out,
+  .varanis-tab-drag-hint:not([hidden]) {
     animation: none;
   }
 }
@@ -6485,9 +6737,11 @@ SB_CHROME_CSS = """
 }
 
 /* Auto-collapse tabs. The column keeps the sidebar strip width in layout and
- * expands to the full vertical bar on hover. One width transition drives the
- * bar, the tabs and the workspace row. Margins stay fixed, so the text is
- * clipped with an ellipsis at every point instead of being hidden or moved. */
+ * expands to the full vertical bar on hover. The container always holds the
+ * final width. A clip-path transition shows the strip width at rest and the
+ * full width when revealed, so the motion changes no layout at all. Inner
+ * layout switches between the tile width at rest and the final width while
+ * revealed or still collapsing. Labels fade on the same timing. */
 @media -moz-pref("sidebar.verticalTabs") {
   :root[fg-autocollapse-tabs] #varanis-tabs-slot {
     display: block;
@@ -6505,29 +6759,186 @@ SB_CHROME_CSS = """
     inset-block: 0;
     inset-inline-start: 0;
     inset-inline-end: auto;
-    width: var(--fg-tabs-collapsed-width);
+    width: var(--fg-tabs-width);
     background-color: var(--fg-tabbar);
-    transition: width var(--fg-tabs-motion) var(--fg-ease);
+    clip-path: inset(
+      0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width)) 0 0
+    );
+    transition: clip-path var(--fg-tabs-motion) var(--fg-ease);
     z-index: var(--browser-area-z-index-sidebar-expand-on-hover);
     overflow: hidden;
-    container-type: inline-size;
-    container-name: fg-tabs-width;
+    align-items: flex-start;
   }
 
+  /* The anchored clip rules carry :has specificity, so the revealed reset
+   * needs its own weight. */
   :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container {
-    width: var(--fg-tabs-width);
+    clip-path: inset(0 0 0 0) !important;
   }
 
-  /* Anchor on the same side the tabs column occupies. */
+  /* Anchor on the same side the tabs column occupies. The clip hides the
+   * far side from that anchor, in the direction the locale reads. */
   :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container,
   :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container {
     inset-inline-start: auto;
     inset-inline-end: 0;
+    clip-path: inset(
+      0 0 0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width))
+    );
   }
 
   :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container {
     inset-inline-start: 0;
     inset-inline-end: auto;
+    clip-path: inset(
+      0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width)) 0 0
+    );
+  }
+
+  :root[fg-autocollapse-tabs]:-moz-locale-dir(rtl) #vertical-tabs-container {
+    clip-path: inset(
+      0 0 0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width))
+    );
+  }
+
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:-moz-locale-dir(rtl) #vertical-tabs-container {
+    clip-path: inset(
+      0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width)) 0 0
+    );
+  }
+
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container {
+    clip-path: inset(
+      0 0 0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width))
+    );
+  }
+
+  /* Inner layout holds the tile width at rest and the final width while
+   * revealed or still collapsing. The open state stays through the
+   * collapse motion, so the switch lands only at the strip width. */
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #vertical-tabs {
+    width: var(--fg-tabs-collapsed-width) !important;
+  }
+
+  :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-open] #vertical-tabs-container > #vertical-tabs {
+    width: var(--fg-tabs-width) !important;
+  }
+
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces {
+    width: calc(var(--fg-tabs-collapsed-width) - 2 * var(--fg-tabs-margin));
+    justify-content: flex-start;
+    transition:
+      width var(--fg-tabs-motion) var(--fg-ease),
+      background-color var(--fg-motion-fast) var(--fg-ease),
+      border-color var(--fg-motion-fast) var(--fg-ease);
+  }
+
+  :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #varanis-workspaces {
+    width: calc(var(--fg-tabs-width) - 2 * var(--fg-tabs-margin));
+  }
+
+  /* The workspace name holds its final width while the button grows or
+   * shrinks. The button clips it and the glyphs fade, exactly like tab
+   * labels, on both sides. */
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
+    flex: none !important;
+    max-width: none !important;
+    /* Button content box: 1px border and padding at inset plus 1px on
+     * both sides, then the 12px chevron and its 8px end margin. */
+    width: calc(
+      var(--fg-tabs-width) - 2 * var(--fg-tabs-margin) - 2 * (var(--fg-tabs-inset) + 1px) - 2px - 12px - 8px
+    ) !important;
+  }
+
+  /* Pinned tiles grow and shrink with the clip. Only icons move inside,
+   * so the relayout stays off the text path. */
+  :root[fg-autocollapse-tabs] #pinned-tabs-container[orient="vertical"] {
+    width: var(--fg-tabs-collapsed-width) !important;
+    transition: width var(--fg-tabs-motion) var(--fg-ease);
+  }
+
+  :root[fg-autocollapse-tabs][fg-tabs-revealed] #pinned-tabs-container[orient="vertical"] {
+    width: 100% !important;
+  }
+
+  /* End-anchored columns need one extra move. The clip shows the side at
+   * the window edge, which is the row end in final layout. Translating the
+   * inner row by the hidden width puts the row start at the clip edge at
+   * every point. The translate and the clip share timing, so the row
+   * start tracks the clip edge through the whole motion. */
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #varanis-workspaces {
+    transform: translateX(
+      calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width))
+    ) !important;
+  }
+
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #vertical-tabs {
+    transition: transform var(--fg-tabs-motion) var(--fg-ease);
+  }
+
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #varanis-workspaces {
+    transition:
+      transform var(--fg-tabs-motion) var(--fg-ease),
+      width var(--fg-tabs-motion) var(--fg-ease),
+      background-color var(--fg-motion-fast) var(--fg-ease),
+      border-color var(--fg-motion-fast) var(--fg-ease);
+  }
+
+  :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed] #vertical-tabs-container > #varanis-workspaces {
+    transform: translateX(0) !important;
+  }
+
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
+    transform: translateX(
+      calc(-1 * (var(--fg-tabs-width) - var(--fg-tabs-collapsed-width)))
+    ) !important;
+  }
+
+  :root[fg-autocollapse-tabs][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
+    transform: translateX(0) !important;
+  }
+
+  /* Opposite on the end side puts the column back on the start side. */
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
+    transform: none !important;
+  }
+
+  /* Pinned, settling and dragging columns snap. Their inner translate
+   * snaps with the clip. */
+  :root[fg-tabs-settling] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-tabs-settling] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-tabs-reveal-pinned] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-tabs-reveal-pinned] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-tabs-context-pinned] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-tabs-context-pinned] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-tabs-interaction-pinned] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-tabs-interaction-pinned] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #vertical-tabs-container > #varanis-workspaces {
+    transition: none !important;
   }
 
   /* Clicks wait for the open motion, so the menu anchor never moves. */
@@ -6545,6 +6956,7 @@ SB_CHROME_CSS = """
   :root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #vertical-tabs-container {
     transform: none !important;
     width: var(--fg-tabs-width) !important;
+    clip-path: inset(0 0 0 0) !important;
     transition: none !important;
     overflow: visible !important;
   }
@@ -6631,82 +7043,235 @@ SB_CHROME_CSS = """
   }
 }
 
-/* Collapsed state: icons only. Text, the close box and the chevron wait for
- * room, then the width reveal grows them letter by letter. */
-@container fg-tabs-width (max-width: 48px) {
+/* Rest collapsed state: icons only. These rules hold while neither the
+ * revealed nor the open state is present. The open state stays through
+ * the collapse motion, so they land only when the clip reaches the strip
+ * width. Labels fade over the motion below. */
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
+  max-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0;
+}
+
+/* The workspace chevron keeps the expanded start inset at every width.
+ * It never moves inside the button while the button grows or shrinks. */
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #vertical-tabs-container > #varanis-workspaces {
+  justify-content: flex-start;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #vertical-tabs-container > #varanis-workspaces > .varanis-workspace-arrow-box {
+  max-width: 12px !important;
+  opacity: 1;
+}
+
+
+/* The stock audio button does not fit a 32px collapsed tab. Use the stock
+ * small audio overlay instead. */
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-audio-button {
+  display: none !important;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) {
+  display: revert !important;
+  --audio-overlay-extra-background: transparent;
+  background-color: var(--lwt-accent-color);
+  -moz-context-properties: fill;
+  fill: var(--fg-audio);
+  color-scheme: var(--tab-selected-color-scheme);
+  border-radius: var(--border-radius-circle);
+  background-image: image(var(--audio-overlay-extra-background)), image(var(--toolbox-background-color));
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) {
+  background-image:
+    image(var(--audio-overlay-extra-background)), image(var(--tab-background-color-selected)),
+    image(var(--toolbox-background-color));
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):-moz-window-inactive {
+  background-image:
+    image(var(--audio-overlay-extra-background)), image(var(--toolbox-background-color-inactive));
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):-moz-window-inactive {
+  background-image:
+    image(var(--audio-overlay-extra-background)), image(var(--tab-background-color-selected)),
+    image(var(--toolbox-background-color-inactive));
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):hover {
+  --audio-overlay-extra-background: var(--button-background-color-ghost-hover);
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):hover:active {
+  --audio-overlay-extra-background: var(--button-background-color-ghost-active);
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay[soundplaying] {
+  list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay[muted] {
+  list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg");
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay[activemedia-blocked] {
+  list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-small.svg");
+}
+
+/* Label fade with the clip motion. The revealed state drives opacity on
+ * the same timing as the clip, so labels fade in while the bar expands
+ * and fade out while it closes. The rest rules above hold them at zero
+ * width in the strip. Neither opacity value touches layout. */
+:root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
+  opacity: 0;
+  transition:
+    opacity var(--fg-tabs-motion) var(--fg-ease),
+    transform var(--fg-press-up) var(--fg-press-ease);
+}
+
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
+  opacity: 1;
+}
+
+/* Visible boxes grow and shrink with the clip. Tab backgrounds, the
+ * workspace button, group pills, split wrappers and the pinned grid hold
+ * tile widths at rest and final widths when revealed, on the same timing
+ * as the clip. Their content holds no text layout except the workspace
+ * row and the group names. Group name text fades by color. The folder
+ * and chevron keep the accent color at every point. */
+:root[fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab:not(tab-split-view-wrapper .tabbrowser-tab) > .tab-stack > .tab-background {
+  width: calc(var(--fg-tabs-collapsed-width) - 2 * var(--fg-tabs-margin)) !important;
+  transition:
+    width var(--fg-tabs-motion) var(--fg-ease),
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    border-color var(--fg-motion-fast) var(--fg-ease);
+}
+
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab:not(tab-split-view-wrapper .tabbrowser-tab) > .tab-stack > .tab-background {
+  width: calc(100% - 2 * (var(--fg-tabs-margin) - 2px)) !important;
+}
+
+:root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-group-label-container {
+  transition: width var(--fg-tabs-motion) var(--fg-ease);
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]) #tabbrowser-tabs[orient="vertical"] .tab-group-label-container {
+  width: var(--tab-min-height) !important;
+}
+
+:root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-group-label {
+  transition:
+    color var(--fg-tabs-motion) var(--fg-ease),
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    border-color var(--fg-motion-fast) var(--fg-ease);
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]) #tabbrowser-tabs[orient="vertical"] .tab-group-label {
+  color: transparent !important;
+}
+
+:root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
+  transition: width var(--fg-tabs-motion) var(--fg-ease);
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
+  width: var(--tab-min-height) !important;
+}
+
+/* The close box sits at the final width. Its fade runs in the last part
+ * of the motion, so it arrives with the clip edge instead of popping in
+ * fully visible at the end. */
+:root[fg-autocollapse-tabs][fg-tabs-revealed] #tabbrowser-tabs[orient="vertical"] .tab-close-button {
+  transition:
+    opacity var(--fg-motion-fast) var(--fg-ease) calc(var(--fg-tabs-motion) - var(--fg-motion-fast)),
+    transform var(--fg-press-up) var(--fg-press-ease);
+}
+
+/* A pinned column snaps to full width. Its labels snap with it, so popups
+ * and drags never wait on a fade. Settling snaps the same way. */
+:root[fg-tabs-reveal-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-tabs-reveal-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-tabs-reveal-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-reveal-pinned][fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-reveal-pinned][fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text,
+:root[fg-tabs-context-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-tabs-context-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-tabs-context-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-context-pinned][fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-context-pinned][fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text,
+:root[fg-tabs-interaction-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-tabs-interaction-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-tabs-interaction-pinned][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-interaction-pinned][fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-interaction-pinned][fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
+  transition: transform var(--fg-press-up) var(--fg-press-ease);
+}
+
+:root[fg-tabs-settling][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
+:root[fg-tabs-settling][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
+:root[fg-tabs-settling][fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-settling][fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
+:root[fg-tabs-settling][fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
+  transition: none !important;
+}
+
+/* The width transitions above snap with the clip in pinned, settling
+ * and dragging states. Backgrounds keep their fast color fade. */
+:root[fg-tabs-settling] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background,
+:root[fg-tabs-reveal-pinned] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background,
+:root[fg-tabs-context-pinned] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background,
+:root[fg-tabs-interaction-pinned] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background,
+:root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background {
+  transition:
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    border-color var(--fg-motion-fast) var(--fg-ease) !important;
+}
+
+:root[fg-tabs-settling] #pinned-tabs-container[orient="vertical"],
+:root[fg-tabs-settling] #tabbrowser-tabs[orient="vertical"] .tab-group-label-container,
+:root[fg-tabs-settling] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper,
+:root[fg-tabs-reveal-pinned] #pinned-tabs-container[orient="vertical"],
+:root[fg-tabs-reveal-pinned] #tabbrowser-tabs[orient="vertical"] .tab-group-label-container,
+:root[fg-tabs-reveal-pinned] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper,
+:root[fg-tabs-context-pinned] #pinned-tabs-container[orient="vertical"],
+:root[fg-tabs-context-pinned] #tabbrowser-tabs[orient="vertical"] .tab-group-label-container,
+:root[fg-tabs-context-pinned] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper,
+:root[fg-tabs-interaction-pinned] #pinned-tabs-container[orient="vertical"],
+:root[fg-tabs-interaction-pinned] #tabbrowser-tabs[orient="vertical"] .tab-group-label-container,
+:root[fg-tabs-interaction-pinned] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper,
+:root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #pinned-tabs-container[orient="vertical"],
+:root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #tabbrowser-tabs[orient="vertical"] .tab-group-label-container,
+:root[fg-autocollapse-tabs]:has(#tabbrowser-tabs:is([movingtab], [movingtab-group], [movingtab-addToGroup], [movingtab-ungroup])) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
   :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-label-container,
   :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-close-button,
   :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] > #vertical-tabs-newtab-button > .toolbarbutton-text,
   :root[fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] > #tabbrowser-arrowscrollbox-periphery > #tabs-newtab-button > .toolbarbutton-text,
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text {
-    max-width: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    opacity: 0;
-  }
-
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces {
-    justify-content: center;
-  }
-
-  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .varanis-workspace-arrow-box {
-    max-width: 12px !important;
-    margin-inline: 0 !important;
-    opacity: 1;
-  }
-
-  /* The stock audio button does not fit a 32px collapsed tab. Use the stock
-   * small audio overlay instead. */
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-audio-button {
-    display: none !important;
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) {
-    display: revert !important;
-    --audio-overlay-extra-background: transparent;
-    background-color: var(--lwt-accent-color);
-    -moz-context-properties: fill;
-    fill: var(--fg-audio);
-    color-scheme: var(--tab-selected-color-scheme);
-    border-radius: var(--border-radius-circle);
-    background-image: image(var(--audio-overlay-extra-background)), image(var(--toolbox-background-color));
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) {
-    background-image:
-      image(var(--audio-overlay-extra-background)), image(var(--tab-background-color-selected)),
-      image(var(--toolbox-background-color));
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):-moz-window-inactive {
-    background-image:
-      image(var(--audio-overlay-extra-background)), image(var(--toolbox-background-color-inactive));
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):-moz-window-inactive {
-    background-image:
-      image(var(--audio-overlay-extra-background)), image(var(--tab-background-color-selected)),
-      image(var(--toolbox-background-color-inactive));
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):hover {
-    --audio-overlay-extra-background: var(--button-background-color-ghost-hover);
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]):hover:active {
-    --audio-overlay-extra-background: var(--button-background-color-ghost-active);
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay[soundplaying] {
-    list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay[muted] {
-    list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg");
-  }
-
-  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-icon-overlay[activemedia-blocked] {
-    list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-small.svg");
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces > .toolbarbutton-text,
+  :root[fg-autocollapse-tabs] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs] #pinned-tabs-container[orient="vertical"],
+  :root[fg-autocollapse-tabs] #tabbrowser-arrowscrollbox[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-background,
+  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-group-label-container,
+  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] .tab-group-label,
+  :root[fg-autocollapse-tabs] #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
+    transition: none !important;
   }
 }
 
@@ -7266,6 +7831,81 @@ SB_CHROME_CSS = """
 }
 """
 
+QUICK_SITES_CSS = """
+/* Quick add list in the sidebar customize panel. */
+.varanis-quick-sites {
+  margin-inline-start: 24px;
+  padding-block: 4px 8px;
+}
+
+.varanis-quick-sites-summary {
+  padding-block: 4px;
+  color: var(--text-color);
+  cursor: pointer;
+  list-style: none;
+}
+
+.varanis-quick-sites-summary::-webkit-details-marker {
+  display: none;
+}
+
+.varanis-quick-sites-summary::before {
+  content: "\\25B8";
+  display: inline-block;
+  margin-inline-end: 6px;
+}
+
+.varanis-quick-sites[open] > .varanis-quick-sites-summary::before {
+  content: "\\25BE";
+}
+
+.varanis-quick-sites-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 4px 8px;
+}
+
+.varanis-quick-gemini-label {
+  color: var(--text-color-deemphasized);
+}
+
+.varanis-quick-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.varanis-quick-gemini-account {
+  width: 80px;
+  height: 28px;
+  min-height: 28px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-small);
+  background-color: var(--background-color-box);
+  color: var(--text-color);
+  font: inherit;
+}
+
+.varanis-quick-gemini-account:focus {
+  border-color: AccentColor;
+  outline: none;
+}
+
+.varanis-quick-gemini-account::placeholder {
+  color: var(--text-color-deemphasized);
+  opacity: 1;
+}
+
+.varanis-quick-limit {
+  color: var(--color-red-60);
+  font-size: var(--font-size-small);
+}
+"""
+
 SB_MAIN_CSS = """
 /* Strip buttons are the same square as a nav bar button. The pad is whatever
  * is left between strip and face, so they stay in step at any density. */
@@ -7359,6 +7999,7 @@ SB_BOOTSTRAP_JS = """
   let revealTimer = 0;
   let openTimer = 0;
   let collapseTimer = 0;
+  let closeTimer = 0;
   let tabsMotionCache = 0;
   let contextPins = 0;
   let interactionPinned = false;
@@ -7781,6 +8422,7 @@ SB_BOOTSTRAP_JS = """
   }
 
   function start() {
+    window.VaranisTabsMotion = { duration: motionDuration };
     importRenamedPrefs();
     publishMotion();
     publishNavbarMetrics();
@@ -7944,6 +8586,7 @@ SB_BOOTSTRAP_JS = """
     clearTimeout(revealTimer);
     clearTimeout(openTimer);
     clearTimeout(collapseTimer);
+    clearTimeout(closeTimer);
     if (
       !on &&
       (root.hasAttribute("fg-tabs-reveal-pinned") ||
@@ -7956,7 +8599,18 @@ SB_BOOTSTRAP_JS = """
     }
     if (!on) {
       root.removeAttribute("fg-tabs-revealed");
-      root.removeAttribute("fg-tabs-open");
+      // The open state holds the final inner layout through the collapse
+      // motion. It drops when the clip lands, so rest rules take over then.
+      const delay = motionDuration();
+      if (!delay) {
+        root.removeAttribute("fg-tabs-open");
+        return;
+      }
+      closeTimer = window.setTimeout(() => {
+        if (!root.hasAttribute("fg-tabs-revealed")) {
+          root.removeAttribute("fg-tabs-open");
+        }
+      }, delay);
       return;
     }
     root.setAttribute("fg-tabs-revealed", "");
@@ -9201,6 +9855,7 @@ SB_BOOTSTRAP_JS = """
     clearTimeout(revealTimer);
     clearTimeout(openTimer);
     clearTimeout(collapseTimer);
+    clearTimeout(closeTimer);
     contextPins = 0;
     interactionPinned = false;
     pointerHeld = false;
@@ -10433,6 +11088,38 @@ SB_WEBPANELS_JS = """
     return true;
   }
 
+  function quickToggle(url, label) {
+    const normalized = normalize(url);
+    if (!normalized) {
+      return null;
+    }
+    const list = readPanels();
+    const existing = list.findIndex(panel => panel.url === normalized.url);
+    if (existing >= 0) {
+      writePanels(list.filter((_, index) => index !== existing));
+      applyPrefs();
+      return false;
+    }
+    if (list.length >= MAX_PANELS) {
+      return null;
+    }
+    writePanels([
+      ...list,
+      {
+        id: PANEL_PREFIX + crypto.randomUUID(),
+        url: normalized.url,
+        label: cleanLabel(label) || normalized.label,
+        icon: "",
+      },
+    ]);
+    applyPrefs();
+    return true;
+  }
+
+  function quickUrls() {
+    return readPanels().map(panel => panel.url);
+  }
+
   window.VaranisWebPanels = {
     get enabled() {
       return prefEnabled();
@@ -10445,6 +11132,8 @@ SB_WEBPANELS_JS = """
     },
     openAdd,
     onContextMenu,
+    quickToggle,
+    quickUrls,
   };
 
   function start() {
@@ -10556,7 +11245,14 @@ SB_WORKSPACES_JS = """
         return;
       }
       root.removeAttribute("fg-tabs-revealed");
-      root.removeAttribute("fg-tabs-open");
+      // Hold the open state through the collapse motion, as the main
+      // reveal path does. Inner layout switches at the strip width.
+      const motion = window.VaranisTabsMotion?.duration?.() ?? 0;
+      window.setTimeout(() => {
+        if (!root.hasAttribute("fg-tabs-revealed")) {
+          root.removeAttribute("fg-tabs-open");
+        }
+      }, motion);
     }, COLLAPSE_SETTLE_DELAY);
   }
 
@@ -11316,6 +12012,10 @@ SB_WORKSPACES_JS = """
     if (!gb || !button) {
       return;
     }
+    // The stock label flexes to the button width through this attribute.
+    // Auto-collapse holds the final width in CSS instead. Other modes
+    // keep the flex behavior from the stylesheet rule for this label.
+    button.querySelector(".toolbarbutton-text")?.removeAttribute("flex");
     const container = gb.tabContainer;
     container.addEventListener("TabOpen", onTabOpen);
     container.addEventListener("TabClose", onTabClose);
@@ -12792,6 +13492,8 @@ VARANIS_TABDRAG_JS = r"""
       this.sourceIndexes = [];
       this.dragImageRect = null;
       this.dragImageBgRect = null;
+      this.dragImageWidth = 0;
+      this.dragImageHeight = 0;
       this.dragSize = 0;
       this.dt = null;
       this.sourceWindow = null;
@@ -13361,6 +14063,8 @@ VARANIS_TABDRAG_JS = r"""
       image.setAttribute("aria-hidden", "true");
       image.style.width = `${Math.round(rect.width)}px`;
       image.style.height = `${Math.round(rect.height)}px`;
+      this.dragImageWidth = Math.round(rect.width);
+      this.dragImageHeight = Math.round(rect.height);
 
       const surface = this.doc.createElementNS(XHTML, "div");
       surface.className = "varanis-tab-drag-surface";
@@ -13376,17 +14080,24 @@ VARANIS_TABDRAG_JS = r"""
       surface.style.color = colorStyle.color;
 
       if (visual) {
-        const icon = this.doc.createElementNS(XHTML, "img");
+        const sourceIcon =
+          visual.querySelector(".tab-icon-image") || visual;
+        const sourceStyle = getComputedStyle(sourceIcon);
+        const icon = this.doc.createElementNS(XHTML, "span");
         icon.className = "varanis-tab-drag-icon";
-        icon.src =
-          visual.getAttribute("image") ||
-          this.win.gBrowser.getIcon(visual) ||
-          "chrome://branding/content/favicon.svg";
-        if (
-          icon.src.includes("favicon.svg") &&
-          this.win.matchMedia("(prefers-color-scheme: dark)").matches
-        ) {
-          icon.style.filter = "invert(1)";
+        const image = sourceStyle.listStyleImage;
+        if (image && image !== "none") {
+          icon.style.backgroundImage = image;
+        } else {
+          icon.style.backgroundImage = `url(${
+            visual.getAttribute("image") ||
+            this.win.gBrowser.getIcon(visual) ||
+            "chrome://branding/content/favicon.svg"
+          })`;
+        }
+        icon.style.fill = sourceStyle.color;
+        if (sourceStyle.filter && sourceStyle.filter !== "none") {
+          icon.style.filter = sourceStyle.filter;
         }
         surface.appendChild(icon);
       }
@@ -13455,8 +14166,14 @@ VARANIS_TABDRAG_JS = r"""
       if (!this.dragImage) {
         return;
       }
-      const width = this.dragImage.offsetWidth || this.dragImageRect.width;
-      const height = this.dragImage.offsetHeight || this.dragImageRect.height;
+      const width =
+        this.dragImageWidth ||
+        this.dragImageRect?.width ||
+        this.dragImage.offsetWidth;
+      const height =
+        this.dragImageHeight ||
+        this.dragImageRect?.height ||
+        this.dragImage.offsetHeight;
       let left;
       let top;
       if (this.mode === "target") {
@@ -13502,6 +14219,10 @@ VARANIS_TABDRAG_JS = r"""
       const image = source.cloneNode(true);
       image.style.visibility = "hidden";
       image.setAttribute("aria-hidden", "true");
+      this.dragImageWidth =
+        parseFloat(image.style.width) || this.dragImageRect?.width || 0;
+      this.dragImageHeight =
+        parseFloat(image.style.height) || this.dragImageRect?.height || 0;
       this.root.appendChild(image);
       this.dragImage = image;
       this.positionDragImage();
@@ -13526,7 +14247,7 @@ VARANIS_TABDRAG_JS = r"""
       hint.className = "varanis-tab-drag-hint";
       hint.hidden = true;
       hint.textContent =
-        this.mode === "target" ? "Move to this window" : "New window";
+        this.mode === "target" ? "Drop to this window" : "Drop for new window";
       shield.appendChild(hint);
       shield.addEventListener("dragover", this.onShieldDragOver, true);
       shield.addEventListener("dragleave", this.onShieldDragLeave, true);
@@ -13837,10 +14558,7 @@ VARANIS_TABDRAG_JS = r"""
       this.cleanup();
     }
 
-    onScroll() {
-      if (!this.active || this.groupActive) {
-        return;
-      }
+    refreshDragLayout() {
       this.buildGeometry();
       if (this.mode === "target" && this.ensureTargetSpacer()) {
         this.buildGeometry();
@@ -13853,36 +14571,34 @@ VARANIS_TABDRAG_JS = r"""
       }
     }
 
+    onScroll() {
+      if (!this.active || this.groupActive) {
+        return;
+      }
+      this.refreshDragLayout();
+    }
+
     onResize() {
       this.refreshShield();
       if (this.active && !this.groupActive) {
-        this.buildGeometry();
-        if (this.mode === "target" && this.ensureTargetSpacer()) {
-          this.buildGeometry();
-        }
-        this.applyLayout(this.insertIndex);
-        if (this.grid) {
-          this.positionGridPlaceholder();
-        } else {
-          this.positionPlaceholder(this.insertIndex);
-        }
+        this.refreshDragLayout();
       }
     }
 
     showHint() {
-      if (this.hint) {
+      if (this.hint?.hidden) {
         this.hint.hidden = false;
       }
-      if (this.shield) {
+      if (this.shield && !this.shield.hasAttribute("fg-active")) {
         this.shield.setAttribute("fg-active", "");
       }
     }
 
     hideHint() {
-      if (this.hint) {
+      if (this.hint && !this.hint.hidden) {
         this.hint.hidden = true;
       }
-      if (this.shield) {
+      if (this.shield?.hasAttribute("fg-active")) {
         this.shield.removeAttribute("fg-active");
       }
     }
@@ -13969,18 +14685,26 @@ VARANIS_TABDRAG_JS = r"""
           this.clearDropGap();
           return true;
         }
-      } else if (this.groupCandidate) {
-        if (
-          this.groupMovedSince(this.groupCueX, this.groupCueY) ||
-          this.findGroupCandidate() !== this.groupCandidate
-        ) {
+      }
+      let candidate = null;
+      let haveCandidate = false;
+      if (this.groupCandidate) {
+        if (this.groupMovedSince(this.groupCueX, this.groupCueY)) {
           this.clearGroupCandidate();
         } else {
-          this.clearDropGap();
-          return true;
+          candidate = this.findGroupCandidate();
+          haveCandidate = true;
+          if (candidate !== this.groupCandidate) {
+            this.clearGroupCandidate();
+          } else {
+            this.clearDropGap();
+            return true;
+          }
         }
       }
-      const candidate = this.findGroupCandidate();
+      if (!haveCandidate) {
+        candidate = this.findGroupCandidate();
+      }
       if (!candidate) {
         this.clearGroupDwell();
         this.clearGroupCandidate();
@@ -14253,10 +14977,7 @@ VARANIS_TABDRAG_JS = r"""
         const shift = start - item.start;
         const element = item.shiftEl;
         const old = this.shifts.get(element) || 0;
-        if (shift === old && !shift) {
-          continue;
-        }
-        if (!shift && !old) {
+        if (shift === old) {
           continue;
         }
         element.style.transform = vertical
@@ -14278,10 +14999,11 @@ VARANIS_TABDRAG_JS = r"""
     }
 
     clearShifts() {
+      if (!this.shifts.size) {
+        return;
+      }
       for (const element of this.shifts.keys()) {
-        element.style.transform = this.vertical
-          ? "translate3d(0, 0, 0)"
-          : "translate3d(0, 0, 0)";
+        element.style.transform = "translate3d(0, 0, 0)";
       }
       this.shifts.clear();
     }
@@ -14489,19 +15211,40 @@ VARANIS_TABDRAG_JS = r"""
         if (isTab(element) && element.group?.collapsed) {
           continue;
         }
-        const rect = element.getBoundingClientRect();
-        const inX =
-          this.pointerX >= rect.left && this.pointerX <= rect.right;
-        const inY =
-          this.pointerY >= rect.top && this.pointerY <= rect.bottom;
-        if (!inX || !inY) {
+        // Hit test against the layout slot, not the transient gap shift.
+        // Otherwise the target runs away from the pointer while the source
+        // gap compacts and the dwell cue never starts.
+        const itemRect = item.rect;
+        let left, right, top, bottom, width, height;
+        if (vertical) {
+          left = itemRect.left;
+          right = itemRect.right;
+          top = item.start;
+          bottom = item.start + item.size;
+          width = itemRect.width;
+          height = item.size;
+        } else {
+          left = item.start;
+          right = item.start + item.size;
+          top = itemRect.top;
+          bottom = itemRect.bottom;
+          width = item.size;
+          height = itemRect.height;
+        }
+        if (
+          !width ||
+          !height ||
+          this.pointerX < left ||
+          this.pointerX > right ||
+          this.pointerY < top ||
+          this.pointerY > bottom
+        ) {
           continue;
         }
-        const start = vertical ? rect.top : rect.left;
-        const size = vertical ? rect.height : rect.width;
-        const ratio = size
-          ? ((vertical ? this.pointerY : this.pointerX) - start) / size
-          : 0.5;
+        const start = vertical ? top : left;
+        const size = vertical ? height : width;
+        const ratio =
+          ((vertical ? this.pointerY : this.pointerX) - start) / size;
         if (ratio < GROUP_CENTER || ratio > 1 - GROUP_CENTER) {
           continue;
         }
@@ -14681,6 +15424,41 @@ VARANIS_TABDRAG_JS = r"""
       }
     }
 
+    stripMovePlacement(others, index, moving) {
+      const movingGroupLabels = moving.every(item => isGroupLabel(item));
+      let target = null;
+      let before = false;
+      if (index < others.length) {
+        target = others[index].element;
+        before = true;
+        // A tab dropped after its own group, just before the next group
+        // label, stays in its group instead of landing before the next
+        // group as an ungrouped tab.
+        if (
+          !movingGroupLabels &&
+          isGroupLabel(target) &&
+          this.movingGroup &&
+          index > 0 &&
+          groupForElement(others[index - 1].element) === this.movingGroup
+        ) {
+          target = others[index - 1].element;
+          before = false;
+        }
+      } else if (others.length) {
+        target = others[others.length - 1].element;
+        // Dropping after another group's last tab lands after the group
+        // as an ungrouped tab. The stock move APIs join a group when the
+        // target is one of its tabs.
+        if (!movingGroupLabels) {
+          const lastGroup = groupForElement(target);
+          if (lastGroup && lastGroup !== this.movingGroup) {
+            target = lastGroup;
+          }
+        }
+      }
+      return { target, before };
+    }
+
     commitMove() {
       if (!this.active || this.mode !== "move") {
         return;
@@ -14722,10 +15500,19 @@ VARANIS_TABDRAG_JS = r"""
         } else if (pinnedOthers.length) {
           gb.moveTabsAfter(moving, pinnedOthers[pinnedOthers.length - 1].element);
         }
-      } else if (index < others.length) {
-        gb.moveTabsBefore(moving, others[index].element);
-      } else if (others.length) {
-        gb.moveTabsAfter(moving, others[others.length - 1].element);
+      } else {
+        const { target, before } = this.stripMovePlacement(
+          others,
+          index,
+          moving
+        );
+        if (target) {
+          if (before) {
+            gb.moveTabsBefore(moving, target);
+          } else {
+            gb.moveTabsAfter(moving, target);
+          }
+        }
       }
       this.finishHandled(snapshot);
     }
@@ -14985,6 +15772,8 @@ VARANIS_TABDRAG_JS = r"""
       this.sourceIndexes = [];
       this.dragImageRect = null;
       this.dragImageBgRect = null;
+      this.dragImageWidth = 0;
+      this.dragImageHeight = 0;
       this.dt = null;
       this.sourceWindow = null;
       this.elements = [];
@@ -15409,6 +16198,7 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/skin/classic/browser/places/sidebar.css", BOOKMARK_UI_CSS),
                    ("chrome/browser/content/browser/places/places.css", BOOKMARK_CONTEXT_CSS),
                    ("chrome/browser/content/browser/sidebar/sidebar-main.css", SB_MAIN_CSS),
+                   ("chrome/browser/content/browser/sidebar/sidebar-customize.css", QUICK_SITES_CSS),
                    ("chrome/browser/skin/classic/browser/preferences/preferences.css", VARANIS_SHORTCUTS_CSS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_BOOTSTRAP_JS),
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_ANIM_JS),
