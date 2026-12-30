@@ -141,6 +141,8 @@ pref("browser.tabs.unloadOnLowMemory", true);
 
 // Keep data on exit
 pref("browser.privatebrowsing.autostart", false);
+// Private windows always use the fixed dark violet theme.
+pref("browser.theme.dark-private-windows", true);
 pref("privacy.sanitize.sanitizeOnShutdown", false);
 pref("privacy.clearOnShutdown.cookies", false);
 pref("privacy.clearOnShutdown.history", false);

@@ -17,7 +17,7 @@ Varanis/
   LICENSE                  # MPL-2.0
   DEV.md                   # commands for working on the project
   assets/                  # desktop entry, launcher, newtab pattern, uBlock
-  assets/icons/            # varanis-logo.svg (logo source)
+  assets/icons/            # varanis logo PNG source
   configs/                 # policies.json, varanis.js, distribution.ini
   packaging/               # declarative package templates and metadata
     common/                # shared metadata for every format
@@ -26,7 +26,7 @@ Varanis/
   scripts/
     fetch-esr.sh           # download + SHA256 verify
     customize.sh           # unpack + rebrand + icons + configs
-    gen-icons.py           # render the logo SVG into PNG sizes
+    gen-icons.py           # render the logo PNG source into icon sizes
     omnijar.py             # shared omni jar extract and repack
     patch-omni-branding.py # names and logos inside browser omni
     patch-omni-theme.py    # neutral theme inside both omni jars
@@ -65,12 +65,13 @@ Notes:
   the new path does not exist. Old Firegila prefs are imported once.
 - Profile schema migrations remove deprecated Varanis-owned state and keep
   user settings.
-- `application.ini`: `Name=Varanis`, `Vendor=Varanis`, `RemotingName=varanis-esr`
+- `application.ini`: `Name=Varanis`, `Vendor=Varanis`, `RemotingName=varanis`
   so profiles and locks stay separate from Firefox.
 - Enterprise policy lives at `distribution/policies.json` (`about:policies` to verify).
 - Default prefs live at `defaults/pref/varanis.js` (overridable by the user).
-- Window icons regenerated from `assets/icons/varanis-logo.svg`.
-- Theme: neutral palette in Dark, Light and System themes, system accent, no brand colors.
+- Window icons regenerated from the Varanis logo PNG source in `assets/icons/`.
+- Theme: normal windows use a neutral palette in Dark, Light and System themes, system accent, no brand colors.
+  Private windows always use the fixed dark violet theme, including private pages, sidebar pages and popups.
   System follows the OS scheme with the same styles. Content pages follow the same palette.
 - Source is MPL-2.0, see `LICENSE`. The bundled Firefox binary keeps its own
   MPL notice. The bundled uBlock Origin extension keeps its GPL-3.0-or-later
@@ -85,18 +86,19 @@ changes are overlays on the unpacked tarball, applied by
 
 ### Branding
 
-- Name, vendor and remote name are Varanis, so profiles, locks and window
-  classes stay separate from Firefox (`application.ini`, `distribution.ini`).
-- Product strings say Varanis where a name is shown. Feature names the user
-  looks up in help articles (Firefox Account, Firefox View, Pocket) keep
-  their stock names.
-- Window, desktop and AppImage icons use the full badge in
-  `assets/icons/varanis-logo.svg`.
-- About page, New Tab, private page and profile selector use the artwork-only
-  SVG. The logo uses the system accent color, with black in light mode and
-  white in dark mode as fallback.
-- Internal page favicons follow the tab bar theme. The Settings page navigation
-  logo follows the system accent color.
+- Product name and remote name are Varanis, so profiles, locks and window
+  classes stay separate from Firefox (`application.ini`, `distribution.ini`,
+  compiled app data in `firefox-bin`).
+- Product strings say Varanis where a name is shown. Service strings name
+  their operator: crash reports, telemetry and accounts say Mozilla, and
+  the sign in item says Mozilla account. Feature names the user looks up
+  in help articles (Firefox Account, Firefox View, Pocket) keep their
+  stock names.
+- Window, desktop and AppImage icons use the circle badge.
+- About page, New Tab, private page, profile selector and Settings page
+  navigation use the full-color badge artwork in every theme.
+- Internal page favicons use the circle badge, which reads on light and dark
+  tab bars.
 - Ships its own `.desktop` entry and launcher. Default profile is
   `$HOME/.varanis`. The launcher never deletes profiles.
 - `varanis.version` records the Varanis release. `varanis.build` records the
@@ -193,6 +195,7 @@ changes are overlays on the unpacked tarball, applied by
 - Audio from another workspace marks the switcher with a 6px neutral dot.
   The same dot marks the sidebar button and a website button when audio
   plays there.
+- The workspace button sits closer to the first tab in the horizontal strip.
 - Settings > Tabs and browsing has the workspace switches and both scroll
   switches.
 
@@ -232,8 +235,13 @@ changes are overlays on the unpacked tarball, applied by
   installed themes are left alone. Light and dark use the same contrast steps
   for chrome, cards, borders and dim text. The section divider is a separate
   token, so it stays visible without reading as a hard line.
+- Private windows always use the fixed dark violet theme, including private
+  pages, sidebar pages and popups. Theme settings are hidden in private
+  preferences.
 - Right click menus use stock Firefox menu styling. No custom menu background,
-  border, padding or radius. The rest of the browser keeps the Varanis theme.
+  border, padding or radius. Adjacent and CSS-hidden menu items collapse
+  separators, so menus do not show stacked dividers. Dividers use the flat
+  separator token.
 - Background tabs carry a 1px border on their fill. The selected tab keeps
   the 1px accent border. The rule is the same for vertical and horizontal
   tabs. The close button box is 16px on every tab, on the same 8px margin as
@@ -250,6 +258,8 @@ changes are overlays on the unpacked tarball, applied by
   panel used the stock 70px slide, which read as a bounce.
 - The page content area has square corners and a subtle 1px border. No
   outline around it. The sidebar panel has no divider on the strip side.
+- Split view panes fill the same content area as a normal tab. Both panes keep
+  the bottom border, and the selected pane uses the accent border.
 - Hovering a link shows the destination in a floating address hint at the
   bottom left. It follows the palette, fades with the fast motion token, stays
   inside the window and hides when the pointer leaves. Reduced motion keeps
@@ -298,8 +308,9 @@ changes are overlays on the unpacked tarball, applied by
   solid accent group cue. Moving again hides the cue. Drop to add the tab to
   that group or create a new group with both tabs. Group creation is only
   available when reordering inside one window.
-- Dropping on the page shows a New window overlay and opens the tab in a new
-  window. Dropping on another Varanis window moves the tab into that window.
+- Dropping a tab on the page shows three zones. The center opens a new
+  window, or moves the tab into that window from another window. The left
+  and right zones split the tab with the selected tab on that side.
 - Pinned tabs stay in the pinned area. In horizontal and vertical list modes,
   dragging a pinned tab to the unpinned strip unpins it. The vertical pinned
   grid reorders inside the grid.
@@ -307,8 +318,8 @@ changes are overlays on the unpacked tarball, applied by
   the same group and cross-window handling. Local reorders stay placeholder
   free.
 - A cross-window drop reserves the destination slot, so the row shrinks and
-  the placeholder stays inside the strip. Over the page it shows only the
-  window hint.
+  the placeholder stays inside the strip. Over the page it shows the three
+  drop zones.
 - Vertical tabs open and close with the same row animation as horizontal tabs.
 - The row width settles before the drag is measured, so the placeholder and
   the shifted tabs share one geometry. The placeholder follows strip scroll.

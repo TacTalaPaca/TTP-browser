@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4
+
+- Desktop, window and in-app icons now use the new circle badge artwork. All sizes come from one high-resolution PNG source.
+- Window overview, taskbar and switcher icons now resolve through the desktop entry on Wayland and X11. The launcher reports the lowercase app id that matches `varanis.desktop`.
+- Media player identity now reads Varanis with the varanis desktop entry. Volume controls, media widgets and notifications name Varanis and show its icon.
+- Private windows always use the fixed dark violet theme, including private pages, sidebar pages and popups. Theme settings are hidden in private preferences.
+- Dragging a tab over a window now shows three drop zones. Left and right split the tab with the selected tab. Center keeps the new window drop.
+- Fixed auto-collapse tabs staying open after context menus, workspace panels and canceled drags.
+- The split view picker now uses the flat page background instead of the stock gradient. In the collapsed tabs strip, an active split view shows only the selected tab.
+- Split view panes now fill the same content area as a normal tab. Both panes keep the bottom border, and the selected pane uses the accent border.
+- Context menus no longer show stacked dividers from hidden items. Menu dividers use the flat separator color.
+- The workspace button now sits closer to the first tab in the horizontal strip.
+- Service strings now name their operator. Crash reports, telemetry, search suggestions and account sign in say Mozilla where Mozilla runs the service. Product strings still say Varanis.
+
 ## 2.3
 
 - Desktop and window icons now use the transparent artwork with a dark outline. They read on light and dark panels.

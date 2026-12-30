@@ -26,8 +26,12 @@ tar -xf "$SRC_TAR" -C "$ROOT/build"
 INI="$BUILD/application.ini"
 sed -i 's/^Vendor=.*/Vendor=Varanis/' "$INI"
 sed -i 's/^Name=.*/Name=Varanis/' "$INI"
-sed -i 's/^RemotingName=.*/RemotingName=varanis-esr/' "$INI"
+sed -i 's/^RemotingName=.*/RemotingName=varanis/' "$INI"
 grep -E '^(Vendor|Name|RemotingName)=' "$INI"
+
+# compiled identity rebrand. Vendor, remoting name and media service name.
+python3 "$ROOT/scripts/patch-appdata.py" "$ROOT" "$BUILD"
+python3 "$ROOT/scripts/patch-mpris.py" "$ROOT" "$BUILD"
 
 # distribution identity and policies
 sed "s/@PRODUCT@/$PRODUCT/g" "$ROOT/configs/distribution.ini" \
@@ -56,7 +60,7 @@ if [ -d "$ROOT/assets" ] && ls "$ROOT"/assets/*.xpi >/dev/null 2>&1; then
   echo "customize: bundled extensions -> $(ls "$BUILD/distribution/extensions" | tr '\n' ' ')"
 fi
 
-# logo renders. The SVG is the only source.
+# logo renders. The PNG is the only source.
 python3 "$ROOT/scripts/gen-icons.py" "$ROOT"
 
 # product brand inside omni.ja

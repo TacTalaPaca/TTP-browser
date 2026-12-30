@@ -39,7 +39,7 @@ packaging/deb/       Debian template
 packaging/rpm/       RPM spec template
 packaging/arch/      Arch PKGBUILD template
 packaging/appimage/  AppImage template and pinned tool
-assets/icons/        logo SVG source
+assets/icons/        logo PNG source
 dev                  fresh profile launcher, never shipped
 build/               generated tree, ignored
 dist/                generated packages, ignored
@@ -94,7 +94,7 @@ sources/             upstream tarball, ignored
 - `VERSION` is the single source for the current version.
 - `ESR_VERSION` is the Firefox base. The two files move separately.
 - `CHANGELOG.md` gets an entry for every version.
-- `customize.sh` writes `varanis.version` and `varanis.build`.
+- `customize.sh` writes `varanis.version` and the `varanis.build` pref.
 - Build packages into `dist/`. Only the latest set stays in the repository.
 - Before building a new version, the previous `dist/` must already be archived in `TTP-pkgs/pkgs/varanis/<version>/`.
 - Build packages only from a committed tree.

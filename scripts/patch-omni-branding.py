@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Patch product brand inside browser/omni.ja.
 # Usage: patch-omni-branding.py ROOT BUILD
+import base64
 import re
 from pathlib import Path
 
@@ -10,25 +11,28 @@ from omnijar import extract, replace, require_paths  # pyright: ignore[reportImp
 
 ROOT, BUILD = require_paths()
 ICONS = ROOT / "build" / "icons"
-LOGO_LIGHT = ROOT / "assets" / "icons" / "varanis-logo-inverted-nobg.svg"
+LOGO_LIGHT = ROOT / "assets" / "icons" / "varanis-logo-circle.png"
+LOGO_SMALL = LOGO_LIGHT
 OMNI = BUILD / "browser" / "omni.ja"
 WORK = BUILD / "omni-work"
 
 BRAND_DIR = Path("chrome/browser/content/branding")
 
+# Vendor stays Mozilla. Vendor strings name the service operator, as in
+# crash reporting, telemetry and account services. Product strings are Varanis.
 BRAND_FTL = """-brand-shorter-name = Varanis
 -brand-short-name = Varanis
 -brand-shortcut-name = Varanis
 -brand-full-name = Varanis
 -brand-product-name = Varanis
--vendor-short-name = Varanis
+-vendor-short-name = Mozilla
 trademarkInfo = Varanis is based on Firefox ESR.
 """
 
 BRAND_PROPERTIES = """brandShorterName=Varanis
 brandShortName=Varanis
 brandFullName=Varanis
-vendorShortName=Varanis
+vendorShortName=Mozilla
 """
 
 WORDMARK_SVG = """<!-- This Source Code Form is subject to the terms of the Mozilla Public
@@ -49,16 +53,17 @@ def logo(size, dark=False):
     return ICONS / name
 
 
-def svg_at(path, size):
-    text = path.read_text(encoding="utf-8")
-    return re.sub(r'width="[0-9]+" height="[0-9]+"',
-                  f'width="{size}" height="{size}"', text, count=1)
-
-
-def adaptive_svg(text):
-    style = ("<style>@media (prefers-color-scheme: dark) "
-             "{ path { fill: #ffffff; } }</style>")
-    return re.sub(r"(</title>)", rf"\1{style}", text, count=1)
+def svg_wrap(png, size):
+    data = base64.b64encode(png.read_bytes()).decode("ascii")
+    with Image.open(png) as image:
+        width, height = image.size
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        f'width="{size}" height="{size}" viewBox="0 0 {width} {height}">'
+        f'<image width="{width}" height="{height}" '
+        f'href="data:image/png;base64,{data}"/>'
+        "</svg>\n"
+    )
 
 
 def main():
@@ -86,25 +91,25 @@ def main():
         ("about-logo-private@2x.png", 384, True),
     ):
         (bdir / name).write_bytes(logo(size, dark).read_bytes())
-    logo_svg = svg_at(LOGO_LIGHT, 512)
-    (bdir / "about-logo.svg").write_text(adaptive_svg(logo_svg), encoding="utf-8")
-    accent_svg = logo_svg.replace('fill="#000000"', 'fill="context-fill"', 1)
-    if 'fill="context-fill"' not in accent_svg:
-        raise SystemExit("omni: in-app logo has no fill path")
-    (bdir / "about-logo-accent.svg").write_text(accent_svg, encoding="utf-8")
-    favicon = adaptive_svg(svg_at(LOGO_LIGHT, 32))
-    favicon = favicon.replace(
-        "<title>Varanis logo (inverted, no background)</title>",
-        "<title>Varanis logo</title>",
-        1,
-    )
+    logo_svg = svg_wrap(logo(384), 512)
+    (bdir / "about-logo.svg").write_text(logo_svg, encoding="utf-8")
+    (bdir / "about-logo-accent.svg").write_text(logo_svg, encoding="utf-8")
+    favicon = svg_wrap(icon(128), 32)
     (bdir / "favicon.svg").write_text(favicon, encoding="utf-8")
     (bdir / "about-wordmark.svg").write_text(WORDMARK_SVG, encoding="utf-8")
     (bdir / "firefox-wordmark.svg").write_text(WORDMARK_SVG, encoding="utf-8")
 
-    Image.open(icon(256)).save(
+    # Every ICO frame is rendered from the SVG at its own size, not resized
+    # from one large bitmap.
+    ico_sizes = (16, 32, 48, 128, 256)
+    ico_frames = {
+        size: Image.open(icon(size)).convert("RGBA") for size in ico_sizes
+    }
+    ico_frames[256].save(
         bdir / "document.ico",
-        sizes=[(16, 16), (32, 32), (48, 48), (128, 128), (256, 256)],
+        format="ICO",
+        sizes=[(size, size) for size in ico_sizes],
+        append_images=[ico_frames[size] for size in ico_sizes[:-1]],
     )
 
     replace(OMNI, WORK)

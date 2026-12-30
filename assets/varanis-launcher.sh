@@ -54,4 +54,4 @@ if [ -n "$PRODUCT" ] && [ -n "$PROFILE_PATH" ]; then
   fi
 fi
 
-exec "$DIR/firefox" --class Varanis --name Varanis "$@"
+exec "$DIR/firefox" --class varanis --name varanis "$@"

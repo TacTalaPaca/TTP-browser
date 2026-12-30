@@ -77,6 +77,9 @@ def check_static_css():
         sidebar_css = bundle.read(
             "chrome/browser/skin/classic/browser/sidebar.css"
         ).decode()
+        panel_css = bundle.read(
+            "chrome/browser/skin/classic/browser/customizableui/panelUI-shared.css"
+        ).decode()
         newtab = [
             bundle.read(name).decode()
             for name in (
@@ -89,6 +92,34 @@ def check_static_css():
         check(f"css hides {name}", rule)
     check("css tab drag motion", "transform var(--fg-tab-drag-motion)" in tabs)
     check(
+        "css panel separators flat",
+        "linear-gradient(var(--fg-separator), var(--fg-separator))" in panel_css
+        and "#b3b3b3" not in panel_css,
+    )
+    check(
+        "css tab icon size",
+        "--fg-tab-icon-size: 18px" in tab_tokens
+        and "width: var(--fg-tab-icon-size) !important" in tab_tokens
+        and "height: var(--fg-tab-icon-size) !important" in tab_tokens,
+    )
+    check(
+        "css tab icon no press scale",
+        ".tabbrowser-tab:active .tab-icon-image" not in tabs
+        and ".tabbrowser-tab .tab-icon-image" not in tabs,
+    )
+    check(
+        "css tab icon sharp",
+        "image-rendering: crisp-edges" in tab_tokens
+        and "flex: 0 0 var(--fg-tab-icon-size) !important" in tab_tokens,
+    )
+    check(
+        "css tab throbber scaled",
+        "--fg-tab-throbber-width: 540px" in tab_tokens
+        and "width: var(--fg-tab-throbber-width) !important" in tab_tokens
+        and "background-size: 100% 100% !important" in tab_tokens
+        and "--fg-tab-throbber-width: 360px" in tabs,
+    )
+    check(
         "css favicon inverts in dark",
         "filter: invert(1)" not in tabs,
     )
@@ -98,9 +129,9 @@ def check_static_css():
     )
     check(
         "css tab loading accent",
-        "--tab-loading-fill: AccentColor" in tab_tokens
+        "--tab-loading-fill: var(--fg-accent)" in tab_tokens
         and "#TabsToolbar[brighttext] .tab-throbber[progress]:not([selected])::before" in tabs
-        and "fill: AccentColor" in tabs,
+        and "fill: var(--fg-accent)" in tabs,
     )
     check(
         "css search chip theme surface",
@@ -241,7 +272,7 @@ def check_static_css():
     check(
         "css page nav logo",
         "about-logo-accent.svg" in page_nav
-        and "fill: AccentColor" in page_nav
+        and "fill: var(--fg-accent)" in page_nav
         and "fill: #000000" not in page_nav
         and "fill: #ffffff" not in page_nav,
     )
@@ -285,12 +316,12 @@ def check_static_css():
     for index, text in enumerate(newtab):
         check(
             f"newtab {index} logo accent",
-            "fill: AccentColor" in text and "fill: #000000" not in text,
+            "fill: var(--fg-accent)" in text and "fill: #000000" not in text,
         )
         check(
             f"newtab {index} dark logo",
             ".darkWallpaper .logo-and-wordmark .logo" in text
-            and "fill: AccentColor" in text
+            and "fill: var(--fg-accent)" in text
             and "fill: #ffffff" not in text
         )
         check(
@@ -328,37 +359,34 @@ def check_static_css():
     check(
         "about dialog accent logo",
         "about-logo-accent.svg" in about_dialog
-        and "fill: AccentColor" in about_dialog
+        and "fill: var(--fg-accent)" in about_dialog
         and "fill: #ffffff" not in about_dialog,
     )
     check(
         "profile selector dark logo",
-        "filter: invert(1)" in profile_selector,
+        ".logo {" in profile_selector
+        and "filter: invert(1)" not in profile_selector,
     )
     check(
         "private page accent logo",
         "about-logo-accent.svg" in private_page
-        and "fill: AccentColor" in private_page
+        and "fill: var(--fg-accent)" in private_page
         and "fill: #ffffff" not in private_page,
     )
     check(
-        "about logo is vector",
+        "about logo wrapper",
         "<svg" in about_logo
-        and "data:image/png" not in about_logo,
+        and "data:image/png;base64," in about_logo,
     )
     check(
-        "about logo accent is context fill",
+        "about logo accent wrapper",
         "<svg" in about_logo_accent
-        and 'fill="context-fill"' in about_logo_accent
-        and "data:image/png" not in about_logo_accent,
+        and "data:image/png;base64," in about_logo_accent,
     )
     check(
-        "favicon follows theme",
+        "favicon wrapper",
         "<svg" in favicon
-        and 'fill="#000000"' in favicon
-        and "@media (prefers-color-scheme: dark)" in favicon
-        and "fill: #ffffff" in favicon
-        and favicon.count("<path") == 1,
+        and "data:image/png;base64," in favicon,
     )
     check(
         "favicon refs",
@@ -384,7 +412,86 @@ def check_brand():
         text = app_ini.read_text()
         check("brand name", "Name=Varanis" in text)
         check("brand vendor", "Vendor=Varanis" in text)
-        check("brand remote name", "RemotingName=varanis-esr" in text)
+        check("brand remote name", "RemotingName=varanis" in text)
+    app_bin = ROOT / "build" / "firefox" / "firefox-bin"
+    if app_bin.exists():
+        data = app_bin.read_bytes()
+        check(
+            "brand binary vendor",
+            data.count(b"Mozilla\x00") == 0 and data.count(b"Varanis\x00") >= 1,
+            str(data.count(b"Mozilla\x00")),
+        )
+        check(
+            "brand binary remoting name",
+            data.count(b"firefox-esr\x00") == 0 and data.count(b"varanis\x00") >= 1,
+            str(data.count(b"firefox-esr\x00")),
+        )
+        check(
+            "brand binary app name kept",
+            data.count(b"Firefox\x00") == 1,
+            str(data.count(b"Firefox\x00")),
+        )
+    libxul = ROOT / "build" / "firefox" / "libxul.so"
+    if libxul.exists():
+        data = libxul.read_bytes()
+        check(
+            "brand mpris service name",
+            data.count(b"org.mpris.MediaPlayer2.firefox") == 0
+            and data.count(b"org.mpris.MediaPlayer2.varanis") == 1,
+            str(data.count(b"org.mpris.MediaPlayer2.firefox")),
+        )
+        check(
+            "brand mpris track path",
+            data.count(b"/org/mpris/MediaPlayer2/firefox") == 0
+            and data.count(b"/org/mpris/MediaPlayer2/varanis") == 1,
+            str(data.count(b"/org/mpris/MediaPlayer2/firefox")),
+        )
+    browser_jar = ROOT / "build" / "firefox" / "browser" / "omni.ja"
+    if browser_jar.exists():
+        with zipfile.ZipFile(browser_jar) as bundle:
+            brand_ftl = bundle.read(
+                "localization/en-US/branding/brand.ftl"
+            ).decode()
+            appmenu = bundle.read(
+                "localization/en-US/browser/appmenu.ftl"
+            ).decode()
+            pair = bundle.read(
+                "localization/en-US/browser/preferences/fxaPairDevice.ftl"
+            ).decode()
+            opentabs = bundle.read(
+                "chrome/browser/content/browser/tabbrowser/opentabs.css"
+            ).decode()
+            opentabs_split = bundle.read(
+                "chrome/browser/content/browser/tabbrowser/opentabs-splitview.css"
+            ).decode()
+        check(
+            "brand vendor stays Mozilla",
+            "-vendor-short-name = Mozilla" in brand_ftl
+            and "-brand-short-name = Varanis" in brand_ftl,
+        )
+        check(
+            "account strings name Mozilla account",
+            "Sign in to your Mozilla account" in appmenu,
+        )
+        check(
+            "pair device strings name Firefox mobile",
+            "Open Firefox on your mobile device." in pair,
+        )
+        check(
+            "split picker flat background",
+            "linear-gradient(#f0ebfd" not in opentabs
+            and "linear-gradient(to bottom, light-dark(#f0ebfd" not in opentabs_split
+            and "var(--fg-bg-2" in opentabs
+            and "var(--fg-bg-2" in opentabs_split,
+        )
+    gre_jar = ROOT / "build" / "firefox" / "omni.ja"
+    if gre_jar.exists():
+        with zipfile.ZipFile(gre_jar) as bundle:
+            troubleshoot = bundle.read("modules/Troubleshoot.sys.mjs").decode()
+        check(
+            "support snapshot names Varanis",
+            'name: "Varanis",' in troubleshoot,
+        )
     distribution = ROOT / "build" / "firefox" / "distribution" / "distribution.ini"
     if distribution.exists():
         text = distribution.read_text()
@@ -397,7 +504,7 @@ def check_brand():
             "Name=Varanis" in text
             and "Exec=varanis %u" in text
             and "Icon=varanis" in text
-            and "StartupWMClass=Varanis" in text,
+            and "StartupWMClass=varanis" in text,
         )
         check(
             "desktop entry fields",
@@ -428,23 +535,14 @@ def check_brand():
         )
     check(
         "brand logo source",
-        (ROOT / "assets" / "icons" / "varanis-logo.svg").exists(),
+        (ROOT / "assets" / "icons" / "varanis-logo-circle.png").exists(),
     )
-    for name in (
-        "varanis-logo.svg",
-        "varanis-logo-nobg.svg",
-        "varanis-logo-inverted-nobg.svg",
-    ):
-        path = ROOT / "assets" / "icons" / name
-        check(f"brand logo source {name}", path.exists())
-        if path.exists():
-            text = path.read_text()
-            check(
-                f"brand logo title {name}",
-                "<title>Varanis" in text
-                and "VARANIS" not in text
-                and "Snake badge" not in text,
-            )
+    logo_source = ROOT / "assets" / "icons" / "varanis-logo-circle.png"
+    check(
+        "brand logo png",
+        logo_source.exists()
+        and logo_source.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n",
+    )
     check(
         "brand old icon removed",
         not (ROOT / "assets" / "icons" / "firegila-512.png").exists(),
@@ -466,7 +564,7 @@ def check_brand():
             and "PULSE_PROP" in text
             and "application.name=Varanis" in text
             and "application.icon_name=varanis" in text
-            and "--class Varanis --name Varanis" in text,
+            and "--class varanis --name varanis" in text,
             text,
         )
     hooks = (
@@ -957,8 +1055,8 @@ def test_launcher_cache():
         )
         check(
             "launcher x11 class args",
-            "--class Varanis" in args
-            and "--name Varanis" in args
+            "--class varanis" in args
+            and "--name varanis" in args
             and f"--profile {capture_profile}" in args,
             args,
         )
@@ -3298,11 +3396,16 @@ def test_drag_hint():
         const readHint = (win, tag) => {
           const c = win.VaranisTabDrag;
           const shield = win.document.getElementById("varanis-tab-drag-shield");
+          const morph = shield?.querySelector(".varanis-tab-drag-morph");
           const hint = shield?.querySelector(".varanis-tab-drag-hint");
           const sr = shield?.getBoundingClientRect();
+          const mr = morph?.getBoundingClientRect();
           const hr = hint?.getBoundingClientRect();
-          const scs = shield ? win.getComputedStyle(shield) : null;
           const hcs = hint ? win.getComputedStyle(hint) : null;
+          const mcs = morph ? win.getComputedStyle(morph) : null;
+          const ghost = c.dragImage;
+          const gr = ghost?.getBoundingClientRect();
+          const gcs = ghost ? win.getComputedStyle(ghost) : null;
           return {
             tag,
             mode: c.mode,
@@ -3310,11 +3413,20 @@ def test_drag_hint():
             hintText: hint?.textContent || "",
             hintHidden: hint?.hidden,
             shieldActive: shield?.hasAttribute("fg-active") || false,
+            zone: shield?.getAttribute("fg-zone") || "",
             shieldW: sr?.width || 0,
             shieldH: sr?.height || 0,
-            outlineWidth: scs?.outlineWidth || "",
-            outlineColor: scs?.outlineColor || "",
-            shieldBg: scs?.backgroundColor || "",
+            shieldBg: shield ? win.getComputedStyle(shield).backgroundColor : "",
+            morphCount: win.document.querySelectorAll(".varanis-tab-drag-morph").length,
+            oldZoneCount: win.document.querySelectorAll(".varanis-tab-drag-zone").length,
+            morphW: mr?.width || 0,
+            morphH: mr?.height || 0,
+            morphOpacity: mcs?.opacity || "",
+            morphBorder: mcs?.borderTopWidth || "",
+            morphBorderColor: mcs?.borderTopColor || "",
+            morphTransition: mcs?.transitionProperty || "",
+            morphBg: mcs?.backgroundColor || "",
+            morphRadius: mcs?.borderRadius || "",
             hintW: hr?.width || 0,
             hintH: hr?.height || 0,
             hintBorder: hcs?.borderTopWidth || "",
@@ -3322,12 +3434,18 @@ def test_drag_hint():
             hintRadius: hcs?.borderRadius || "",
             hintPaddingTop: hcs?.paddingTop || "",
             hintPaddingLeft: hcs?.paddingLeft || "",
+            hintShadow: hcs?.boxShadow || "",
             hintBefore: hint ? win.getComputedStyle(hint, "::before").content : "",
             rootRadius: win
               .getComputedStyle(win.document.documentElement)
               .getPropertyValue("--fg-radius")
               .trim(),
             hintAnim: hcs?.animationName || "",
+            ghostVisible: gcs ? gcs.visibility !== "hidden" && gcs.opacity !== "0" : false,
+            ghostX: gr ? gr.left + gr.width / 2 : -1,
+            ghostY: gr ? gr.top + gr.height / 2 : -1,
+            pointerX: win.innerWidth / 2,
+            pointerY: win.innerHeight / 2,
           };
         };
         const { dt: srcDt, ev: srcEv } = startDrag(window, src1);
@@ -3384,24 +3502,42 @@ def test_drag_hint():
                 f"drag hint {name} visible",
                 hint.get("hintHidden") is False
                 and hint.get("shieldActive") is True
-                and hint.get("hintW", 0) > 140
-                and 30 <= hint.get("hintH", 0) <= 36
+                and hint.get("hintW", 0) > 100
+                and 10 <= hint.get("hintH", 0) <= 30
                 and hint.get("shieldW", 0) > 300
-                and hint.get("shieldH", 0) > 200,
+                and hint.get("shieldH", 0) > 200
+                and hint.get("morphCount") == 1
+                and hint.get("oldZoneCount") == 0
+                and hint.get("morphOpacity") == "1"
+                and hint.get("morphW", 0) > 0
+                and hint.get("morphH", 0) > 0,
                 str(hint),
             )
             check(
                 f"drag hint {name} styling",
-                hint.get("outlineWidth") == "1px"
-                and hint.get("outlineColor") not in ("", "transparent")
-                and "rgba(0, 0, 0, 0)" not in str(hint.get("hintBg"))
-                and hint.get("hintBorder") == "1px"
-                and hint.get("hintRadius") == hint.get("rootRadius")
-                and hint.get("hintRadius") not in ("", "0px")
-                and hint.get("hintPaddingTop") == "5px"
-                and hint.get("hintPaddingLeft") == "12px"
+                hint.get("shieldBg") in ("rgba(0, 0, 0, 0)", "transparent")
+                and hint.get("morphBorder") == "1px"
+                and hint.get("morphBorderColor") not in ("", "transparent")
+                and "left" in hint.get("morphTransition", "")
+                and "width" in hint.get("morphTransition", "")
+                and hint.get("morphRadius") == hint.get("rootRadius")
+                and hint.get("morphRadius") not in ("", "0px")
+                and "0.12" in hint.get("morphBg", "")
+                and hint.get("hintBorder") == "0px"
+                and hint.get("hintBg") in ("rgba(0, 0, 0, 0)", "transparent")
+                and hint.get("hintRadius") == "0px"
+                and hint.get("hintPaddingTop") == "0px"
+                and hint.get("hintPaddingLeft") == "0px"
+                and hint.get("hintShadow") == "none"
                 and hint.get("hintBefore") == "none"
                 and hint.get("hintAnim") == "varanis-hint-in",
+                str(hint),
+            )
+            check(
+                f"drag hint {name} ghost at cursor",
+                hint.get("ghostVisible") is True
+                and abs(hint.get("ghostX", -999) - hint.get("pointerX", 0)) < 2
+                and abs(hint.get("ghostY", -999) - hint.get("pointerY", 0)) < 2,
                 str(hint),
             )
         check(
@@ -3711,6 +3847,1095 @@ def test_group_close_spacing():
         b.cleanup()
 
 
+def test_drag_zones():
+    b = Browser(COMMON_PREFS, "dragzones")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = (gb, url) =>
+          gb.addTab(url, { triggeringPrincipal: principal, skipAnimation: true });
+        const specOf = t => t?.linkedBrowser?.currentURI?.spec || "";
+        const a = mk(gBrowser, "about:blank?za");
+        const btab = mk(gBrowser, "about:blank?zb");
+        const c = mk(gBrowser, "about:blank?zc");
+        await new Promise(r => setTimeout(r, 450));
+        const startDrag = (win, el) => {
+          const r = el.getBoundingClientRect();
+          const dt = new win.DataTransfer();
+          dt.mozSetDataAt("application/x-moz-tabbrowser-tab", el, 0);
+          dt.effectAllowed = "move";
+          el._dragData = {
+            movingTabs: [el], movingTabsSet: new Set([el]), fromTabList: false,
+            offsetX: 0, offsetY: 0, screenX: r.left + r.width / 2,
+            screenY: r.top + r.height / 2,
+          };
+          const ev = (type, x, y) => new win.DragEvent(type, {
+            bubbles: true, cancelable: true, clientX: x, clientY: y,
+            screenX: x, screenY: y, dataTransfer: dt,
+          });
+          win.gBrowser.tabContainer.dispatchEvent(
+            ev("dragstart", r.left + r.width / 2, r.top + r.height / 2)
+          );
+          return { dt, ev };
+        };
+        const readZone = win => {
+          const shield = win.document.getElementById("varanis-tab-drag-shield");
+          const morph = shield?.querySelector(".varanis-tab-drag-morph");
+          const hint = shield?.querySelector(".varanis-tab-drag-hint");
+          const sr = shield?.getBoundingClientRect();
+          const mr = morph?.getBoundingClientRect();
+          const hr = hint?.getBoundingClientRect();
+          const mcs = morph ? win.getComputedStyle(morph) : null;
+          const hcs = hint ? win.getComputedStyle(hint) : null;
+          return {
+            zone: shield?.getAttribute("fg-zone") || "",
+            hintText: hint?.textContent || "",
+            hintHidden: hint?.hidden ?? true,
+            hintRatio: sr && hr && sr.width
+              ? (hr.left + hr.width / 2 - sr.left) / sr.width
+              : -1,
+            shieldW: sr?.width || 0,
+            shieldH: sr?.height || 0,
+            morphW: mr?.width || 0,
+            morphH: mr?.height || 0,
+            morphOpacity: mcs?.opacity || "",
+            morphTransition: mcs?.transitionProperty || "",
+            morphBg: mcs?.backgroundColor || "",
+            morphRadius: mcs?.borderRadius || "",
+            rootRadius: win.getComputedStyle(win.document.documentElement)
+              .getPropertyValue("--fg-radius").trim(),
+            hintBorder: hcs?.borderTopWidth || "",
+            hintBg: hcs?.backgroundColor || "",
+            hintPad: hcs?.paddingTop || "",
+            hintShadow: hcs?.boxShadow || "",
+            morphCount: win.document.querySelectorAll(".varanis-tab-drag-morph").length,
+            oldZoneCount: win.document.querySelectorAll(".varanis-tab-drag-zone").length,
+          };
+        };
+        const pickerOf = win => {
+          const picker = Array.from(win.gBrowser.tabs).find(
+            t => specOf(t) === "about:opentabs"
+          );
+          return picker || null;
+        };
+        const cx = ratio => Math.round(window.innerWidth * ratio);
+        const cy = Math.round(window.innerHeight * 0.6);
+        gBrowser.selectedTab = a;
+        await new Promise(r => setTimeout(r, 200));
+        const d1 = startDrag(window, btab);
+        await new Promise(r => setTimeout(r, 120));
+        window.dispatchEvent(d1.ev("dragover", cx(0.15), cy));
+        await new Promise(r => setTimeout(r, 150));
+        const leftState = readZone(window);
+        document.getElementById("varanis-tab-drag-shield")
+          ?.dispatchEvent(d1.ev("drop", cx(0.15), cy));
+        await new Promise(r => setTimeout(r, 500));
+        const leftPicker = pickerOf(window);
+        const beforeChoose = {
+          pickerExists: !!leftPicker,
+          split: leftPicker?.splitview ? leftPicker.splitview.tabs.map(specOf) : [],
+          selected: specOf(gBrowser.selectedTab),
+        };
+        if (leftPicker?.splitview) {
+          leftPicker.splitview.replaceTab(leftPicker, a);
+        }
+        await new Promise(r => setTimeout(r, 500));
+        const afterLeftDrop = {
+          split: btab.splitview ? btab.splitview.tabs.map(specOf) : [],
+          selected: specOf(gBrowser.selectedTab),
+          active: window.VaranisTabDrag.active,
+          shield: !!document.getElementById("varanis-tab-drag-shield"),
+          pickerLeft: !!pickerOf(window),
+        };
+        btab.splitview?.unsplitTabs();
+        await new Promise(r => setTimeout(r, 400));
+        gBrowser.selectedTab = a;
+        const d2 = startDrag(window, c);
+        await new Promise(r => setTimeout(r, 120));
+        window.dispatchEvent(d2.ev("dragover", cx(0.5), cy));
+        await new Promise(r => setTimeout(r, 150));
+        const centerState = readZone(window);
+        window.VaranisTabDrag.cleanup();
+        window.dispatchEvent(d2.ev("dragend", cx(0.5), cy));
+        await new Promise(r => setTimeout(r, 200));
+
+        gBrowser.selectedTab = a;
+        const dCancel = startDrag(window, c);
+        await new Promise(r => setTimeout(r, 120));
+        window.dispatchEvent(dCancel.ev("dragover", cx(0.85), cy));
+        await new Promise(r => setTimeout(r, 150));
+        const rightState = readZone(window);
+        window.dispatchEvent(dCancel.ev("drop", cx(0.85), cy));
+        await new Promise(r => setTimeout(r, 500));
+        const rightPicker = pickerOf(window);
+        const beforeCancel = {
+          pickerExists: !!rightPicker,
+          split: rightPicker?.splitview ? rightPicker.splitview.tabs.map(specOf) : [],
+          selected: specOf(gBrowser.selectedTab),
+        };
+        if (rightPicker) {
+          gBrowser.removeTab(rightPicker);
+        }
+        await new Promise(r => setTimeout(r, 400));
+        const cancelState = {
+          pickerClosed: !pickerOf(window),
+          splitA: !!a.splitview,
+          splitC: !!c.splitview,
+          cVisible: c.isConnected && !c.closing,
+          active: window.VaranisTabDrag.active,
+        };
+        window.dispatchEvent(dCancel.ev("dragend", cx(0.85), cy));
+        await new Promise(r => setTimeout(r, 200));
+        if (c.splitview) {
+          c.splitview.unsplitTabs();
+          await new Promise(r => setTimeout(r, 300));
+        }
+
+        const src = mk(gBrowser, "about:blank?zsrc");
+        await new Promise(r => setTimeout(r, 300));
+        const w2 = window.OpenBrowserWindow({ private: false });
+        await new Promise(r => setTimeout(r, 1500));
+        const x = mk(w2.gBrowser, "about:blank?zx");
+        mk(w2.gBrowser, "about:blank?zy");
+        await new Promise(r => setTimeout(r, 450));
+        w2.gBrowser.selectedTab = x;
+        await new Promise(r => setTimeout(r, 150));
+        const d3 = startDrag(window, src);
+        await new Promise(r => setTimeout(r, 120));
+        const w2Ev = (type, px, py) => new w2.DragEvent(type, {
+          bubbles: true, cancelable: true, clientX: px, clientY: py,
+          screenX: px, screenY: py, dataTransfer: d3.dt,
+        });
+        const rx = Math.round(w2.innerWidth * 0.85);
+        const ry = Math.round(w2.innerHeight * 0.6);
+        w2.dispatchEvent(w2Ev("dragenter", rx, ry));
+        w2.dispatchEvent(w2Ev("dragover", rx, ry));
+        await new Promise(r => setTimeout(r, 200));
+        const targetState = readZone(w2);
+        w2.document.getElementById("varanis-tab-drag-shield")
+          ?.dispatchEvent(w2Ev("drop", rx, ry));
+        await new Promise(r => setTimeout(r, 500));
+        const targetPicker = pickerOf(w2);
+        const targetBefore = {
+          pickerExists: !!targetPicker,
+          split: targetPicker?.splitview ? targetPicker.splitview.tabs.map(specOf) : [],
+          selected: specOf(w2.gBrowser.selectedTab),
+        };
+        if (targetPicker?.splitview) {
+          targetPicker.splitview.replaceTab(targetPicker, x);
+        }
+        await new Promise(r => setTimeout(r, 500));
+        const adopted = Array.from(w2.gBrowser.tabs).find(t =>
+          specOf(t).includes("zsrc")
+        );
+        const afterTargetDrop = {
+          split: adopted?.splitview ? adopted.splitview.tabs.map(specOf) : [],
+          selected: specOf(w2.gBrowser.selectedTab),
+          active: w2.VaranisTabDrag.active,
+          pickerLeft: !!pickerOf(w2),
+        };
+        window.dispatchEvent(d3.ev("dragend", rx, ry));
+        await new Promise(r => setTimeout(r, 200));
+        done(JSON.stringify({
+          leftState, beforeChoose, afterLeftDrop, centerState, rightState,
+          beforeCancel, cancelState, targetState, targetBefore, afterTargetDrop,
+        }));
+        """)
+        left_state = result.get("leftState", {})
+        check(
+            "drag zones left state",
+            left_state.get("zone") == "left"
+            and left_state.get("hintText") == "Drop to split left"
+            and left_state.get("hintHidden") is False
+            and 0 <= left_state.get("hintRatio", -1) < 0.34
+            and left_state.get("morphCount") == 1
+            and left_state.get("oldZoneCount") == 0
+            and left_state.get("morphOpacity") == "1"
+            and "left" in left_state.get("morphTransition", "")
+            and "width" in left_state.get("morphTransition", "")
+            and 0.3 * left_state.get("shieldW", 0)
+            < left_state.get("morphW", 0)
+            < 0.45 * left_state.get("shieldW", 0)
+            and left_state.get("morphRadius") == left_state.get("rootRadius")
+            and "0.12" in left_state.get("morphBg", "")
+            and left_state.get("hintBorder") == "0px"
+            and left_state.get("hintBg") in ("rgba(0, 0, 0, 0)", "transparent")
+            and left_state.get("hintPad") == "0px"
+            and left_state.get("hintShadow") == "none",
+            str(left_state),
+        )
+        before_choose = result.get("beforeChoose", {})
+        check(
+            "drag zones native picker opens",
+            before_choose.get("pickerExists") is True
+            and before_choose.get("split")
+            == ["about:blank?zb", "about:opentabs"]
+            and before_choose.get("selected") == "about:opentabs",
+            str(before_choose),
+        )
+        left_drop = result.get("afterLeftDrop", {})
+        check(
+            "drag zones left drop split",
+            left_drop.get("split") == ["about:blank?zb", "about:blank?za"]
+            and left_drop.get("selected") == "about:blank?za"
+            and left_drop.get("active") is False
+            and left_drop.get("shield") is False
+            and left_drop.get("pickerLeft") is False,
+            str(left_drop),
+        )
+        center_state = result.get("centerState", {})
+        check(
+            "drag zones center state",
+            center_state.get("zone") == "center"
+            and center_state.get("hintText") == "Drop for new window"
+            and 0.5
+            < center_state.get("morphW", 0) / max(1, center_state.get("shieldW", 1))
+            < 0.7
+            and 0.35
+            < center_state.get("morphH", 0) / max(1, center_state.get("shieldH", 1))
+            < 0.6
+            and center_state.get("morphBg") == left_state.get("morphBg")
+            and center_state.get("morphRadius") == center_state.get("rootRadius"),
+            str(center_state),
+        )
+        right_state = result.get("rightState", {})
+        check(
+            "drag zones right shape",
+            right_state.get("zone") == "right"
+            and right_state.get("hintText") == "Drop to split right"
+            and 0.3 * right_state.get("shieldW", 0)
+            < right_state.get("morphW", 0)
+            < 0.45 * right_state.get("shieldW", 0)
+            and right_state.get("morphH", 0)
+            > 0.9 * right_state.get("shieldH", 0)
+            and right_state.get("morphBg") == left_state.get("morphBg"),
+            str(right_state),
+        )
+        before_cancel = result.get("beforeCancel", {})
+        check(
+            "drag zones right picker order",
+            before_cancel.get("pickerExists") is True
+            and before_cancel.get("split")
+            == ["about:opentabs", "about:blank?zc"]
+            and before_cancel.get("selected") == "about:opentabs",
+            str(before_cancel),
+        )
+        cancel_state = result.get("cancelState", {})
+        check(
+            "drag zones picker close restores tab",
+            cancel_state.get("pickerClosed") is True
+            and cancel_state.get("splitA") is False
+            and cancel_state.get("splitC") is False
+            and cancel_state.get("cVisible") is True
+            and cancel_state.get("active") is False,
+            str(cancel_state),
+        )
+        target_state = result.get("targetState", {})
+        check(
+            "drag zones target state",
+            target_state.get("zone") == "right"
+            and target_state.get("hintText") == "Drop to split right"
+            and target_state.get("hintRatio", -1) > 0.66,
+            str(target_state),
+        )
+        target_before = result.get("targetBefore", {})
+        check(
+            "drag zones target picker opens",
+            target_before.get("pickerExists") is True
+            and target_before.get("split")
+            == ["about:opentabs", "about:blank?zsrc"]
+            and target_before.get("selected") == "about:opentabs",
+            str(target_before),
+        )
+        target_drop = result.get("afterTargetDrop", {})
+        check(
+            "drag zones target drop split",
+            target_drop.get("split") == ["about:blank?zx", "about:blank?zsrc"]
+            and target_drop.get("selected") == "about:blank?zx"
+            and target_drop.get("active") is False
+            and target_drop.get("pickerLeft") is False,
+            str(target_drop),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_autocollapse_pins():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    prefs["varanis.sidebar.autoCollapseTabs"] = True
+    b = Browser(prefs, "pinleak")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = (u) => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const a = mk("about:blank?pin-a");
+        const btab = mk("about:blank?pin-b");
+        await new Promise(r => setTimeout(r, 500));
+        gBrowser.selectedTab = a;
+        await new Promise(r => setTimeout(r, 150));
+        const root = document.documentElement;
+        const container = document.getElementById("vertical-tabs-container");
+        const tabMenu = document.getElementById("tabContextMenu");
+        const setState = (el, v) => {
+          try { Object.defineProperty(el, "state", { value: v, configurable: true }); } catch (e) {}
+        };
+        const attrs = () => ({
+          revealed: root.hasAttribute("fg-tabs-revealed"),
+          ctx: root.hasAttribute("fg-tabs-context-pinned"),
+          inter: root.hasAttribute("fg-tabs-interaction-pinned"),
+        });
+        root.setAttribute("fg-tabs-revealed", "");
+        root.setAttribute("fg-tabs-open", "");
+        await new Promise(r => setTimeout(r, 150));
+        setState(tabMenu, "open");
+        tabMenu.dispatchEvent(new Event("popupshowing"));
+        tabMenu.dispatchEvent(new Event("popupshowing"));
+        await new Promise(r => setTimeout(r, 150));
+        const pinned = attrs();
+        container.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+        await new Promise(r => setTimeout(r, 400));
+        const heldAfterLeave = attrs();
+        setState(tabMenu, "closed");
+        tabMenu.dispatchEvent(new Event("popuphidden"));
+        await new Promise(r => setTimeout(r, 900));
+        const released = attrs();
+        const dt = new DataTransfer();
+        dt.mozSetDataAt("application/x-moz-tabbrowser-tab", a, 0);
+        const dev = (type, x, y) => new DragEvent(type, {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+          screenX: x, screenY: y, dataTransfer: dt,
+        });
+        window.dispatchEvent(dev("dragenter", Math.round(innerWidth / 2), Math.round(innerHeight / 2)));
+        await new Promise(r => setTimeout(r, 300));
+        const dragPinned = attrs();
+        window.dispatchEvent(new Event("blur"));
+        await new Promise(r => setTimeout(r, 900));
+        const afterBlur = attrs();
+        done(JSON.stringify({ pinned, heldAfterLeave, released, dragPinned, afterBlur }));
+        """)
+        check(
+            "pin double show holds",
+            result.get("pinned", {}).get("ctx") is True
+            and result.get("heldAfterLeave", {}).get("revealed") is True,
+            str(result),
+        )
+        released = result.get("released", {})
+        check(
+            "pin single hidden releases",
+            released.get("revealed") is False and released.get("ctx") is False,
+            str(released),
+        )
+        check(
+            "pin external drag holds",
+            result.get("dragPinned", {}).get("inter") is True,
+            str(result.get("dragPinned")),
+        )
+        after_blur = result.get("afterBlur", {})
+        check(
+            "pin blur releases",
+            after_blur.get("inter") is False and after_blur.get("revealed") is False,
+            str(after_blur),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_split_collapsed_tile():
+    prefs = dict(COMMON_PREFS)
+    prefs["sidebar.verticalTabs"] = True
+    prefs["varanis.sidebar.autoCollapseTabs"] = True
+    b = Browser(prefs, "splittile")
+    try:
+        m = b.start()
+        result = m.value(r"""
+        await new Promise(r => setTimeout(r, 1800));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = (u) => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const a = mk("about:blank?st-a");
+        const btab = mk("about:blank?st-b");
+        const c = mk("about:blank?st-c");
+        await new Promise(r => setTimeout(r, 500));
+        const wrapper = gBrowser.addTabSplitView([a, btab]);
+        await new Promise(r => setTimeout(r, 400));
+        gBrowser.selectedTab = btab;
+        await new Promise(r => setTimeout(r, 400));
+        const root = document.documentElement;
+        const read = () => {
+          const wr = wrapper.getBoundingClientRect();
+          const info = t => {
+            const r = t.getBoundingClientRect();
+            const cs = getComputedStyle(t);
+            const ir = t.querySelector(".tab-icon-image")?.getBoundingClientRect();
+            return { display: cs.display, h: r.height, iconW: ir?.width || 0 };
+          };
+          return {
+            collapsed: root.hasAttribute("fg-autocollapse-tabs")
+              && !root.hasAttribute("fg-tabs-revealed")
+              && !root.hasAttribute("fg-tabs-open"),
+            hasActive: wrapper.hasAttribute("hasactivetab"),
+            wrapperH: wr.height,
+            a: info(a),
+            b: info(btab),
+          };
+        };
+        const active = read();
+        gBrowser.selectedTab = c;
+        await new Promise(r => setTimeout(r, 400));
+        const dormant = read();
+        done(JSON.stringify({ active, dormant }));
+        """)
+        active = result.get("active", {})
+        wrapper_h = active.get("wrapperH", 0)
+        check(
+            "split tile active shows selected only",
+            active.get("collapsed") is True
+            and active.get("hasActive") is True
+            and active.get("a", {}).get("display") == "none"
+            and active.get("b", {}).get("display") != "none"
+            and abs(active.get("b", {}).get("h", 0) - wrapper_h) <= 1.5
+            and active.get("b", {}).get("iconW") == 18,
+            str(active),
+        )
+        dormant = result.get("dormant", {})
+        check(
+            "split tile dormant shows both halves",
+            dormant.get("hasActive") is False
+            and dormant.get("a", {}).get("display") != "none"
+            and dormant.get("b", {}).get("display") != "none"
+            and abs(dormant.get("a", {}).get("h", 0) - wrapper_h / 2) <= 1.5,
+            str(dormant),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_split_chrome():
+    horizontal = Browser(COMMON_PREFS, "splitchromeh")
+    vertical = Browser(
+        {**COMMON_PREFS, "sidebar.verticalTabs": True},
+        "splitchromev",
+    )
+    try:
+        m = horizontal.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        h = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const a = mk("about:blank?sc-a");
+        const b = mk("about:blank?sc-b");
+        const c = mk("about:blank?sc-c");
+        await new Promise(r => setTimeout(r, 500));
+        gBrowser.selectedTab = c;
+        await new Promise(r => setTimeout(r, 300));
+        const normalContainer = gBrowser.selectedBrowser.closest(".browserContainer");
+        const normalRect = normalContainer?.getBoundingClientRect() || {left: 0, top: 0, right: 0, bottom: 0};
+        const normalStyle = normalContainer ? getComputedStyle(normalContainer) : null;
+        const normalTop = normalRect.top;
+        const wrapper = gBrowser.addTabSplitView([a, b]);
+        await new Promise(r => setTimeout(r, 300));
+        gBrowser.selectedTab = a;
+        await new Promise(r => setTimeout(r, 400));
+        const rootRadius = getComputedStyle(document.documentElement).getPropertyValue("--fg-radius").trim();
+        const wr = wrapper.getBoundingClientRect();
+        const cr = c.getBoundingClientRect();
+        const ar = a.getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        const acs = getComputedStyle(a.querySelector(".tab-background"));
+        const bcs = getComputedStyle(b.querySelector(".tab-background"));
+        const wb = c.querySelector(".tab-background").getBoundingClientRect();
+        const wcs = getComputedStyle(wrapper);
+        const wbcs = getComputedStyle(wrapper, "::before");
+        const splitBoxes = Array.from(document.querySelectorAll(
+          "#tabbrowser-tabpanels .split-view-panel .browserContainer"
+        )).map(el => {
+          const rect = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return {
+            left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+            width: rect.width, height: rect.height,
+            selected: !!el.closest(".split-view-panel")?.classList.contains("deck-selected"),
+            outlineStyle: cs.outlineStyle,
+            borderTopWidth: cs.borderTopWidth,
+            borderBottomWidth: cs.borderBottomWidth,
+            borderBottomColor: cs.borderBottomColor,
+          };
+        }).filter(box => box.width > 0 && box.height > 0);
+        const accentProbe = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+        accentProbe.style.color = "var(--fg-accent)";
+        document.documentElement.appendChild(accentProbe);
+        const accentColor = getComputedStyle(accentProbe).color;
+        accentProbe.remove();
+        done(JSON.stringify({
+          accentColor,
+          normalTop,
+          normalLeft: normalRect.left,
+          normalRight: normalRect.right,
+          normalBottom: normalRect.bottom,
+          normalBorderBottom: normalStyle?.borderBottomColor || "",
+          normalOutline: normalStyle?.outlineStyle || "",
+          normalW: cr.width,
+          normalH: cr.height,
+          normalBgW: wb.width,
+          normalBgH: wb.height,
+          wrapperW: wr.width,
+          wrapperH: wr.height,
+          wrapperRadius: wcs.borderRadius,
+          wrapperBg: wcs.backgroundColor,
+          frameContent: wbcs.content,
+          frameBorder: wbcs.borderTopWidth,
+          frameColor: wbcs.borderTopColor,
+          frameRadius: wbcs.borderRadius,
+          frameBg: wbcs.backgroundColor,
+          rootRadius,
+          gap: wcs.columnGap,
+          aW: ar.width, bW: br.width,
+          aH: ar.height, bH: br.height,
+          aTop: ar.top, bTop: br.top,
+          aRight: ar.right, bLeft: br.left,
+          aBg: acs.backgroundColor, bBg: bcs.backgroundColor,
+          aBorder: acs.borderTopColor, bBorder: bcs.borderTopColor,
+          splitBoxes,
+        }));
+        """)
+        check(
+            "split horizontal width matches tab",
+            abs(h.get("wrapperW", 0) - h.get("normalW", 0)) < 1.5
+            and abs(h.get("wrapperH", 0) - h.get("normalH", 0)) < 1.5,
+            str(h),
+        )
+        check(
+            "split horizontal two halves",
+            abs(h.get("aW", 0) - h.get("bW", 0)) < 1
+            and abs(h.get("aTop", 0) - h.get("bTop", 0)) < 1
+            and h.get("aRight", 0) <= h.get("bLeft", 0) + 0.5
+            and h.get("aW", 0) > 70
+            and h.get("aH", 0) < h.get("normalH", 0) - 2
+            and h.get("aH", 0) == h.get("bH", 0),
+            str(h),
+        )
+        check(
+            "split horizontal styling",
+            h.get("wrapperRadius") == h.get("rootRadius")
+            and h.get("frameContent") == '""'
+            and h.get("frameBorder") == "1px"
+            and h.get("frameColor") not in ("", "transparent", "rgba(0, 0, 0, 0)")
+            and h.get("frameRadius") == h.get("rootRadius")
+            and h.get("frameBg") not in ("rgba(0, 0, 0, 0)", "transparent")
+            and h.get("aBg") != h.get("bBg")
+            and h.get("aBorder") != h.get("frameColor")
+            and h.get("aBg") not in ("rgba(0, 0, 0, 0)", "transparent")
+            and h.get("bBg") not in ("rgba(0, 0, 0, 0)", "transparent"),
+            str(h),
+        )
+        boxes = h.get("splitBoxes", [])
+        check(
+            "split content box matches normal",
+            len(boxes) >= 2
+            and abs(boxes[0].get("left", 0) - h.get("normalLeft", 0)) <= 1
+            and abs(boxes[-1].get("right", 0) - h.get("normalRight", 0)) <= 1
+            and all(abs(box.get("top", 0) - h.get("normalTop", 0)) <= 1 for box in boxes)
+            and all(abs(box.get("bottom", 0) - h.get("normalBottom", 0)) <= 1 for box in boxes),
+            str(h),
+        )
+        check(
+            "split content border matches normal",
+            all(
+                box.get("outlineStyle") == h.get("normalOutline")
+                and box.get("borderTopWidth") == "1px"
+                and box.get("borderBottomWidth") == "1px"
+                and box.get("borderBottomColor") == (
+                    h.get("accentColor")
+                    if box.get("selected")
+                    else h.get("normalBorderBottom")
+                )
+                and box.get("borderBottomColor") not in ("", "transparent", "rgba(0, 0, 0, 0)")
+                for box in boxes
+            )
+            and any(box.get("selected") for box in boxes)
+            and any(not box.get("selected") for box in boxes)
+            and h.get("accentColor") not in ("", h.get("normalBorderBottom")),
+            str(h),
+        )
+
+        m = vertical.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        v = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const a = mk("about:blank?sv-a");
+        const b = mk("about:blank?sv-b");
+        const c = mk("about:blank?sv-c");
+        await new Promise(r => setTimeout(r, 500));
+        const wrapper = gBrowser.addTabSplitView([a, b]);
+        await new Promise(r => setTimeout(r, 400));
+        gBrowser.selectedTab = a;
+        await new Promise(r => setTimeout(r, 300));
+        const wr = wrapper.getBoundingClientRect();
+        const cr = c.getBoundingClientRect();
+        const cbr = c.querySelector(".tab-background").getBoundingClientRect();
+        const ar = a.getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        const wcs = getComputedStyle(wrapper);
+        done(JSON.stringify({
+          wrapperW: wr.width, wrapperH: wr.height,
+          normalW: cr.width, normalH: cr.height,
+          normalBgW: cbr.width, normalBgH: cbr.height,
+          aW: ar.width, bW: br.width,
+          aH: ar.height, bH: br.height,
+          aLeft: ar.left, bLeft: br.left,
+          aRight: ar.right, bLeft: br.left,
+          aTop: ar.top, aBottom: ar.bottom,
+          bTop: br.top, bBottom: br.bottom,
+          wrapperTop: wr.top, wrapperBottom: wr.bottom,
+          wrapperLeft: wr.left, wrapperRight: wr.right,
+          cols: wcs.gridTemplateColumns,
+          rows: wcs.gridTemplateRows,
+        }));
+        """)
+        check(
+            "split vertical two halves",
+            abs(v.get("aW", 0) - v.get("bW", 0)) < 1
+            and abs(v.get("aTop", 0) - v.get("bTop", 0)) < 1
+            and v.get("aRight", 0) <= v.get("bLeft", 0) + 0.5
+            and v.get("aW", 0) > 70
+            and v.get("aH", 0) < v.get("normalH", 0) - 2
+            and v.get("aH", 0) == v.get("bH", 0),
+            str(v),
+        )
+        check(
+            "split vertical fits normal tab",
+            abs(v.get("wrapperW", 0) - v.get("normalBgW", 0)) < 2
+            and abs(v.get("wrapperH", 0) - v.get("normalBgH", 0)) < 2
+            and v.get("aTop", 0) >= v.get("wrapperTop", 0) - 0.5
+            and v.get("bBottom", 0) <= v.get("wrapperBottom", 0) + 0.5
+            and v.get("aLeft", 0) >= v.get("wrapperLeft", 0) - 0.5
+            and v.get("bLeft", 0) >= v.get("wrapperLeft", 0) - 0.5,
+            str(v),
+        )
+    finally:
+        horizontal.stop()
+        horizontal.cleanup()
+        vertical.stop()
+        vertical.cleanup()
+
+
+def test_split_picker_close():
+    b = Browser(COMMON_PREFS, "splitpick")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        res = m.value(r"""
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const specOf = t => t?.linkedBrowser?.currentURI?.spec || "";
+        const state = () => ({
+          tabs: [...gBrowser.tabs].map(specOf),
+          wrappers: [...document.querySelectorAll("#tabbrowser-tabs tab-split-view-wrapper")]
+            .map(w => w.tabs.map(specOf)),
+          selected: specOf(gBrowser.selectedTab),
+          pickers: document.querySelectorAll('#tabbrowser-tabs tab[varanis-split-picker]').length,
+        });
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const openPicker = async tab => {
+          const picker = gBrowser.addTrustedTab("about:opentabs");
+          gBrowser.addTabSplitView([tab, picker], {
+            insertBefore: tab,
+            trigger: "menu_add",
+          });
+          gBrowser.selectedTab = picker;
+          await sleep(300);
+          return picker;
+        };
+        const closeBtn = tab => tab.querySelector(".tab-close-button")?.click();
+        const out = {};
+
+        const a = mk("about:blank?ga");
+        await sleep(350);
+        await openPicker(a);
+        out.openedA = state();
+        closeBtn(a);
+        await sleep(450);
+        out.closedA = state();
+
+        const btab = mk("about:blank?gb");
+        await sleep(350);
+        const pb = await openPicker(btab);
+        closeBtn(pb);
+        await sleep(450);
+        out.closedPicker = state();
+        out.bConnected = btab.isConnected && !btab.splitview;
+
+        const c = mk("about:blank?gc");
+        await sleep(350);
+        const pc = await openPicker(c);
+        closeBtn(c);
+        closeBtn(pc);
+        await sleep(500);
+        out.closedBoth = state();
+        out.cConnected = c.isConnected;
+
+        const d = mk("about:blank?gd");
+        await sleep(350);
+        const pd = await openPicker(d);
+        gBrowser.removeTab(d);
+        await sleep(450);
+        out.removedDragged = state();
+        out.pickerGone = !pd.isConnected;
+        done(JSON.stringify(out));
+        """)
+        for name in ("openedA",):
+            st = res.get(name, {})
+            check(
+                f"split picker {name}",
+                len(st.get("wrappers", [])) == 1
+                and len(st.get("wrappers", [[]])[0]) == 2
+                and st.get("wrappers", [[]])[0][1] == "about:opentabs"
+                and "about:opentabs" in st.get("tabs", []),
+                str(st),
+            )
+        for name in ("closedA", "closedPicker", "closedBoth", "removedDragged"):
+            st = res.get(name, {})
+            check(
+                f"split picker {name} clean",
+                st.get("wrappers") == []
+                and st.get("pickers") == 0
+                and "about:opentabs" not in st.get("tabs", [])
+                and st.get("selected") != "about:opentabs",
+                str(st),
+            )
+        check("split picker remaining tab normal", res.get("bConnected") is True, str(res))
+        check("split picker both tabs gone", res.get("cConnected") is False, str(res))
+        check("split picker removed dragged picker gone", res.get("pickerGone") is True, str(res))
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_private_theme():
+    b = Browser(COMMON_PREFS, "privtheme")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        res = m.value(r"""
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const readChrome = win => {
+          const root = win.document.documentElement;
+          const gcs = win.getComputedStyle.bind(win);
+          const cs = sel => {
+            const el = win.document.querySelector(sel);
+            if (!el) return null;
+            const st = gcs(el);
+            return {
+              bg: st.backgroundColor,
+              img: st.backgroundImage,
+              color: st.color,
+              border: st.borderTopColor,
+            };
+          };
+          const selected = win.document.querySelector(".tabbrowser-tab[selected] .tab-background");
+          const ss = selected ? gcs(selected) : null;
+          return {
+            accent: gcs(root).getPropertyValue("--fg-accent").trim(),
+            bg: gcs(root).getPropertyValue("--fg-bg").trim(),
+            scheme: gcs(root).colorScheme,
+            rootBg: gcs(root).backgroundColor,
+            bodyBg: gcs(win.document.body).backgroundColor,
+            navBg: cs("#nav-bar")?.bg || "",
+            contentBg: cs("#tabbrowser-tabpanels")?.bg || "",
+            tabBg: ss?.backgroundColor || "",
+            tabBorder: ss?.borderTopColor || "",
+          };
+        };
+        const readContent = (browser, token, body) =>
+          new Promise(resolve => {
+            const mm = browser.messageManager;
+            const listener = msg => {
+              mm.removeMessageListener(token, listener);
+              resolve(msg.data);
+            };
+            mm.addMessageListener(token, listener);
+            const script = `
+              const doc = content.document;
+              const gcs = content.getComputedStyle.bind(content);
+              const token = ${JSON.stringify(token)};
+              ${body}
+            `;
+            mm.loadFrameScript(
+              "data:text/javascript," + encodeURIComponent(script),
+              false
+            );
+            setTimeout(() => resolve({ timeout: true }), 8000);
+          });
+        const pageScript = `
+          const html = doc.documentElement;
+          const info = doc.querySelector(".info-border");
+          const search = doc.querySelector("content-search-handoff-ui");
+          sendAsyncMessage(token, {
+            url: content.location.href,
+            scheme: gcs(html).colorScheme,
+            htmlBg: gcs(html).backgroundColor,
+            htmlImg: gcs(html).backgroundImage,
+            bodyImg: gcs(doc.body).backgroundImage,
+            beforeDisplay: gcs(doc.body, "::before").display,
+            infoBg: info ? gcs(info).backgroundColor : "",
+            infoBorder: info ? gcs(info).borderTopColor : "",
+            infoBody: doc.querySelector("#info-body")
+              ? gcs(doc.querySelector("#info-body")).color
+              : "",
+            accent: gcs(html).getPropertyValue("--fg-accent").trim(),
+            searchBg: search
+              ? gcs(search).getPropertyValue("--content-search-handoff-ui-background-color").trim()
+              : "",
+            logoFill: doc.querySelector(".logo")
+              ? gcs(doc.querySelector(".logo")).fill
+              : "",
+            wordmarkDisplay: doc.querySelector(".logo-and-wordmark .wordmark")
+              ? gcs(doc.querySelector(".logo-and-wordmark .wordmark")).display
+              : "",
+            logoW: doc.querySelector(".logo-and-wordmark .logo")
+              ? gcs(doc.querySelector(".logo-and-wordmark .logo")).width
+              : "",
+            logoH: doc.querySelector(".logo-and-wordmark .logo")
+              ? gcs(doc.querySelector(".logo-and-wordmark .logo")).height
+              : "",
+          });
+        `;
+        const prefsScript = `
+          const appearance = doc.querySelector("setting-group[groupid='appearance']");
+          const chooser = doc.getElementById("web-appearance-chooser");
+          const manage = doc.getElementById("web-appearance-manage-themes-link");
+          const themeGroup = doc.querySelector("setting-group[groupid='browserTheme']");
+          sendAsyncMessage(token, {
+            appearanceHidden: !appearance
+              || appearance.hidden
+              || appearance.hasAttribute("data-hidden-by-setting-group")
+              || gcs(appearance).display === "none",
+            chooserVisible: !!chooser
+              && !chooser.hidden
+              && chooser.getClientRects().length > 0,
+            manageVisible: !!manage
+              && !manage.hidden
+              && manage.getClientRects().length > 0,
+            themeGroupVisible: !!themeGroup
+              && !themeGroup.hidden
+              && !themeGroup.hasAttribute("data-hidden-by-setting-group")
+              && gcs(themeGroup).display !== "none",
+          });
+        `;
+
+        const normal = readChrome(window);
+        Services.prefs.setBoolPref("browser.theme.dark-private-windows", false);
+        const { AddonManager } = ChromeUtils.importESModule(
+          "resource://gre/modules/AddonManager.sys.mjs"
+        );
+        const light = await AddonManager.getAddonByID("firefox-compact-light@mozilla.org");
+        await light.enable();
+        await sleep(400);
+        const w1 = window.OpenBrowserWindow({ private: true });
+        await sleep(2200);
+        const p1 = readChrome(w1);
+        const page1 = await readContent(
+          w1.gBrowser.selectedBrowser,
+          "VaranisTest:PrivatePage1",
+          pageScript
+        );
+        w1.SidebarController.show("viewHistorySidebar");
+        await sleep(900);
+        const sb = w1.SidebarController.browser;
+        const sdoc = sb.contentDocument;
+        const sroot = sdoc?.documentElement;
+        const sgs = sb.contentWindow?.getComputedStyle.bind(sb.contentWindow);
+        const sidebar = sroot
+          ? {
+              marked: sroot.hasAttribute("varanis-private"),
+              scheme: sgs(sroot).colorScheme,
+              bgVar: sgs(sroot).getPropertyValue("--fg-bg").trim(),
+              cardVar: sgs(sroot).getPropertyValue("--card-background-color").trim(),
+              bodyBg: sgs(sdoc.body).backgroundColor,
+              bodyColor: sgs(sdoc.body).color,
+            }
+          : {};
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const prefsTab = w1.gBrowser.addTab("about:preferences#general", {
+          triggeringPrincipal: principal,
+          skipAnimation: true,
+        });
+        w1.gBrowser.selectedTab = prefsTab;
+        await sleep(3000);
+        const prefs = await readContent(
+          w1.gBrowser.selectedBrowser,
+          "VaranisTest:PrivatePrefs",
+          prefsScript
+        );
+        const dark = await AddonManager.getAddonByID("firefox-compact-dark@mozilla.org");
+        await dark.enable();
+        await sleep(400);
+        const w2 = window.OpenBrowserWindow({ private: true });
+        await sleep(2200);
+        const p2 = readChrome(w2);
+        const page2 = await readContent(
+          w2.gBrowser.selectedBrowser,
+          "VaranisTest:PrivatePage2",
+          pageScript
+        );
+        done(JSON.stringify({ normal, p1, p2, page1, page2, prefs, sidebar }));
+        """)
+        normal = res.get("normal", {})
+        check(
+            "private theme normal window unchanged",
+            normal.get("accent") == "AccentColor"
+            and normal.get("tabBorder") != "rgb(110, 70, 216)",
+            str(normal),
+        )
+        for name in ("p1", "p2"):
+            p = res.get(name, {})
+            check(
+                f"private theme chrome {name}",
+                p.get("accent") == "#6e46d8"
+                and p.get("bg") == "#18131f"
+                and p.get("navBg") == "rgb(33, 26, 43)"
+                and p.get("contentBg") == "rgb(24, 19, 31)"
+                and p.get("tabBg") == "rgb(38, 30, 50)"
+                and p.get("tabBorder") == "rgb(110, 70, 216)",
+                str(p),
+            )
+        for name in ("page1", "page2"):
+            pg = res.get(name, {})
+            check(
+                f"private theme page {name}",
+                pg.get("scheme") == "dark"
+                and pg.get("htmlBg") == "rgb(24, 19, 31)"
+                and pg.get("htmlImg") == "none"
+                and pg.get("bodyImg") == "none"
+                and pg.get("beforeDisplay") == "none"
+                and pg.get("infoBg") == "rgb(30, 24, 39)"
+                and pg.get("infoBorder") == "rgb(68, 54, 88)"
+                and pg.get("infoBody") == "rgb(183, 168, 202)"
+                and pg.get("accent") == "#6e46d8"
+                and pg.get("searchBg") == "#261e32"
+                and pg.get("logoFill") == "rgb(110, 70, 216)"
+                and pg.get("wordmarkDisplay") == "none"
+                and pg.get("logoW") == "150px"
+                and pg.get("logoH") == "150px",
+                str(pg),
+            )
+        prefs = res.get("prefs", {})
+        check(
+            "private theme settings hidden",
+            prefs.get("appearanceHidden") is True
+            and prefs.get("chooserVisible") is False
+            and prefs.get("manageVisible") is False
+            and prefs.get("themeGroupVisible") is False,
+            str(prefs),
+        )
+        sidebar = res.get("sidebar", {})
+        check(
+            "private theme sidebar panel",
+            sidebar.get("marked") is True
+            and sidebar.get("scheme") == "dark"
+            and sidebar.get("bgVar") == "#18131f"
+            and sidebar.get("cardVar") == "#261e32"
+            and sidebar.get("bodyBg") == "rgb(24, 19, 31)"
+            and sidebar.get("bodyColor") == "rgb(242, 236, 251)",
+            str(sidebar),
+        )
+        check(
+            "private theme pages match",
+            res.get("page1", {}).get("htmlBg") == res.get("page2", {}).get("htmlBg")
+            and res.get("p1", {}).get("tabBorder") == res.get("p2", {}).get("tabBorder"),
+            str(res),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_menu_dividers():
+    prefs = {**COMMON_PREFS, "varanis.workspaces.enabled": True}
+    b = Browser(prefs, "menudiv")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        res = m.value(r"""
+        const X = "http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul";
+        const pop = document.createElementNS(X, "menupopup");
+        const mk = (tag, attrs = {}) => {
+          const el = document.createElementNS(X, tag);
+          for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+          return el;
+        };
+        const els = [
+          mk("menuitem"), mk("menuseparator"),
+          mk("menuitem", { id: "context-openlinkincontainertab" }), mk("menuseparator"),
+          mk("menuitem"), mk("menuseparator"),
+          mk("menuitem", { hidden: "true" }), mk("menuseparator"),
+          mk("menuitem"), mk("menuseparator"),
+        ];
+        for (const el of els) pop.appendChild(el);
+        document.documentElement.appendChild(pop);
+        pop.openPopupAtScreen(50, 50, false);
+        await new Promise(r => setTimeout(r, 150));
+        const mod = ChromeUtils.importESModule(
+          "chrome://browser/content/nsContextMenu.sys.mjs"
+        );
+        const fake = {
+          window,
+          showHideSeparators: mod.nsContextMenu.prototype.showHideSeparators,
+        };
+        fake.showHideSeparators(pop);
+        const seps = els.filter(el => el.localName === "menuseparator");
+        const hidden = seps.map(el => el.hidden);
+        pop.hidePopup();
+        pop.remove();
+        const ws = document.getElementById("varanis-workspaces");
+        const firstBg = document.querySelector(
+          "#tabbrowser-tabs .tabbrowser-tab .tab-background"
+        );
+        const gap = firstBg
+          ? +(firstBg.getBoundingClientRect().left - ws.getBoundingClientRect().right).toFixed(1)
+          : -1;
+        PanelUI.show();
+        await new Promise(r => setTimeout(r, 300));
+        const sep = document.querySelector("#appMenu-popup toolbarseparator");
+        const sepColor = sep ? getComputedStyle(sep).color : "";
+        const probe = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+        probe.style.color = "var(--fg-separator)";
+        document.documentElement.appendChild(probe);
+        const expected = getComputedStyle(probe).color;
+        probe.remove();
+        const zap = sep ? getComputedStyle(sep, "::before").borderImageSource : "";
+        PanelUI.hide();
+        done(JSON.stringify({ hidden, gap, sepColor, expected, zap }));
+        """)
+        check(
+            "menu separators collapse",
+            res.get("hidden") == [False, True, False, True, True],
+            str(res),
+        )
+        check(
+            "workspace tab gap",
+            abs(res.get("gap", -1) - 4) < 0.6,
+            str(res),
+        )
+        check(
+            "app menu separator color",
+            res.get("sepColor") == res.get("expected")
+            and res.get("sepColor") not in ("", "rgb(179, 179, 179)"),
+            str(res),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
 def test_chrome_layout():
     b = Browser({**COMMON_PREFS, "varanis.workspaces.enabled": True}, "layout")
     try:
@@ -3876,12 +5101,23 @@ def test_chrome_layout():
             str(tab_motion),
         )
         check("tab close cleanup", tab_motion.get("closed") is True, str(tab_motion))
+        workspace_margins = strip_margins.get("varanis-workspaces", {})
+        newtab_margins = strip_margins.get("tabs-newtab-button", {})
         check(
             "tab strip button margins",
             len(strip_margins) == 2
-            and all(
-                set(item.values()) == {"4px"} for item in strip_margins.values()
-            ),
+            and workspace_margins == {
+                "top": "4px",
+                "right": "2px",
+                "bottom": "4px",
+                "left": "4px",
+            }
+            and newtab_margins == {
+                "top": "4px",
+                "right": "4px",
+                "bottom": "4px",
+                "left": "4px",
+            },
             str(strip_margins),
         )
         ublock = layout.get("ublock") or {}
@@ -5777,6 +7013,13 @@ TESTS = {
     "group_close_spacing": test_group_close_spacing,
     "drag_groups": test_drag_groups,
     "drag_hint": test_drag_hint,
+    "drag_zones": test_drag_zones,
+    "autocollapse_pins": test_autocollapse_pins,
+    "split_collapsed_tile": test_split_collapsed_tile,
+    "split_chrome": test_split_chrome,
+    "split_picker_close": test_split_picker_close,
+    "private_theme": test_private_theme,
+    "menu_dividers": test_menu_dividers,
     "cross_window_group": test_cross_window_group,
     "chrome_layout": test_chrome_layout,
     "findbar": test_findbar,

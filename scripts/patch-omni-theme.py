@@ -5,6 +5,7 @@
 # Scope: every theme. System follows the OS scheme with the same styles.
 # Only user installed themes and forced colors are left alone.
 # Usage: patch-omni-theme.py ROOT BUILD
+import json
 import os
 import re
 import shutil
@@ -14,7 +15,7 @@ from urllib.parse import quote
 from omnijar import extract, replace, require_paths  # pyright: ignore[reportImplicitRelativeImport]
 
 ROOT, BUILD = require_paths()
-LOGO_SVG = ROOT / "assets" / "icons" / "varanis-logo.svg"
+LOGO_SVG = ROOT / "build" / "icons" / "varanis.svg"
 FAVICON_ICON = "chrome://branding/content/icon32.png"
 FAVICON_SVG = "chrome://branding/content/favicon.svg"
 
@@ -95,11 +96,11 @@ OLD_GRAYS = [
 ]
 
 OLD_ACCENTS = [
-    ("#764edd", "AccentColor"), ("#764EDD", "AccentColor"),
-    ("#9059ff", "AccentColor"), ("#9059FF", "AccentColor"),
-    ("#0a84ff", "AccentColor"), ("#0A84FF", "AccentColor"),
-    ("#0670cc", "AccentColor"), ("#0996f8", "AccentColor"),
-    ("#005bab", "AccentColor"),
+    ("#764edd", "var(--fg-accent)"), ("#764EDD", "var(--fg-accent)"),
+    ("#9059ff", "var(--fg-accent)"), ("#9059FF", "var(--fg-accent)"),
+    ("#0a84ff", "var(--fg-accent)"), ("#0A84FF", "var(--fg-accent)"),
+    ("#0670cc", "var(--fg-accent)"), ("#0996f8", "var(--fg-accent)"),
+    ("#005bab", "var(--fg-accent)"),
     ("#b89cff", "#cccccc"), ("#B89CFF", "#cccccc"),
 ]
 
@@ -138,22 +139,24 @@ GLOBAL_OVERRIDE_CSS = (
     "@media not (forced-colors) {\n"
     "  :root,\n"
     "  :host(.anonymous-content-host) {\n"
+    "    --fg-accent: AccentColor;\n"
+    "    --fg-accent-text: AccentColorText;\n"
     + "".join(f"    {k}: {v};\n" for k, v in GRAY)
     + "    --background-color-information: light-dark(#e6e6e6, #333333);\n"
     + "    --text-color: light-dark(#171717, #fafafa);\n"
     + "    --text-color-disabled: light-dark(#9f9f9f, #777777);\n"
     + "    --text-color-deemphasized: light-dark(#5b5b5b, #b8b8b8);\n"
     + "    --fg-audio: light-dark(#5b5b5b, #b8b8b8);\n"
-    + "    --text-color-accent-primary-selected: AccentColorText;\n"
-    + "    --color-accent-primary: AccentColor;\n"
-    + "    --color-accent-primary-hover: color-mix(in srgb, black 12%, AccentColor);\n"
-    + "    --color-accent-primary-active: color-mix(in srgb, black 25%, AccentColor);\n"
-    + "    --color-accent-primary-selected: color-mix(in srgb, black 25%, AccentColor);\n"
-    + "    --color-accent-attention: AccentColor;\n"
-    + "    --button-text-color-primary: AccentColorText;\n"
-    + "    --link-color: AccentColor;\n"
-    + "    --link-color-hover: color-mix(in srgb, black 12%, AccentColor);\n"
-    + "    --link-color-active: color-mix(in srgb, black 25%, AccentColor);\n"
+    + "    --text-color-accent-primary-selected: var(--fg-accent-text);\n"
+    + "    --color-accent-primary: var(--fg-accent);\n"
+    + "    --color-accent-primary-hover: color-mix(in srgb, black 12%, var(--fg-accent));\n"
+    + "    --color-accent-primary-active: color-mix(in srgb, black 25%, var(--fg-accent));\n"
+    + "    --color-accent-primary-selected: color-mix(in srgb, black 25%, var(--fg-accent));\n"
+    + "    --color-accent-attention: var(--fg-accent);\n"
+    + "    --button-text-color-primary: var(--fg-accent-text);\n"
+    + "    --link-color: var(--fg-accent);\n"
+    + "    --link-color-hover: color-mix(in srgb, black 12%, var(--fg-accent));\n"
+    + "    --link-color-active: color-mix(in srgb, black 25%, var(--fg-accent));\n"
     + "    --button-text-color: light-dark(#171717, #fafafa);\n"
     + "    --input-text-background-color: light-dark(#ffffff, #333333);\n"
     + "    --input-text-color: light-dark(#171717, #fafafa);\n"
@@ -172,9 +175,9 @@ GLOBAL_OVERRIDE_CSS = (
     + "    --toolbar-text-color: light-dark(#171717, #fafafa);\n"
     + "    --button-background-color: var(--fg-bg-3);\n"
     + "    --button-background-color-ghost: transparent;\n"
-    + "    --button-background-color-primary: AccentColor;\n"
-    + "    --toolbarbutton-icon-fill-attention: AccentColor;\n"
-    + "    --toolbarbutton-icon-fill-attention-text: AccentColorText;\n"
+    + "    --button-background-color-primary: var(--fg-accent);\n"
+    + "    --toolbarbutton-icon-fill-attention: var(--fg-accent);\n"
+    + "    --toolbarbutton-icon-fill-attention-text: var(--fg-accent-text);\n"
     + "    --background-color-canvas: var(--fg-bg);\n"
     + "    --background-color-box-info: color-mix(in srgb, currentColor 6%, transparent);\n"
     + "    --background-color-dimmed: var(--fg-bg-4);\n"
@@ -217,7 +220,7 @@ GLOBAL_OVERRIDE_CSS = (
     + "    --input-text-color-disabled: light-dark(#9f9f9f, #777777);\n"
     + "    --input-text-opacity-disabled: 1;\n"
     + "    --select-border: 1px solid light-dark(#c4c4c4, #4a4a4a);\n"
-    + "    --select-border-color-hover: AccentColor;\n"
+    + "    --select-border-color-hover: var(--fg-accent);\n"
     + "    --select-background-color-hover: var(--select-background-color);\n"
     + "    --select-text-color-hover: var(--select-text-color);\n"
     + "    --select-border-color-disabled: transparent;\n"
@@ -272,14 +275,13 @@ GLOBAL_OVERRIDE_CSS = (
     + "    --urlbar-inner-border-radius: calc(8px - 4px);\n"
     + "    --card-border-radius: 8px;\n"
     + "    --tab-border-radius: 8px;\n"
-    + "    accent-color: AccentColor;\n"
+    + "    accent-color: var(--fg-accent);\n"
     + "  }\n"
     # Menus follow the platform geometry and colors. The rest of the chrome
     # stays on the Varanis theme.
     + "  menupopup {\n"
     + "    --border-radius-xsmall: 2px;\n"
     + "    --panel-box-shadow: 0 0 var(--panel-box-shadow-margin) hsla(0, 0%, 0%, 0.2);\n"
-    + "    --panel-separator-color: color-mix(in srgb, currentColor 25%, transparent);\n"
     + "    --text-color-disabled: color-mix(in srgb, currentColor 40%, transparent);\n"
     + "    --text-color-deemphasized: color-mix(in srgb, currentColor 69%, transparent);\n"
     + "  }\n"
@@ -327,11 +329,11 @@ WIDGET_CSS = """
 /* Varanis single border inputs. */
 #input:focus-visible {
   outline: none;
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
 }
 .select-wrapper:has(:focus-visible) {
   outline: none;
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
 }
 """
 
@@ -358,7 +360,7 @@ NEWTAB_DIALOG_CSS = """
 .actions button.done {
   background-color: var(--color-accent-primary);
   border-color: var(--color-accent-primary);
-  color: AccentColorText;
+  color: var(--fg-accent-text);
 }
 .actions button.done:hover {
   background-color: var(--color-accent-primary-hover);
@@ -376,7 +378,7 @@ NEWTAB_DIALOG_CSS = """
 .topsite-form input[type="text"]:focus-visible,
 .topsite-form input[type="url"]:focus-visible {
   outline: none;
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
 }
 
 /* Varanis newtab dialog transitions.
@@ -482,6 +484,34 @@ MAIN_EDITS = {
     "modules/LightweightThemeConsumer.sys.mjs": [
         ("    this._doc.forceNonNativeTheme = !!builtinThemeConfig?.nonNative;",
          "    this._doc.forceNonNativeTheme = true;"),
+        # Private windows always use the Varanis private theme, whatever
+        # browser theme or system color scheme is selected.
+        ("""    } else if (
+      shouldMakePrivateWindowDark &&
+      this.BROWSER_NOVA_ENABLED &&
+      DEFAULT_THEME_ID === themeId
+    ) {
+      // When in a private window, with nova enabled and the default theme active,
+      // substitute the built-in private-window theme.
+      // Other themes (including built-ins like light, dark, alpenglow) are unchanged.
+      if (manager.privateThemeData) {""",
+         """    } else if (this._isPrivateWindow && this.BROWSER_NOVA_ENABLED) {
+      // Private windows always use the built-in private-window theme.
+      if (manager.privateThemeData) {"""),
+        ("""      if (!supportsDarkTheme) {
+        return false;
+      }
+
+      if (this.darkThemeMediaQuery?.matches) {""",
+         """      if (isPrivateThemeActive) {
+        return true;
+      }
+
+      if (!supportsDarkTheme) {
+        return false;
+      }
+
+      if (this.darkThemeMediaQuery?.matches) {"""),
     ],
     # Sidebar strip shows on a fresh profile. Stock hides it whenever
     # vertical tabs are off, which is our case.
@@ -556,21 +586,26 @@ MAIN_EDITS = {
     # Platform token values are covered by the appended block above.
     # Only files without token coverage get direct edits here.
     "chrome/toolkit/skin/classic/global/pictureinpicture/player.css": [
-        ("#0060df", "AccentColor"),
-        ("#00ddff", "AccentColor"),
+        ("#0060df", "var(--fg-accent)"),
+        ("#00ddff", "var(--fg-accent)"),
     ],
     "chrome/toolkit/skin/classic/global/media/videocontrols.css": [
-        ("#00ddff", "AccentColor"),
+        ("#00ddff", "var(--fg-accent)"),
     ],
     "chrome/toolkit/skin/classic/global/media/pipToggle.css": [
-        ("#0060df", "AccentColor"),
+        ("#0060df", "var(--fg-accent)"),
     ],
     "chrome/pdfjs/content/web/viewer.css": [
-        ("#0060df", "AccentColor"), ("#0250bb", "AccentColor"),
+        ("#0060df", "var(--fg-accent)"), ("#0250bb", "var(--fg-accent)"),
     ],
     "localization/en-US/toolkit/branding/brandings.ftl": [
         ("-firefox-home-brand-name = Firefox Home",
          "-firefox-home-brand-name = Varanis Home"),
+    ],
+    # Display name only. The compiled app name stays Firefox for the user agent.
+    "modules/Troubleshoot.sys.mjs": [
+        ("      name: Services.appinfo.name,",
+         '      name: "Varanis",'),
     ],
     "chrome/en-US/locale/en-US/global/appstrings.properties": [
         ("Firefox", "Varanis"),
@@ -669,7 +704,7 @@ MAIN_EDITS = {
 # New tab explicit hex values that are not palette tokens.
 NEWTAB_TOKEN_PAIRS = [
     ("--button-text-color-primary: light-dark(var(--color-white), var(--color-gray-70));",
-     "--button-text-color-primary: AccentColorText;"),
+     "--button-text-color-primary: var(--fg-accent-text);"),
     ("#FCFBFF", "#fafafa"), ("#EFEDF2", "#f2f2f2"), ("#E3E2E7", "#e6e6e6"),
     ("#D6D5DA", "#d9d9d9"), ("#C7C6CB", "#cccccc"), ("#B7B6BA", "#b8b8b8"),
     ("#A6A4A9", "#a6a6a6"), ("#949297", "#949494"), ("#817F84", "#828282"),
@@ -695,11 +730,11 @@ NEWTAB_NOVA_ONLY = [
 # Newtab palette. Accent from the system, violet neutralized. One block
 # covers toggles, selects, buttons and cards.
 NEWTAB_ACCENT = [
-    ("--color-accent-primary", "AccentColor"),
-    ("--color-accent-primary-hover", "color-mix(in srgb, black 12%, AccentColor)"),
-    ("--color-accent-primary-active", "color-mix(in srgb, black 25%, AccentColor)"),
-    ("--color-accent-primary-selected", "color-mix(in srgb, black 25%, AccentColor)"),
-    ("--color-accent-attention", "AccentColor"),
+    ("--color-accent-primary", "var(--fg-accent)"),
+    ("--color-accent-primary-hover", "color-mix(in srgb, black 12%, var(--fg-accent))"),
+    ("--color-accent-primary-active", "color-mix(in srgb, black 25%, var(--fg-accent))"),
+    ("--color-accent-primary-selected", "color-mix(in srgb, black 25%, var(--fg-accent))"),
+    ("--color-accent-attention", "var(--fg-accent)"),
 ]
 NEWTAB_PALETTE_EXTRA = """  --button-background-color-hover: var(--fg-hover);
   --button-background-color-active: var(--fg-active);
@@ -734,6 +769,8 @@ NEWTAB_PALETTE_EXTRA = """  --button-background-color-hover: var(--fg-hover);
   --text-color: var(--fg-text);
   --icon-color: var(--fg-text);
   --newtab-background-card: var(--fg-bg-3);
+  --fg-accent: AccentColor;
+  --fg-accent-text: AccentColorText;
 """
 NEWTAB_PALETTE_CSS = (
     "\n/* Varanis neutral palette for newtab. Generated from GRAY above. */\n"
@@ -779,7 +816,7 @@ NEWTAB_BUTTONS_CSS = (
   color: var(--fg-text) !important;
 }
 .personalize-button:focus-visible {
-  outline: 1px solid AccentColor !important;
+  outline: 1px solid var(--fg-accent) !important;
   outline-offset: 1px;
 }
 .personalize-button > label,
@@ -812,7 +849,7 @@ NEWTAB_BUTTONS_CSS = (
   background-color: var(--fg-active) !important;
 }
 .open-customization-button:focus-visible::part(button) {
-  outline: 1px solid AccentColor !important;
+  outline: 1px solid var(--fg-accent) !important;
   outline-offset: 1px;
 }
 /* Flat buttons keep a background hover. Stock drew a box-shadow ring, which
@@ -3160,21 +3197,21 @@ Preferences.addSetting({
          "--content-search-handoff-ui-border-radius: 8px;"),
     ],
     "chrome/browser/content/browser/firefoxview/firefoxview.css": [
-        ("#0061e0", "AccentColor"), ("#00ddff", "AccentColor"),
+        ("#0061e0", "var(--fg-accent)"), ("#00ddff", "var(--fg-accent)"),
         ("--newtab-background-color: light-dark(#f9f9fb, #2b2a33);",
          "--newtab-background-color: light-dark(#fafafa, #1f1f1f);"),
     ],
     "chrome/browser/content/browser/aboutwelcome/aboutwelcome.css": [
-        ("#0061E0", "AccentColor"), ("#00DDFF", "AccentColor"), ("#9059FF", "AccentColor"),
+        ("#0061E0", "var(--fg-accent)"), ("#00DDFF", "var(--fg-accent)"), ("#9059FF", "var(--fg-accent)"),
     ],
     "chrome/browser/content/browser/protections.css": [
-        ("#0250bb", "AccentColor"), ("#9059ff", "AccentColor"),
+        ("#0250bb", "var(--fg-accent)"), ("#9059ff", "var(--fg-accent)"),
     ],
     "chrome/browser/content/browser/backup/archive.css": [
-        ("#0060df", "AccentColor"), ("#0250bb", "AccentColor"),
+        ("#0060df", "var(--fg-accent)"), ("#0250bb", "var(--fg-accent)"),
     ],
     "chrome/browser/builtin-addons/webcompat/about-compat/aboutCompat.css": [
-        ("#0061e0", "AccentColor"), ("#00ddff", "AccentColor"),
+        ("#0061e0", "var(--fg-accent)"), ("#00ddff", "var(--fg-accent)"),
     ],
     "chrome/browser/builtin-addons/newtab/data/css/activity-stream.css": [
         ("#20123A", "#171717"), ("#fbfbfe", "#fafafa"),
@@ -4010,6 +4047,22 @@ function getTopSitesCount(prefValues) {
 """),
         ("    .description = Quickly access bookmarks, tabs from your phone, AI chatbots, and more without leaving your main view.",
          "    .description = Quickly access bookmarks and tabs from your phone without leaving your main view."),
+        ("home-prefs-support-firefox-header =\n    .label = Support { -brand-product-name }",
+         "home-prefs-support-firefox-header =\n    .label = Support Firefox"),
+        ("    .description = Support { -brand-short-name } with occasional sponsored suggestions.",
+         "    .description = Support Firefox with occasional sponsored suggestions."),
+        ("    .description = Restore dismissed suggestions from sponsors and { -brand-short-name }.",
+         "    .description = Restore dismissed suggestions from sponsors and Firefox."),
+        ("""help-button-label2 = { -brand-short-name } support
+  .title = { -brand-short-name } support""",
+         """help-button-label2 = Firefox support
+  .title = Firefox support"""),
+        ("Visit <a data-l10n-name=\"url\">{ -brand-short-name } Support</a>",
+         "Visit <a data-l10n-name=\"url\">Firefox Support</a>"),
+        ("""support-application-heading =
+    .label = { -brand-short-name } support""",
+         """support-application-heading =
+    .label = Firefox support"""),
     ],
     "localization/en-US/browser/profile/default-bookmarks.ftl": [
         ("default-bookmarks-firefox-heading = Mozilla Firefox",
@@ -4020,6 +4073,94 @@ function getTopSitesCount(prefValues) {
     "localization/en-US/devtools/client/application.ftl": [
         ("manifest-loaded-devtools-error = Firefox DevTools error",
          "manifest-loaded-devtools-error = Varanis DevTools error"),
+    ],
+    # Split picker page uses the flat page background, not the stock gradient.
+    "chrome/browser/content/browser/tabbrowser/opentabs.css": [
+        ("  background: no-repeat light-dark(linear-gradient(#f0ebfd, #f7ebeb), linear-gradient(#332a50, #3f2a2f));",
+         "  background: var(--fg-bg-2, light-dark(#f5f5f5, #1f1f1f));"),
+    ],
+    "chrome/browser/content/browser/tabbrowser/opentabs-splitview.css": [
+        ("  background: linear-gradient(to bottom, light-dark(#f0ebfd, #332a50) 0%, light-dark(#f1ebf8, #342a47) 95%, transparent 100%);",
+         "  background: var(--fg-bg-2, light-dark(#f5f5f5, #1f1f1f));"),
+    ],
+    # Service names stay Mozilla or Firefox. Product strings stay Varanis.
+    "localization/en-US/browser/appmenu.ftl": [
+        ("appmenuitem-fxa-sign-in = Sign in to { -brand-product-name }",
+         "appmenuitem-fxa-sign-in = Sign in to your Mozilla account"),
+    ],
+    "localization/en-US/browser/menubar.ftl": [
+        (".label = Reconnect to { -brand-product-name }…",
+         ".label = Reconnect to your Mozilla account…"),
+    ],
+    "localization/en-US/browser/firefoxView.ftl": [
+        ("firefoxview-syncedtabs-signin-header-2 = Your { -brand-product-name } on all your devices",
+         "firefoxview-syncedtabs-signin-header-2 = Your tabs on all your devices"),
+        ("Sign in to { -brand-product-name } on your phone or another computer",
+         "Sign in to your Mozilla account on your phone or another computer"),
+        ("firefoxview-syncedtabs-adddevice-primarybutton = Try { -brand-product-name } for mobile",
+         "firefoxview-syncedtabs-adddevice-primarybutton = Try Firefox for mobile"),
+    ],
+    "localization/en-US/browser/preferences/fxaPairDevice.ftl": [
+        ("fxa-qrcode-pair-title = Sync { -brand-product-name } on your phone or tablet",
+         "fxa-qrcode-pair-title = Sync with Firefox on your phone or tablet"),
+        ("fxa-qrcode-pair-step1 = 1. Open { -brand-product-name } on your mobile device.",
+         "fxa-qrcode-pair-step1 = 1. Open Firefox on your mobile device."),
+    ],
+    "localization/en-US/browser/contentCrash.ftl": [
+        ("To let { -brand-product-name } know about this issue and get it fixed faster, please submit a report.",
+         "To let Firefox know about this issue and get it fixed faster, please submit a report.", 2),
+        ("sending it will help us improve { -brand-product-name }.",
+         "sending it will help us improve Firefox."),
+        ("sending them will help us improve { -brand-product-name }.",
+         "sending them will help us improve Firefox."),
+    ],
+    "localization/en-US/browser/aboutTabCrashed.ftl": [
+        ("thank you for helping make { -brand-short-name } better!",
+         "thank you for helping make Firefox better!"),
+    ],
+    "localization/en-US/browser/reportBrokenSite.ftl": [
+        ("Your report helps us understand and fix issues in { -brand-product-name } to make it better for everyone.",
+         "Your report helps us understand and fix issues in Firefox to make it better for everyone."),
+        ("Thank you for helping { -brand-product-name } make the web more open, accessible, and better for everyone.",
+         "Thank you for helping Firefox make the web more open, accessible, and better for everyone."),
+    ],
+    "localization/en-US/browser/termsofuse.ftl": [
+        ("We’ve introduced a { -brand-short-name } <a data-l10n-name=\"terms-of-use-link\">Terms of Use</a>",
+         "We’ve introduced a Firefox <a data-l10n-name=\"terms-of-use-link\">Terms of Use</a>"),
+        ("to reflect the latest features in { -brand-short-name }.",
+         "to reflect the latest features in Firefox."),
+    ],
+    "localization/en-US/browser/preonboarding.ftl": [
+        ("you agree to the { -brand-product-name } Terms of Use and our Privacy Notice.",
+         "you agree to the Firefox Terms of Use and our Privacy Notice."),
+    ],
+    "localization/en-US/browser/newtab/onboarding.ftl": [
+        ("everywhere you’re signed in to { -brand-short-name }.",
+         "everywhere you’re signed in to Firefox."),
+        ("Thank you for using { -brand-short-name }, backed by the Mozilla Foundation. With your support, we’re working to make the internet more open, accessible, and better for everyone.",
+         "Thank you for using { -brand-short-name }, a browser based on Firefox by the Mozilla Foundation."),
+        ("Thank you for using { -brand-short-name }, backed by the Mozilla Foundation. With your support, we’re working to make the internet safer and more accessible for everyone.",
+         "Thank you for using { -brand-short-name }, a browser based on Firefox by the Mozilla Foundation."),
+        ("Thank you for using { -brand-short-name }, the only major browser backed by a non-profit. With your support, we’re working to make the internet safer and more accessible for everyone.",
+         "Thank you for using { -brand-short-name }, a browser based on Firefox by the Mozilla Foundation."),
+        ("Our non-profit backed browser helps stop companies from secretly following you around the web.",
+         "This browser helps stop companies from secretly following you around the web."),
+        ("mr2-onboarding-thank-you-text = { -brand-short-name } is an independent browser backed by a non-profit. Together, we’re making the web safer, healthier, and more private.",
+         "mr2-onboarding-thank-you-text = { -brand-short-name } is an independent browser based on Firefox. Together, we’re making the web safer, healthier, and more private."),
+        ("mr2022-onboarding-set-default-subtitle = Use a browser backed by a non-profit. We defend your privacy while you zip around the web.",
+         "mr2022-onboarding-set-default-subtitle = Use a browser based on Firefox. We defend your privacy while you zip around the web."),
+        ("QR code to download { -brand-product-name } for mobile",
+         "QR code to download Firefox for mobile", 3),
+    ],
+    "localization/en-US/browser/newtab/asrouter.ftl": [
+        ("everywhere you’re signed in to { -brand-short-name }.",
+         "everywhere you’re signed in to Firefox."),
+        ("welcome-back-spotlight-subtitle = Welcome back to the only major browser backed by a non-profit. We take extra steps to protect your data wherever you roam.",
+         "welcome-back-spotlight-subtitle = Welcome back to your browser. We take extra steps to protect your data wherever you roam."),
+    ],
+    "localization/en-US/devtools/client/aboutdebugging.ftl": [
+        ("Please update Firefox.",
+         "Please update Varanis."),
     ],
     "chrome/browser/builtin-addons/newtab/lib/AboutPreferences.sys.mjs": [
         ('''    const allSections = [...PREFS_FOR_SETTINGS(), highlights];''',
@@ -4246,11 +4387,11 @@ function getTopSitesCount(prefValues) {
     ],
     "chrome/browser/skin/classic/browser/browser-colors.css": [
         ("--short-notification-background: #0250bb;",
-         "--short-notification-background: AccentColor;"),
+         "--short-notification-background: var(--fg-accent);"),
         ("--short-notification-gradient: #9059ff;",
-         "--short-notification-gradient: AccentColor;"),
+         "--short-notification-gradient: var(--fg-accent);"),
         ("--focus-outline-color: light-dark(#0061e0, #00ddff);",
-         "--focus-outline-color: AccentColor;"),
+         "--focus-outline-color: var(--fg-accent);"),
         ("--chrome-content-separator-color: var(--card-border-color);",
          "--chrome-content-separator-color: var(--fg-border);"),
         ("--chrome-content-separator-color: light-dark(rgb(204, 204, 204), hsl(240, 5%, 5%));",
@@ -4261,10 +4402,10 @@ function getTopSitesCount(prefValues) {
          "--tabs-navbar-separator-color: var(--fg-border);"),
     ],
     "chrome/browser/skin/classic/browser/preferences/search.css": [
-        ("fill: #0060df; /* Blue-60 */", "fill: AccentColor;"),
+        ("fill: #0060df; /* Blue-60 */", "fill: var(--fg-accent);"),
     ],
     "chrome/browser/skin/classic/browser/controlcenter/panel.css": [
-        ("fill: light-dark(#0090ed, #80ebff);", "fill: AccentColor;"),
+        ("fill: light-dark(#0090ed, #80ebff);", "fill: var(--fg-accent);"),
         ("--trustpanel-highlight-bg: light-dark(var(--color-violet-10), var(--color-violet-90));",
          "--trustpanel-highlight-bg: light-dark(#e6e6e6, #333333);"),
         ("--trustpanel-highlight-bg: light-dark(var(--color-violet-10), var(--color-violet-desaturated-70));",
@@ -4274,15 +4415,50 @@ function getTopSitesCount(prefValues) {
     ],
     "chrome/browser/skin/classic/browser/customizableui/panelUI-shared.css": [
         ("--panel-banner-item-info-icon-bgcolor: light-dark(#0090ed, #80ebff);",
-         "--panel-banner-item-info-icon-bgcolor: AccentColor;"),
+         "--panel-banner-item-info-icon-bgcolor: var(--fg-accent);"),
         ("  --panel-background-color: #0060df;\n  --panel-border-color: #0060df;\n  --panel-text-color: #fff;",
-         "  --panel-background-color: AccentColor;\n  --panel-border-color: AccentColor;\n  --panel-text-color: AccentColorText;"),
+         "  --panel-background-color: var(--fg-accent);\n  --panel-border-color: var(--fg-accent);\n  --panel-text-color: var(--fg-accent-text);"),
         ("linear-gradient(90deg, #9059ff 0%, #ff4aa2 52.08%, #ffbd4f 100%)",
-         "linear-gradient(90deg, #b3b3b3 0%, #8f8f8f 52.08%, #b3b3b3 100%)"),
+         "linear-gradient(var(--fg-separator), var(--fg-separator))"),
         ("border: 4px solid light-dark(#177ee6, #00ddff);",
-         "border: 4px solid AccentColor;"),
+         "border: 4px solid var(--fg-accent);"),
     ],
     "chrome/browser/content/browser/preferences/config/appearance.mjs": [
+        ("""const FORCED_COLORS_QUERY = matchMedia("(forced-colors)");""",
+         """const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
+  "resource://gre/modules/PrivateBrowsingUtils.sys.mjs"
+);
+const IS_PRIVATE_WINDOW = (() => {
+  try {
+    const win = window.browsingContext.topChromeWindow;
+    return !!win && PrivateBrowsingUtils.isWindowPrivate(win);
+  } catch (e) {
+    return false;
+  }
+})();
+const FORCED_COLORS_QUERY = matchMedia("(forced-colors)");"""),
+        ("""  visible: () => {
+    return FORCED_COLORS_QUERY.matches;
+  },""",
+         """  visible: () => {
+    return !IS_PRIVATE_WINDOW && FORCED_COLORS_QUERY.matches;
+  },"""),
+        ("""    id: "web-appearance-chooser",
+    themeNames: ["dark", "light", "auto"],
+    pref: "layout.css.prefers-color-scheme.content-override",
+    setup(emitChange) {""",
+         """    id: "web-appearance-chooser",
+    themeNames: ["dark", "light", "auto"],
+    pref: "layout.css.prefers-color-scheme.content-override",
+    visible: () => !IS_PRIVATE_WINDOW,
+    setup(emitChange) {"""),
+        ("""Preferences.addSetting({
+  id: "web-appearance-manage-themes-link",
+  onUserClick: e => {""",
+         """Preferences.addSetting({
+  id: "web-appearance-manage-themes-link",
+  visible: () => !IS_PRIVATE_WINDOW,
+  onUserClick: e => {"""),
         ("""    /** @param {string} val */
     set(val) {
       return this.themeNames.indexOf(val);
@@ -4315,26 +4491,26 @@ function getTopSitesCount(prefValues) {
          "      .nav-separator {")),
     ],
     "chrome/browser/skin/classic/browser/urlbar-searchbar.css": [
-        ("--cfr-active-color: #0060df;", "--cfr-active-color: AccentColor;"),
+        ("--cfr-active-color: #0060df;", "--cfr-active-color: var(--fg-accent);"),
     ],
     "chrome/browser/skin/classic/browser/downloads/download-blockedStates.css": [
-        ("fill: light-dark(#0090ed, #80ebff);", "fill: AccentColor;"),
+        ("fill: light-dark(#0090ed, #80ebff);", "fill: var(--fg-accent);"),
     ],
     "chrome/browser/skin/classic/browser/smartbar.css": [
         ("--smartbar-border-color-gradient: linear-gradient(95deg, var(--color-violet-50) 1.22%, var(--color-pink-40) 49.98%, var(--color-yellow-30) 99.68%);",
-         "--smartbar-border-color-gradient: AccentColor;"),
+         "--smartbar-border-color-gradient: var(--fg-accent);"),
         ("--smartbar-outline-color: light-dark(var(--color-violet-30), var(--color-violet-50));",
-         "--smartbar-outline-color: AccentColor;"),
+         "--smartbar-outline-color: var(--fg-accent);"),
         ("--link-color: light-dark(var(--color-violet-70), var(--color-violet-30));",
-         "--link-color: AccentColor;"),
+         "--link-color: var(--fg-accent);"),
         ("--multiline-editor-selection-color: light-dark(var(--color-violet-0), var(--color-violet-60));",
-         "--multiline-editor-selection-color: AccentColor;"),
+         "--multiline-editor-selection-color: var(--fg-accent);"),
         ("--smartbar-glow-color: color-mix(in srgb, var(--color-violet-40) 50%, transparent);",
-         "--smartbar-glow-color: AccentColor;"),
+         "--smartbar-glow-color: var(--fg-accent);"),
     ],
     "chrome/browser/skin/classic/browser/syncedtabs/sidebar.css": [
         ("  background-color: #0060df;\n  color: white;",
-         "  background-color: AccentColor;\n  color: AccentColorText;"),
+         "  background-color: var(--fg-accent);\n  color: var(--fg-accent-text);"),
     ],
     "chrome/browser/skin/classic/browser/toolbarbuttons.css": [
         ("--smartwindow-toggle-shadow-color: light-dark(\n    color-mix(in srgb, var(--color-violet-60) 20%, transparent),\n    color-mix(in srgb, var(--color-violet-40) 20%, transparent)\n  );",
@@ -4350,29 +4526,45 @@ function getTopSitesCount(prefValues) {
         ("--smartwindow-ask-btn-border-color-opened: light-dark(var(--color-violet-80), transparent);",
          "--smartwindow-ask-btn-border-color-opened: light-dark(#8f8f8f, transparent);"),
         ("--smartwindow-ask-btn-border-color-hover: light-dark(var(--color-violet-80), var(--color-white));",
-         "--smartwindow-ask-btn-border-color-hover: AccentColor;"),
+         "--smartwindow-ask-btn-border-color-hover: var(--fg-accent);"),
         ("--smartwindow-ask-btn-icon-stroke-color: light-dark(#ecbcea, var(--color-violet-40));",
          "--smartwindow-ask-btn-icon-stroke-color: currentColor;"),
         ("--smartwindow-ask-btn-gradient: linear-gradient(83deg, #5119dc 0.73%, var(--color-violet-30) 98.05%);",
-         "--smartwindow-ask-btn-gradient: AccentColor;"),
+         "--smartwindow-ask-btn-gradient: var(--fg-accent);"),
     ],
     "chrome/browser/skin/classic/browser/toolbarbutton-icons.css": [
-        ("fill: #0060df;", "fill: AccentColor;"),
-        ("background-color: #0060df33;", "background-color: AccentColor;"),
-        ("background-color: #0060df22;", "background-color: AccentColor;"),
+        ("fill: #0060df;", "fill: var(--fg-accent);"),
+        ("background-color: #0060df33;", "background-color: var(--fg-accent);"),
+        ("background-color: #0060df22;", "background-color: var(--fg-accent);"),
     ],
     "chrome/browser/skin/classic/browser/privatebrowsing/aboutPrivateBrowsing.css": [
         ("--background-color-canvas: #25003e;",
-         "--background-color-canvas: #1f1f1f;"),
+         "--background-color-canvas: #18131f;"),
         ("--content-search-handoff-ui-background-color: #321c64;",
-         "--content-search-handoff-ui-background-color: #262626;"),
+         "--content-search-handoff-ui-background-color: #261e32;"),
         ("--content-search-handoff-ui-unfocused-border-color: rgb(149, 43, 185);",
-         "--content-search-handoff-ui-unfocused-border-color: #4a4a4a;"),
-        ("#0060df", "AccentColor"),
-        ("rgba(149, 43, 185, 0.5)", "#333333"),
+         "--content-search-handoff-ui-unfocused-border-color: #443658;"),
+        ("#0060df", "var(--fg-accent)"),
+        ("rgba(149, 43, 185, 0.5)", "#30273e"),
+        ("""@media not (prefers-contrast) {
+  html.private {
+    background: linear-gradient(45deg, #722291 0%, #45278d 50%, #393473 100%);
+  }
+}""",
+         """@media not (prefers-contrast) {
+  html.private {
+    background: #18131f;
+  }
+}"""),
+        ("""      background: url("chrome://browser/skin/privatebrowsing/fox-tail.svg") no-repeat bottom right / cover;""",
+         """      background: none;"""),
+    ],
+    "chrome/browser/skin/classic/browser/tabbrowser/content-area.css": [
+        ("    --tabpanel-background-color: linear-gradient(45deg, #722291 0%, #45278d 50%, #393473 100%) !important;",
+         "    --tabpanel-background-color: #18131f !important;"),
     ],
     "chrome/browser/content/browser/privacy-metrics-card.css": [
-        ("fill: var(--color-violet-50);", "fill: AccentColor;"),
+        ("fill: var(--color-violet-50);", "fill: var(--fg-accent);"),
     ],
     "chrome/browser/content/browser/sidebar/sidebar-pins-promo.css": [
         ("/* This Source Code Form is subject to the terms of the Mozilla Public",
@@ -4390,14 +4582,91 @@ function getTopSitesCount(prefValues) {
   ],
 """, ""),
     ],
-    "chrome/browser/content/builtin-themes/privatewindow/manifest.json": [
-        ('"name": "Firefox Nova Private Window"', '"name": "Varanis Private Window"'),
-        ("#180e30", "#1f1f1f"), ("#281d44", "#262626"), ("#584a7d", "#3d3d3d"),
-        ("#9687c0", "#454545"), ("#75669f", "#333333"), ("#d4c1ff", "#fafafa"),
-        ("#e7e1f8", "#fafafa"), ("#1d1b1f", "#333333"), ("#131215", "#1f1f1f"),
-        ("#d6d5da", "#454545"), ("rgba(182, 170, 217, 0.4)", "#4a4a4a"),
-        ("rgba(54,53,57,0.9)", "#1f1f1f"),
-        ("rgba(251, 251, 254, 0.7)", "#9f9f9f"),
+    "chrome/browser/content/browser/nsContextMenu.sys.mjs": [
+        ("""  showHideSeparators(aPopup) {
+    let lastVisibleSeparator = null;
+    let count = 0;
+    for (let menuItem of aPopup.children) {
+      // Skip any items that were added by the page menu.
+      if (menuItem.hasAttribute("generateditemid")) {
+        count++;
+        continue;
+      }
+
+      if (menuItem.localName == "menuseparator") {
+        // Individual separators can have the `ensureHidden` attribute added to avoid them
+        // becoming visible. We also set `count` to 0 below because otherwise the
+        // next separator would be made visible, with the same visual effect.
+        if (!count || menuItem.hasAttribute("ensureHidden")) {
+          menuItem.hidden = true;
+        } else {
+          menuItem.hidden = false;
+          lastVisibleSeparator = menuItem;
+        }
+
+        count = 0;
+      } else if (!menuItem.hidden) {
+        if (menuItem.localName == "menu" && menuItem.menupopup) {
+          this.showHideSeparators(menuItem.menupopup);
+        } else if (menuItem.localName == "menugroup") {
+          this.showHideSeparators(menuItem);
+        }
+        count++;
+      }
+    }
+
+    // If count is 0 yet lastVisibleSeparator is set, then there must be a separator
+    // visible at the end of the menu, so hide it. Note that there could be more than
+    // one but this isn't handled here.
+    if (!count && lastVisibleSeparator) {
+      lastVisibleSeparator.hidden = true;
+    }
+  }""",
+         """  showHideSeparators(aPopup) {
+    let lastVisibleSeparator = null;
+    let count = 0;
+    const isShown = item =>
+      !item.hidden && this.window.getComputedStyle(item).display !== "none";
+    for (let menuItem of aPopup.children) {
+      // Skip any items that were added by the page menu.
+      if (menuItem.hasAttribute("generateditemid")) {
+        count++;
+        continue;
+      }
+
+      if (menuItem.localName == "menuseparator") {
+        // Individual separators can have the `ensureHidden` attribute added to avoid them
+        // becoming visible. We also set `count` to 0 below because otherwise the
+        // next separator would be made visible, with the same visual effect.
+        if (
+          !count ||
+          menuItem.hasAttribute("ensureHidden") ||
+          !isShown(menuItem)
+        ) {
+          menuItem.hidden = true;
+        } else {
+          menuItem.hidden = false;
+          lastVisibleSeparator = menuItem;
+        }
+
+        count = 0;
+      } else if (isShown(menuItem)) {
+        if (menuItem.localName == "menu" && menuItem.menupopup) {
+          this.showHideSeparators(menuItem.menupopup);
+        } else if (menuItem.localName == "menugroup") {
+          this.showHideSeparators(menuItem);
+        }
+        count++;
+      }
+    }
+
+    // If count is 0 yet lastVisibleSeparator is set, then there must be a separator
+    // visible at the end of the menu, so hide it. Note that there could be more than
+    // one but this isn't handled here.
+    if (!count && lastVisibleSeparator) {
+      lastVisibleSeparator.hidden = true;
+    }
+  }"""),
     ],
     "chrome/browser/content/browser/tabbrowser/tabbrowser.js": [
         ("""      browser.parentNode.insertAdjacentElement("afterend", findBar);""",
@@ -4549,13 +4818,17 @@ TAB_CSS = """
   --fg-tab-bg-hover: light-dark(#d9d9d9, #383838);
   --fg-tab-bg-opposite: light-dark(#ededed, #1f1f1f);
   --fg-tab-bg-opposite-hover: light-dark(#cccccc, #383838);
+  --fg-tab-icon-size: 18px;
+  /* Stock loading.svg is a 480x16 sprite (30 frames of 16px). Scale the
+   * whole strip to 18px frames: 480 * 18 / 16 = 540px. */
+  --fg-tab-throbber-width: 540px;
 }
 :root:not([lwtheme]) {
   --tab-background-color-selected: light-dark(#ffffff, #333333);
   --tab-background-color-hover: var(--fg-tab-bg-hover);
   --tab-selected-textcolor: light-dark(#171717, #fafafa);
-  --tab-border-color-accent: AccentColor;
-  --tab-loading-fill: AccentColor;
+  --tab-border-color-accent: var(--fg-accent);
+  --tab-loading-fill: var(--fg-accent);
   --tab-selected-shadow: none;
 }
 .tabbrowser-tab:not([selected], [multiselected]) > .tab-stack > .tab-background {
@@ -4564,7 +4837,7 @@ TAB_CSS = """
 }
 .tabbrowser-tab[selected] > .tab-stack > .tab-background,
 .tabbrowser-tab[multiselected] > .tab-stack > .tab-background {
-  border: 1px solid AccentColor;
+  border: 1px solid var(--fg-accent);
 }
 /* Hover and selected use the same fade as the buttons and tiles. The stock
  * drag transition below still wins while a tab moves. */
@@ -4580,6 +4853,26 @@ TAB_CSS = """
 .tab-icon-overlay:is([soundplaying], [muted], [activemedia-blocked]) {
   -moz-context-properties: fill;
   fill: var(--fg-audio);
+}
+/* Larger favicons in both tab strips. Audio overlay keeps its stock size. */
+.tab-throbber,
+.tab-icon-pending,
+.tab-icon-image,
+.tab-sharing-icon-overlay {
+  width: var(--fg-tab-icon-size) !important;
+  height: var(--fg-tab-icon-size) !important;
+  min-width: var(--fg-tab-icon-size) !important;
+  min-height: var(--fg-tab-icon-size) !important;
+  flex: 0 0 var(--fg-tab-icon-size) !important;
+  image-rendering: crisp-edges;
+}
+
+/* Keep the loading sprite on whole frames after the icon size change. */
+:root[sessionrestored] .tab-throbber[busy]::before {
+  width: var(--fg-tab-throbber-width) !important;
+  height: 100% !important;
+  background-size: 100% 100% !important;
+  image-rendering: crisp-edges;
 }
 #tabbrowser-tabs[orient="horizontal"]::before {
   display: none !important;
@@ -4712,7 +5005,7 @@ TAB_GROUP_CSS = """
 
 /* Loading progress uses the system accent, including on bright themes. */
 #TabsToolbar[brighttext] .tab-throbber[progress]:not([selected])::before {
-  fill: AccentColor;
+  fill: var(--fg-accent);
 }
 
 /* Vertical tabs use the same open and close motion as horizontal tabs.
@@ -4769,6 +5062,19 @@ tab-group {
   --fg-group-hover: var(--fg-tab-bg-hover);
 }
 
+tab-group > tab-split-view-wrapper {
+  --fg-split-base: color-mix(
+    in srgb,
+    var(--fg-group-accent) var(--fg-group-tint),
+    var(--fg-group-base)
+  );
+  --fg-split-border: color-mix(
+    in srgb,
+    var(--fg-group-accent) var(--fg-group-border-mix),
+    var(--fg-tab-border)
+  );
+}
+
 :root[fg-tabs-opposite] tab-group {
   --fg-group-base: var(--fg-tab-bg-opposite);
   --fg-group-hover: var(--fg-tab-bg-opposite-hover);
@@ -4796,7 +5102,7 @@ tab-group > .tabbrowser-tab[selected] > .tab-stack > .tab-background,
 tab-group > .tabbrowser-tab[multiselected] > .tab-stack > .tab-background,
 tab-group > tab-split-view-wrapper .tabbrowser-tab[selected] > .tab-stack > .tab-background,
 tab-group > tab-split-view-wrapper .tabbrowser-tab[multiselected] > .tab-stack > .tab-background {
-  border-color: AccentColor !important;
+  border-color: var(--fg-accent) !important;
   background-color: color-mix(in srgb, var(--fg-group-accent) var(--fg-group-tint-hover), var(--tab-background-color-selected)) !important;
 }
 
@@ -5008,16 +5314,17 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   opacity: 0;
 }
 
-/* Collapsed horizontal groups hide a split view wrapper the same way
- * vertical groups do. The split view size rules above carry important
- * declarations and otherwise keep the wrapper at half width. */
+/* Collapsed groups hide split view wrappers. The split view size rules
+ * carry important declarations and otherwise keep the wrapper in layout. */
 #tabbrowser-tabs[orient="horizontal"] tab-group[collapsed] > tab-split-view-wrapper:not([hasactivetab]),
-#tabbrowser-tabs[orient="horizontal"] tab-group[movingtabgroup][collapsed] > tab-split-view-wrapper {
+#tabbrowser-tabs[orient="horizontal"] tab-group[movingtabgroup][collapsed] > tab-split-view-wrapper,
+#tabbrowser-tabs[orient="vertical"] tab-group[collapsed] > tab-split-view-wrapper:not([hasactivetab]),
+#tabbrowser-tabs[orient="vertical"] tab-group[movingtabgroup][collapsed] > tab-split-view-wrapper {
   display: none !important;
 }
 
 .tab-group-label[dragover-groupTarget] {
-  outline: 1px solid AccentColor !important;
+  outline: 1px solid var(--fg-accent) !important;
   outline-offset: -1px;
 }
 
@@ -5099,69 +5406,81 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   background-size: var(--fg-group-chevron-size-compact);
 }
 
-/* Split view. One tab slot, two half tabs. The wrapper adds no surface,
- * padding, gap or divider of its own. */
+/* A wrapper with no tabs must never leave a slot or frame behind. */
+#tabbrowser-tabs tab-split-view-wrapper:empty {
+  display: none !important;
+}
+
+/* Split view. One card with two stacked tab rows. */
+:root {
+  --fg-split-base: var(--fg-tab-bg);
+  --fg-split-track: var(--fg-tabbar);
+  --fg-split-border: var(--fg-tab-border);
+}
 
 #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr;
-  gap: 0 !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  grid-template-rows: 1fr !important;
+  align-items: center !important;
+  gap: var(--fg-tabs-tab-padding) !important;
   box-sizing: border-box;
   flex: 0 0 auto !important;
   width: calc(100% - 2 * var(--fg-tabs-margin)) !important;
-  height: var(--fg-tab-row-height) !important;
-  margin: 0 var(--fg-tabs-margin) !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
+  height: var(--tab-min-height) !important;
+  margin: var(--fg-tabs-tab-padding) var(--fg-tabs-margin) !important;
+  padding: var(--fg-tabs-tab-padding) !important;
+  border: 1px solid color-mix(in srgb, var(--fg-accent) 35%, var(--fg-split-border)) !important;
+  border-radius: var(--fg-radius) !important;
+  background-color: var(--fg-split-track) !important;
+  overflow: hidden;
   outline: none !important;
   box-shadow: none !important;
-}
-
-#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab],
-#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper:hover {
-  background: transparent !important;
-  outline: none !important;
 }
 
 #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab {
   box-sizing: border-box;
   width: 100% !important;
-  height: var(--fg-tab-row-height) !important;
-  min-height: var(--fg-tab-row-height) !important;
-  max-height: var(--fg-tab-row-height) !important;
+  align-self: center !important;
+  height: calc(var(--tab-min-height) - 6px) !important;
+  min-height: calc(var(--tab-min-height) - 6px) !important;
+  max-height: calc(var(--tab-min-height) - 6px) !important;
   flex: 1 1 auto !important;
   margin: 0 !important;
-  padding: var(--fg-tabs-tab-padding) 0 !important;
+  padding: 0 !important;
   border: 0 !important;
+}
+
+#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack {
+  height: 100% !important;
 }
 
 #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack > .tab-background {
   box-sizing: border-box;
   width: 100% !important;
   min-width: 0 !important;
-  height: var(--tab-min-height) !important;
-  min-height: var(--tab-min-height) !important;
+  height: 100% !important;
+  min-height: 0 !important;
   margin: 0 !important;
-  border-radius: var(--fg-radius) !important;
+  border: 1px solid transparent !important;
+  border-radius: calc(var(--fg-radius) - 3px) !important;
+  background-color: var(--fg-split-base) !important;
+  outline: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    border-color var(--fg-motion-fast) var(--fg-ease);
 }
 
-#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab:first-child > .tab-stack > .tab-background {
-  border-start-end-radius: 0 !important;
-  border-end-end-radius: 0 !important;
-  border-inline-end: 0 !important;
+#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab:not([selected], [multiselected]):hover > .tab-stack > .tab-background {
+  background-color: var(--fg-hover) !important;
+  border-color: var(--fg-split-border) !important;
 }
 
-#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab:last-child > .tab-stack > .tab-background {
-  border-start-start-radius: 0 !important;
-  border-end-start-radius: 0 !important;
-  border-inline-start: 0 !important;
-}
-
-#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab:last-child {
-  border-inline-start: 0 !important;
+#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab[selected] > .tab-stack > .tab-background,
+#tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab[multiselected] > .tab-stack > .tab-background {
+  background-color: color-mix(in srgb, var(--fg-accent) 14%, var(--fg-split-base)) !important;
+  border-color: var(--fg-accent) !important;
 }
 
 #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-content {
@@ -5173,17 +5492,22 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 :root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper {
   grid-template-columns: 1fr;
   grid-template-rows: 1fr 1fr;
+  gap: 0 !important;
   width: var(--tab-min-height) !important;
   height: var(--tab-min-height) !important;
   margin: var(--fg-tabs-tab-padding) var(--fg-tabs-margin) !important;
+  padding: 0 !important;
   border: 0 !important;
   border-radius: var(--fg-radius) !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  outline: none !important;
   box-shadow: inset 0 0 0 1px var(--fg-tab-border) !important;
   overflow: hidden;
 }
 
 :root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] {
-  box-shadow: inset 0 0 0 1px AccentColor !important;
+  box-shadow: inset 0 0 0 1px var(--fg-accent) !important;
 }
 
 :root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tabbrowser-tab {
@@ -5200,6 +5524,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   margin: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
+  background-color: transparent !important;
 }
 
 :root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-content {
@@ -5214,7 +5539,14 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 :root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-throbber {
   width: 12px !important;
   height: 12px !important;
+  min-width: 12px !important;
+  min-height: 12px !important;
+  flex: 0 0 12px !important;
   margin: 0 !important;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-throbber {
+  --fg-tab-throbber-width: 360px;
 }
 
 :root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper .tab-close-button,
@@ -5222,64 +5554,116 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   display: none !important;
 }
 
-/* Horizontal split uses the same one-slot footprint as a normal tab. */
+/* An active pair shows only the selected tab in the collapsed tile. The
+ * other tab returns when the strip opens. */
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] {
+  grid-template-rows: 1fr;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] .tabbrowser-tab:not([selected]) {
+  display: none !important;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] .tabbrowser-tab[selected] {
+  height: var(--tab-min-height) !important;
+  min-height: var(--tab-min-height) !important;
+  max-height: var(--tab-min-height) !important;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] .tabbrowser-tab[selected] > .tab-stack > .tab-background {
+  height: var(--tab-min-height) !important;
+  min-height: var(--tab-min-height) !important;
+}
+
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] .tabbrowser-tab[selected] .tab-icon-image,
+:root[fg-autocollapse-tabs]:not([fg-tabs-revealed]):not([fg-tabs-open]) #tabbrowser-tabs[orient="vertical"] tab-split-view-wrapper[hasactivetab] .tabbrowser-tab[selected] .tab-throbber {
+  width: var(--fg-tab-icon-size) !important;
+  height: var(--fg-tab-icon-size) !important;
+  min-width: var(--fg-tab-icon-size) !important;
+  min-height: var(--fg-tab-icon-size) !important;
+  flex: 0 0 var(--fg-tab-icon-size) !important;
+  --fg-tab-throbber-width: 540px;
+}
+
+/* Horizontal split. One card with two side-by-side panes. */
 #tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr;
-  gap: 0 !important;
-  align-items: stretch !important;
+  align-items: center !important;
+  gap: var(--fg-tabs-tab-padding) !important;
   box-sizing: border-box;
   flex: 100 100 !important;
   min-width: var(--tab-min-width-pref, var(--tab-min-width)) !important;
   max-width: var(--tab-max-width) !important;
+  height: calc(var(--tab-min-height) + 2 * var(--tab-block-margin)) !important;
   margin: 0 !important;
-  padding: 0 !important;
+  padding: calc(var(--fg-tabs-tab-padding) * 3 + 1px) calc(var(--fg-tabs-tab-padding) * 2 + 1px) !important;
   border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
+  border-radius: var(--fg-radius) !important;
+  background-color: transparent !important;
   outline: none !important;
+  overflow: visible;
   box-shadow: none !important;
+  position: relative;
 }
 
-#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper[hasactivetab],
-#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper:hover {
-  background: transparent !important;
-  outline: none !important;
+/* The frame matches the visible box of a normal tab. The two inner tabs sit
+ * inside it with one even inset and concentric radii. */
+#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper::before {
+  content: "";
+  position: absolute;
+  inset: var(--tab-block-margin) var(--fg-tabs-tab-padding);
+  z-index: 0;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--fg-accent) 35%, var(--fg-split-border));
+  border-radius: var(--fg-radius);
+  background-color: var(--fg-split-track);
+  pointer-events: none;
 }
 
 #tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
-  height: 100% !important;
+  align-self: center !important;
+  height: calc(var(--tab-min-height) - 6px) !important;
+  min-height: calc(var(--tab-min-height) - 6px) !important;
+  max-height: calc(var(--tab-min-height) - 6px) !important;
   margin: 0 !important;
-  padding: 0 var(--fg-tabs-tab-padding) !important;
+  padding: 0 !important;
   border: 0 !important;
+}
+
+#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack {
+  height: 100% !important;
 }
 
 #tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack > .tab-background {
   box-sizing: border-box;
   width: 100% !important;
-  height: var(--tab-min-height) !important;
-  min-height: var(--tab-min-height) !important;
-  margin-block: var(--tab-block-margin) !important;
-  margin-inline: 0 !important;
-  border-radius: var(--fg-radius) !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: calc(var(--fg-radius) - 3px) !important;
+  background-color: var(--fg-split-base) !important;
+  outline: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    border-color var(--fg-motion-fast) var(--fg-ease);
 }
 
-#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab:first-child > .tab-stack > .tab-background {
-  border-start-end-radius: 0 !important;
-  border-end-end-radius: 0 !important;
-  border-inline-end: 0 !important;
+#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab:not([selected], [multiselected]):hover > .tab-stack > .tab-background {
+  background-color: var(--fg-hover) !important;
+  border-color: var(--fg-split-border) !important;
 }
 
-#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab:last-child > .tab-stack > .tab-background {
-  border-start-start-radius: 0 !important;
-  border-end-start-radius: 0 !important;
-  border-inline-start: 0 !important;
-}
-
-#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab:last-child {
-  border-inline-start: 0 !important;
+#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab[selected] > .tab-stack > .tab-background,
+#tabbrowser-tabs[orient="horizontal"] tab-split-view-wrapper .tabbrowser-tab[multiselected] > .tab-stack > .tab-background {
+  background-color: color-mix(in srgb, var(--fg-accent) 14%, var(--fg-split-base)) !important;
+  border-color: var(--fg-accent) !important;
 }
 
 /* Vertical drop indicator. Same pin look as the horizontal one, rotated for
@@ -5302,7 +5686,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   box-sizing: border-box;
   border: 2px solid var(--fg-tabbar);
   border-radius: 50%;
-  background-color: AccentColor;
+  background-color: var(--fg-accent);
   box-shadow: 0 1px 2px light-dark(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.55));
   pointer-events: none;
 }
@@ -5314,7 +5698,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   inset-inline: 5px 0;
   height: 2px;
   border-radius: 1px;
-  background-color: AccentColor;
+  background-color: var(--fg-accent);
   pointer-events: none;
 }
 
@@ -5337,7 +5721,7 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 }
 
 .tab-group-editor-panel .tab-group-editor-name input:focus {
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
   outline: none;
 }
 
@@ -5352,8 +5736,8 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 }
 
 .tab-group-editor-panel input:checked + .tab-group-editor-swatch {
-  border-color: AccentColor;
-  outline: 1px solid AccentColor;
+  border-color: var(--fg-accent);
+  outline: 1px solid var(--fg-accent);
   outline-offset: 1px;
 }
 
@@ -5368,15 +5752,15 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 /* One rounded group indicator. The neutral surface fades to an accent tint
  * and the single border fades to the accent color. */
 .tabbrowser-tab[fg-group-candidate] > .tab-stack > .tab-background {
-  background-color: color-mix(in srgb, AccentColor 12%, var(--fg-tab-bg)) !important;
-  border: 1px solid AccentColor !important;
+  background-color: color-mix(in srgb, var(--fg-accent) 12%, var(--fg-tab-bg)) !important;
+  border: 1px solid var(--fg-accent) !important;
   outline: none !important;
   box-shadow: none !important;
 }
 
 .tab-group-label[fg-group-candidate] {
-  background-color: color-mix(in srgb, AccentColor 12%, var(--fg-tab-bg)) !important;
-  border: 1px solid AccentColor !important;
+  background-color: color-mix(in srgb, var(--fg-accent) 12%, var(--fg-tab-bg)) !important;
+  border: 1px solid var(--fg-accent) !important;
   outline: none !important;
   box-shadow: none !important;
 }
@@ -5397,9 +5781,9 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   z-index: 7;
   box-sizing: border-box;
   pointer-events: none;
-  border: 1px solid AccentColor;
+  border: 1px solid var(--fg-accent);
   border-radius: var(--fg-radius);
-  background-color: color-mix(in srgb, AccentColor 10%, transparent);
+  background-color: color-mix(in srgb, var(--fg-accent) 10%, transparent);
   will-change: left, top, width, height;
   transition:
     left var(--fg-tab-drag-motion) var(--fg-ease),
@@ -5495,9 +5879,10 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 }
 
 .varanis-tab-drag-icon {
-  width: 16px;
-  height: 16px;
+  width: var(--fg-tab-icon-size);
+  height: var(--fg-tab-icon-size);
   flex: none;
+  image-rendering: crisp-edges;
   background-position: center;
   background-repeat: no-repeat;
   background-size: 16px 16px;
@@ -5531,40 +5916,45 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
   position: fixed;
   z-index: 3;
   pointer-events: auto;
-  outline: 1px solid transparent;
-  outline-offset: -1px;
   background-color: transparent;
-  transition:
-    background-color var(--fg-motion-fast) var(--fg-ease),
-    outline-color var(--fg-motion-fast) var(--fg-ease);
 }
 
-#varanis-tab-drag-shield[fg-active] {
-  outline-color: AccentColor;
-  background-color: color-mix(in srgb, AccentColor 6%, transparent);
-}
-
-.varanis-tab-drag-hint {
+/* One preview morphs between the left, right and center drop zones. */
+.varanis-tab-drag-morph {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 32px;
-  padding: 5px 12px;
-  border: 1px solid AccentColor;
+  padding: 16px;
+  opacity: 0;
+  border: 1px solid color-mix(in srgb, var(--fg-accent) 55%, transparent);
   border-radius: var(--fg-radius);
-  background-color: var(--fg-bg-3);
+  background-color: color-mix(in srgb, var(--fg-accent) 12%, transparent);
+  color: var(--fg-text);
+  pointer-events: none;
+  transition:
+    left var(--fg-motion-fast) var(--fg-ease),
+    top var(--fg-motion-fast) var(--fg-ease),
+    width var(--fg-motion-fast) var(--fg-ease),
+    height var(--fg-motion-fast) var(--fg-ease),
+    border-radius var(--fg-motion-fast) var(--fg-ease),
+    background-color var(--fg-motion-fast) var(--fg-ease),
+    opacity var(--fg-motion-fast) var(--fg-ease);
+}
+
+#varanis-tab-drag-shield[fg-active] .varanis-tab-drag-morph {
+  opacity: 1;
+}
+
+.varanis-tab-drag-hint {
   color: var(--fg-text);
   font-size: 14px;
   font-weight: var(--font-weight-semibold);
   line-height: 1.2;
   white-space: nowrap;
-  box-shadow: 0 10px 28px light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.45));
   pointer-events: none;
+  text-shadow: 0 1px 2px light-dark(rgba(250, 250, 250, 0.6), rgba(0, 0, 0, 0.6));
 }
 
 .varanis-tab-drag-hint[hidden] {
@@ -5578,18 +5968,18 @@ tab-group[hasactivetab] > .tab-group-label-container .tab-group-label {
 @keyframes varanis-hint-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.94);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #varanis-tab-drop-placeholder,
   .varanis-tab-drag-spacer,
-  #varanis-tab-drag-shield,
+  .varanis-tab-drag-morph,
   #tabbrowser-tabs[fg-custom-tab-drag] :is(.tabbrowser-tab, .tab-group-label-container, tab-split-view-wrapper) {
     transition: none !important;
   }
@@ -5648,6 +6038,22 @@ CONTENT_AREA_CSS = """
   border: 1px solid var(--fg-divider);
   border-radius: 0 !important;
   overflow: clip;
+}
+
+/* Split view panes fill the same content box as a normal page. The stock
+ * outer margins and focus outline leave a wider left gap and clip the bottom
+ * edge. The border stays inside the box on every pane. */
+#tabbrowser-tabpanels[splitview] .split-view-panel.split-view-panel-active {
+  margin: 0 !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel > .browserContainer {
+  outline: none !important;
+  border: 1px solid var(--fg-divider) !important;
+}
+
+#tabbrowser-tabpanels[splitview] .split-view-panel.deck-selected > .browserContainer {
+  border-color: var(--fg-accent) !important;
 }
 
 /* Link preview. The stock status panel already tracks the hovered link, so
@@ -5721,7 +6127,7 @@ LINK_PREVIEW_CSS = """
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--fg-border);
-  border-radius: 10px;
+  border-radius: var(--fg-radius);
   background: var(--fg-bg);
   color: var(--fg-text);
   opacity: 0;
@@ -5730,6 +6136,9 @@ LINK_PREVIEW_CSS = """
   transition:
     opacity 140ms ease,
     transform 140ms ease;
+}
+
+.varanis-link-preview-body:is(.varanis-preview-open, .varanis-preview-closing) {
   will-change: opacity, transform;
 }
 
@@ -5868,7 +6277,7 @@ FINDBAR_CSS = """
 }
 
 :root findbar [anonid="findbar-textbox-wrapper"]:focus-within {
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
   background-color: var(--toolbar-field-background-color-focus);
 }
 
@@ -6126,7 +6535,7 @@ NEWTAB_TWEAKS_CSS = """
 }
 .top-site-outer .top-site-button:focus-visible,
 .top-site-outer .tile:focus-visible {
-  outline: 1px solid AccentColor !important;
+  outline: 1px solid var(--fg-accent) !important;
   outline-offset: 1px;
 }
 .top-site-outer.add-button .tile .icon-wrapper {
@@ -6214,10 +6623,10 @@ NEWTAB_TWEAKS_CSS = """
   background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   background-size: 150px 150px !important;
   -moz-context-properties: fill;
-  fill: AccentColor;
+  fill: var(--fg-accent);
 }
 .darkWallpaper .logo-and-wordmark .logo {
-  fill: AccentColor;
+  fill: var(--fg-accent);
 }
 .logo-and-wordmark .wordmark {
   display: none !important;
@@ -6274,7 +6683,7 @@ NEWTAB_TWEAKS_CSS = """
   background-color: var(--fg-active);
 }
 .fg-wallpaper-remove:focus-visible {
-  outline: 1px solid AccentColor;
+  outline: 1px solid var(--fg-accent);
   outline-offset: 1px;
 }
 """
@@ -6603,9 +7012,13 @@ SB_CHROME_CSS = """
 
 /* The grid pans between the collapsed column and the full grid. The slide
  * shares the width timing, so the active tile stays in view and the tiles
- * never jump when the state flips. */
+ * never jump when the state flips. The layer is promoted only while the
+ * column is moving. */
 :root[fg-autocollapse-tabs] #pinned-tabs-container[orient="vertical"]::part(items-wrapper) {
   transition: transform var(--fg-tabs-motion) var(--fg-ease);
+}
+
+:root[fg-autocollapse-tabs]:is([fg-tabs-open], [fg-tabs-revealed], [fg-tabs-settling]) #pinned-tabs-container[orient="vertical"]::part(items-wrapper) {
   will-change: transform;
 }
 
@@ -6638,7 +7051,7 @@ SB_CHROME_CSS = """
 
 :root:not([sidebar-expand-on-hover]) #pinned-tabs-container[orient="vertical"] .tabbrowser-tab[selected] > .tab-stack > .tab-background,
 :root:not([sidebar-expand-on-hover]) #pinned-tabs-container[orient="vertical"] .tabbrowser-tab[multiselected] > .tab-stack > .tab-background {
-  border-color: AccentColor !important;
+  border-color: var(--fg-accent) !important;
   background-color: var(--tab-background-color-selected) !important;
 }
 
@@ -6685,7 +7098,7 @@ SB_CHROME_CSS = """
     transition: transform var(--fg-tabs-motion) var(--fg-ease);
   }
 
-  :root[fg-autohide-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container {
+  :root[fg-autohide-tabs][fg-sidebar-end] #vertical-tabs-container {
     inset-inline-start: auto;
     inset-inline-end: 0;
     transform: translateX(100%);
@@ -6697,7 +7110,7 @@ SB_CHROME_CSS = """
     transform: translateX(100%);
   }
 
-  :root[fg-autohide-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container {
+  :root[fg-autohide-tabs][fg-tabs-opposite][fg-sidebar-end] #vertical-tabs-container {
     inset-inline-start: 0;
     inset-inline-end: auto;
     transform: translateX(-100%);
@@ -6720,7 +7133,7 @@ SB_CHROME_CSS = """
     z-index: var(--browser-area-z-index-sidebar-expand-on-hover);
   }
 
-  :root[fg-autohide-tabs]:has(#sidebar-container[sidebar-positionend]) #varanis-tabs-sensor {
+  :root[fg-autohide-tabs][fg-sidebar-end] #varanis-tabs-sensor {
     inset-inline-start: auto;
     inset-inline-end: 0;
   }
@@ -6730,7 +7143,7 @@ SB_CHROME_CSS = """
     inset-inline-end: 0;
   }
 
-  :root[fg-autohide-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #varanis-tabs-sensor {
+  :root[fg-autohide-tabs][fg-tabs-opposite][fg-sidebar-end] #varanis-tabs-sensor {
     inset-inline-start: 0;
     inset-inline-end: auto;
   }
@@ -6778,7 +7191,7 @@ SB_CHROME_CSS = """
 
   /* Anchor on the same side the tabs column occupies. The clip hides the
    * far side from that anchor, in the direction the locale reads. */
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container,
+  :root[fg-autocollapse-tabs][fg-sidebar-end] #vertical-tabs-container,
   :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container {
     inset-inline-start: auto;
     inset-inline-end: 0;
@@ -6787,7 +7200,7 @@ SB_CHROME_CSS = """
     );
   }
 
-  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container {
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-sidebar-end] #vertical-tabs-container {
     inset-inline-start: 0;
     inset-inline-end: auto;
     clip-path: inset(
@@ -6801,14 +7214,14 @@ SB_CHROME_CSS = """
     );
   }
 
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container,
+  :root[fg-autocollapse-tabs][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container,
   :root[fg-autocollapse-tabs][fg-tabs-opposite]:-moz-locale-dir(rtl) #vertical-tabs-container {
     clip-path: inset(
       0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width)) 0 0
     );
   }
 
-  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container {
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container {
     clip-path: inset(
       0 0 0 calc(var(--fg-tabs-width) - var(--fg-tabs-collapsed-width))
     );
@@ -6868,8 +7281,8 @@ SB_CHROME_CSS = """
    * inner row by the hidden width puts the row start at the clip edge at
    * every point. The translate and the clip share timing, so the row
    * start tracks the clip edge through the whole motion. */
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-sidebar-end] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-sidebar-end] #vertical-tabs-container > #varanis-workspaces,
   :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #varanis-workspaces {
     transform: translateX(
@@ -6877,12 +7290,12 @@ SB_CHROME_CSS = """
     ) !important;
   }
 
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-sidebar-end] #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #vertical-tabs {
     transition: transform var(--fg-tabs-motion) var(--fg-ease);
   }
 
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-sidebar-end] #vertical-tabs-container > #varanis-workspaces,
   :root[fg-autocollapse-tabs][fg-tabs-opposite] #vertical-tabs-container > #varanis-workspaces {
     transition:
       transform var(--fg-tabs-motion) var(--fg-ease),
@@ -6893,15 +7306,15 @@ SB_CHROME_CSS = """
 
   :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-revealed] #vertical-tabs-container > #varanis-workspaces,
-  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
-  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed][fg-sidebar-end] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed][fg-sidebar-end] #vertical-tabs-container > #varanis-workspaces,
   :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed] #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed] #vertical-tabs-container > #varanis-workspaces {
     transform: translateX(0) !important;
   }
 
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
-  :root[fg-autocollapse-tabs]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
   :root[fg-autocollapse-tabs][fg-tabs-opposite]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-opposite]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
     transform: translateX(
@@ -6911,18 +7324,18 @@ SB_CHROME_CSS = """
 
   :root[fg-autocollapse-tabs][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
-  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
-  :root[fg-autocollapse-tabs][fg-tabs-revealed]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-revealed][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces,
   :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
   :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-tabs-revealed]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
     transform: translateX(0) !important;
   }
 
   /* Opposite on the end side puts the column back on the start side. */
-  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #vertical-tabs,
-  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container > #varanis-workspaces,
-  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
-  :root[fg-autocollapse-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]):-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-sidebar-end] #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-sidebar-end] #vertical-tabs-container > #varanis-workspaces,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container > #vertical-tabs,
+  :root[fg-autocollapse-tabs][fg-tabs-opposite][fg-sidebar-end]:-moz-locale-dir(rtl) #vertical-tabs-container > #varanis-workspaces {
     transform: none !important;
   }
 
@@ -7333,11 +7746,11 @@ SB_CHROME_CSS = """
   }
 }
 
-:root[fg-tabs-opposite]:not(:has(#sidebar-container[sidebar-positionend])) #varanis-tabs-slot {
+:root[fg-tabs-opposite]:not([fg-sidebar-end]) #varanis-tabs-slot {
   order: 9999 !important;
 }
 
-:root[fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #varanis-tabs-slot {
+:root[fg-tabs-opposite][fg-sidebar-end] #varanis-tabs-slot {
   order: -1 !important;
 }
 
@@ -7346,7 +7759,7 @@ SB_CHROME_CSS = """
   inset-inline-end: 0;
 }
 
-:root[fg-autohide-tabs][fg-tabs-opposite]:has(#sidebar-container[sidebar-positionend]) #vertical-tabs-container {
+:root[fg-autohide-tabs][fg-tabs-opposite][fg-sidebar-end] #vertical-tabs-container {
   inset-inline-start: 0;
   inset-inline-end: auto;
 }
@@ -7423,8 +7836,8 @@ SB_CHROME_CSS = """
   list-style-image: url("chrome://global/skin/icons/close.svg");
 }
 
-/* Pressed feedback. Only the round icon box scales. Menu buttons are left out
- * so their panels keep the same anchor. */
+/* Pressed feedback. Round icon boxes scale. Menu buttons and tab icons are
+ * left out so panels keep their anchor and tab icons stay still. */
 
 @media (prefers-reduced-motion: no-preference) {
   .tab-close-button,
@@ -7439,16 +7852,14 @@ SB_CHROME_CSS = """
       border-color var(--fg-motion-fast) var(--fg-ease);
   }
 
-  .urlbar-page-action:not([aria-haspopup]) .urlbar-icon,
-  .tabbrowser-tab .tab-icon-image {
+  .urlbar-page-action:not([aria-haspopup]) .urlbar-icon {
     transition: transform var(--fg-press-up) var(--fg-press-ease);
   }
 
   .tab-close-button:active,
   button:active > .button-icon,
   .toolbarbutton-1:active:not([disabled]):not(#varanis-workspaces, #unified-extensions-button, #PanelUI-menu-button, #downloads-button, #library-button, [type="menu"], [aria-haspopup]) .toolbarbutton-icon,
-  .urlbar-page-action:active:not([disabled]):not([aria-haspopup]) .urlbar-icon,
-  .tabbrowser-tab:active .tab-icon-image {
+  .urlbar-page-action:active:not([disabled]):not([aria-haspopup]) .urlbar-icon {
     transform: scale(0.9);
     transition-duration: var(--fg-press-down);
     transition-timing-function: var(--fg-press-ease-down);
@@ -7498,7 +7909,7 @@ SB_CHROME_CSS = """
 #varanis-webpanel-url:focus,
 #varanis-webpanel-name:focus,
 #varanis-workspace-name-input:focus {
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
   outline: none;
 }
 
@@ -7536,23 +7947,23 @@ SB_CHROME_CSS = """
 }
 
 .fg-webpanel-form button.primary {
-  border-color: AccentColor;
-  background-color: AccentColor;
-  color: AccentColorText;
+  border-color: var(--fg-accent);
+  background-color: var(--fg-accent);
+  color: var(--fg-accent-text);
 }
 
 .fg-webpanel-form button.primary:hover {
-  border-color: color-mix(in srgb, AccentColor 85%, black);
-  background-color: color-mix(in srgb, AccentColor 85%, black);
+  border-color: color-mix(in srgb, var(--fg-accent) 85%, black);
+  background-color: color-mix(in srgb, var(--fg-accent) 85%, black);
 }
 
 .fg-webpanel-form button.primary:active {
-  border-color: color-mix(in srgb, AccentColor 72%, black);
-  background-color: color-mix(in srgb, AccentColor 72%, black);
+  border-color: color-mix(in srgb, var(--fg-accent) 72%, black);
+  background-color: color-mix(in srgb, var(--fg-accent) 72%, black);
 }
 
 .fg-webpanel-form button:focus-visible {
-  outline: 1px solid AccentColor;
+  outline: 1px solid var(--fg-accent);
   outline-offset: 1px;
 }
 
@@ -7587,6 +7998,7 @@ SB_CHROME_CSS = """
   height: 32px;
   min-height: 32px;
   margin: 4px;
+  margin-inline-end: 2px;
   padding: 0 8px;
   border: 1px solid var(--fg-tab-border);
   border-radius: var(--border-radius-medium);
@@ -7782,7 +8194,7 @@ SB_CHROME_CSS = """
   height: 14px;
   margin-inline-start: 6px;
   -moz-context-properties: fill;
-  fill: AccentColor;
+  fill: var(--fg-accent);
   background-image: url("chrome://global/skin/icons/check.svg");
   background-position: center;
   background-repeat: no-repeat;
@@ -7891,7 +8303,7 @@ QUICK_SITES_CSS = """
 }
 
 .varanis-quick-gemini-account:focus {
-  border-color: AccentColor;
+  border-color: var(--fg-accent);
   outline: none;
 }
 
@@ -8001,7 +8413,7 @@ SB_BOOTSTRAP_JS = """
   let collapseTimer = 0;
   let closeTimer = 0;
   let tabsMotionCache = 0;
-  let contextPins = 0;
+  const contextPinOwners = new Set();
   let interactionPinned = false;
   let pointerHeld = false;
   let pointerSerial = 0;
@@ -8509,6 +8921,7 @@ SB_BOOTSTRAP_JS = """
     root.removeAttribute("fg-tabs-context-pinned");
     root.removeAttribute("fg-tabs-interaction-pinned");
     root.removeAttribute("fg-tabs-reveal-pinned");
+    contextPinOwners.clear();
   }
 
   function syncTabsMode() {
@@ -8526,7 +8939,16 @@ SB_BOOTSTRAP_JS = """
 
   // The column switches sides by attribute. The order and the edge checks read
   // it, so a change also drops a reveal left over from the old side.
+  function syncSidebarSide() {
+    const strip = document.getElementById("sidebar-container");
+    document.documentElement.toggleAttribute(
+      "fg-sidebar-end",
+      !!strip && strip.hasAttribute("sidebar-positionend")
+    );
+  }
+
   function syncTabsSide() {
+    syncSidebarSide();
     document.documentElement.toggleAttribute(
       "fg-tabs-opposite",
       Services.prefs.getBoolPref(OPPOSITE_PREF, false)
@@ -8636,13 +9058,27 @@ SB_BOOTSTRAP_JS = """
       if (tabs && tabs.matches(":hover")) {
         return;
       }
+      pruneContextPins();
       setRevealed(false);
     }, COLLAPSE_SETTLE_DELAY);
   }
 
   // A context menu keeps the column open even when the pointer leaves it to
-  // use the menu.
-  function pinContextReveal() {
+  // use the menu. Pins are owned by popup element, so pinning the same popup
+  // twice counts once and hiding a popup that never pinned cannot eat the
+  // pin of another popup.
+  function pruneContextPins() {
+    for (const owner of contextPinOwners) {
+      if (!owner.isConnected || owner.state === "closed") {
+        contextPinOwners.delete(owner);
+      }
+    }
+    if (!contextPinOwners.size) {
+      document.documentElement.removeAttribute("fg-tabs-context-pinned");
+    }
+  }
+
+  function pinContextReveal(owner) {
     if (
       isCompactWindow() ||
       !Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false) ||
@@ -8650,16 +9086,22 @@ SB_BOOTSTRAP_JS = """
     ) {
       return;
     }
-    contextPins++;
+    pruneContextPins();
+    if (owner) {
+      contextPinOwners.add(owner);
+    }
     const root = document.documentElement;
     root.setAttribute("fg-tabs-context-pinned", "");
     root.setAttribute("fg-tabs-revealed", "");
     root.setAttribute("fg-tabs-open", "");
   }
 
-  function unpinContextReveal() {
-    contextPins = Math.max(0, contextPins - 1);
-    if (contextPins) {
+  function unpinContextReveal(owner) {
+    if (owner) {
+      contextPinOwners.delete(owner);
+    }
+    pruneContextPins();
+    if (contextPinOwners.size) {
       return;
     }
     const root = document.documentElement;
@@ -8725,16 +9167,18 @@ SB_BOOTSTRAP_JS = """
   // the strip reports the drag.
   function releasePointer() {
     const serial = ++pointerSerial;
-    window.setTimeout(() => {
+    const check = () => {
       if (serial !== pointerSerial) {
         return;
       }
       if (draggingTabs || dragHover || tabStripIsMoving()) {
+        window.setTimeout(check, POINTER_RELEASE_DELAY);
         return;
       }
       pointerHeld = false;
       syncInteractionPin();
-    }, POINTER_RELEASE_DELAY);
+    };
+    window.setTimeout(check, POINTER_RELEASE_DELAY);
   }
 
   // Cross-window tab drags carry the tab flavor into this window. Reveal the
@@ -8886,7 +9330,12 @@ SB_BOOTSTRAP_JS = """
     window.addEventListener(
       "blur",
       () => {
-        releasePointer();
+        pointerHeld = false;
+        draggingTabs = false;
+        dragHover = false;
+        pointerSerial++;
+        syncInteractionPin();
+        requestCollapse();
       },
       true
     );
@@ -9428,10 +9877,14 @@ SB_BOOTSTRAP_JS = """
         }, true);
       }
     `;
-    mm.loadFrameScript(
-      "data:text/javascript," + encodeURIComponent(script),
-      true
-    );
+    try {
+      mm.loadFrameScript(
+        "data:text/javascript," + encodeURIComponent(script),
+        false
+      );
+    } catch (e) {
+      return false;
+    }
     return true;
   }
 
@@ -9678,23 +10131,25 @@ SB_BOOTSTRAP_JS = """
   // The tab group editor and preview panels can stay open after the pointer
   // leaves the column. Keep the column open while either panel is visible.
   function watchTabGroupPanels() {
-    const pinIfVertical = () => {
+    const pinIfVertical = owner => {
       if (Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false)) {
-        pinContextReveal();
+        pinContextReveal(owner);
       }
     };
     const preview = document.getElementById("tabgroup-preview-panel");
     if (preview) {
-      preview.addEventListener("popupshowing", pinIfVertical);
-      preview.addEventListener("popuphidden", unpinContextReveal);
+      preview.addEventListener("popupshowing", () => pinIfVertical(preview));
+      preview.addEventListener("popuphidden", () =>
+        unpinContextReveal(preview)
+      );
     }
     const editor = document.getElementById("tab-group-editor");
     const panel =
       editor?.querySelector("panel") ||
       editor?.shadowRoot?.querySelector("panel");
     if (panel) {
-      panel.addEventListener("popupshowing", pinIfVertical);
-      panel.addEventListener("popuphidden", unpinContextReveal);
+      panel.addEventListener("popupshowing", () => pinIfVertical(panel));
+      panel.addEventListener("popuphidden", () => unpinContextReveal(panel));
     }
   }
 
@@ -9800,7 +10255,10 @@ SB_BOOTSTRAP_JS = """
         setRevealed(false);
       }
     }).observe(strip, { attributes: true, attributeFilter: ["hidden"] });
-    new MutationObserver(() => setRevealed(false)).observe(strip, {
+    new MutationObserver(() => {
+      syncSidebarSide();
+      setRevealed(false);
+    }).observe(strip, {
       attributes: true,
       attributeFilter: ["sidebar-positionend"],
     });
@@ -9856,7 +10314,7 @@ SB_BOOTSTRAP_JS = """
     clearTimeout(openTimer);
     clearTimeout(collapseTimer);
     clearTimeout(closeTimer);
-    contextPins = 0;
+    contextPinOwners.clear();
     interactionPinned = false;
     pointerHeld = false;
     draggingTabs = false;
@@ -10025,7 +10483,7 @@ SB_BOOTSTRAP_JS = """
     if (tabMenu) {
       tabMenu.addEventListener("popupshowing", () => {
         if (menuTab() || container.matches(":hover")) {
-          pinContextReveal();
+          pinContextReveal(tabMenu);
         }
       });
 
@@ -10060,7 +10518,9 @@ SB_BOOTSTRAP_JS = """
         true
       );
 
-      tabMenu.addEventListener("popuphidden", unpinContextReveal);
+      tabMenu.addEventListener("popuphidden", () =>
+        unpinContextReveal(tabMenu)
+      );
     }
 
     const sidebarMenu = document.getElementById("sidebar-context-menu");
@@ -10086,10 +10546,12 @@ SB_BOOTSTRAP_JS = """
       }
       event.preventDefault();
       main.updateSidebarContextMenuItems();
-      pinContextReveal();
-      sidebarMenu.addEventListener("popuphidden", unpinContextReveal, {
-        once: true,
-      });
+      pinContextReveal(sidebarMenu);
+      sidebarMenu.addEventListener(
+        "popuphidden",
+        () => unpinContextReveal(sidebarMenu),
+        { once: true }
+      );
       sidebarMenu.openPopupAtScreen(event.screenX, event.screenY, true);
     });
   }
@@ -11196,7 +11658,7 @@ SB_WORKSPACES_JS = """
   let restoreComplete = false;
   let reconcileTimer = 0;
   let discardTimer = 0;
-  let revealPins = 0;
+  const revealPinOwners = new Set();
   const lastTab = new Map();
 
   function tabsBrowser() {
@@ -11205,12 +11667,27 @@ SB_WORKSPACES_JS = """
 
   // Keep the tabs column expanded while one of its popups is open. The
   // pointer leaves the column to use the menu, so without this the column
-  // collapses and the next popup anchors to a moved button.
-  function pinReveal() {
+  // collapses and the next popup anchors to a moved button. Pins are owned
+  // by popup element, so a repeated pin of the same popup counts once.
+  function pruneRevealPins() {
+    for (const owner of revealPinOwners) {
+      if (!owner.isConnected || owner.state === "closed") {
+        revealPinOwners.delete(owner);
+      }
+    }
+    if (!revealPinOwners.size) {
+      document.documentElement.removeAttribute("fg-tabs-reveal-pinned");
+    }
+  }
+
+  function pinReveal(owner) {
     if (!Services.prefs.getBoolPref(VERTICAL_TABS_PREF, false)) {
       return;
     }
-    revealPins++;
+    pruneRevealPins();
+    if (owner) {
+      revealPinOwners.add(owner);
+    }
     const root = document.documentElement;
     root.setAttribute("fg-tabs-reveal-pinned", "");
     root.setAttribute("fg-tabs-revealed", "");
@@ -11222,9 +11699,12 @@ SB_WORKSPACES_JS = """
     }
   }
 
-  function unpinReveal() {
-    revealPins = Math.max(0, revealPins - 1);
-    if (revealPins) {
+  function unpinReveal(owner) {
+    if (owner) {
+      revealPinOwners.delete(owner);
+    }
+    pruneRevealPins();
+    if (revealPinOwners.size) {
       return;
     }
     const root = document.documentElement;
@@ -11744,8 +12224,12 @@ SB_WORKSPACES_JS = """
     el.error.hidden = true;
     el.error.textContent = "";
     el.panel.hidden = false;
-    pinReveal();
-    el.panel.addEventListener("popuphidden", unpinReveal, { once: true });
+    pinReveal(el.panel);
+    el.panel.addEventListener(
+      "popuphidden",
+      () => unpinReveal(el.panel),
+      { once: true }
+    );
     el.panel.openPopup(
       document.getElementById("varanis-workspaces"),
       "bottomleft topleft",
@@ -11817,8 +12301,12 @@ SB_WORKSPACES_JS = """
       count: tabsIn(current.id).length,
     });
     el.panel.hidden = false;
-    pinReveal();
-    el.panel.addEventListener("popuphidden", unpinReveal, { once: true });
+    pinReveal(el.panel);
+    el.panel.addEventListener(
+      "popuphidden",
+      () => unpinReveal(el.panel),
+      { once: true }
+    );
     el.panel.openPopup(
       document.getElementById("varanis-workspaces"),
       "bottomleft topleft",
@@ -12031,14 +12519,15 @@ SB_WORKSPACES_JS = """
 
     const menu = document.getElementById("varanis-workspace-menu");
     menu.addEventListener("popupshowing", () => {
-      pinReveal();
+      pinReveal(menu);
       menu.style.setProperty(
         "--panel-width",
         `${workspaceMenuWidth(button)}px`
       );
       buildMenu();
     });
-    menu.addEventListener("popuphidden", unpinReveal);
+    menu.addEventListener("popuphidden", () => unpinReveal(menu));
+    window.addEventListener("blur", () => unpinReveal(null));
     document
       .getElementById("varanis-workspace-new")
       .addEventListener("command", () => openNamePanel("new"));
@@ -12254,50 +12743,477 @@ NEWTAB_CSS = (
     + NEWTAB_PATTERN_CSS
 )
 
-# Dark surfaces use the inverted logo so the black badge does not disappear.
+# The full-color badge logo shows unchanged on dark surfaces.
+# Donation and contribute links point to the Mozilla Foundation, so they stay hidden.
 ABOUT_DIALOG_LOGO_CSS = """
 @media not ((prefers-contrast) and (prefers-color-scheme: light)) {
   #leftBox {
     background-image: url("chrome://branding/content/about-logo-accent.svg");
     -moz-context-properties: fill;
-    fill: AccentColor;
+    fill: var(--fg-accent);
+  }
+}
+
+#contributeDesc {
+  display: none;
+}
+"""
+
+
+# One fixed private palette. Private windows are always dark violet.
+PRIVATE = {'bg': '#18131f', 'bg2': '#1e1827', 'bg3': '#261e32', 'bg4': '#30263f', 'tabbar': '#15101c', 'navbar': '#211a2b', 'hover': '#322845', 'active': '#3d3153', 'border': '#443658', 'divider': '#30273e', 'text': '#f2ecfb', 'text_dim': '#b7a8ca', 'accent': '#6e46d8', 'accent_text': '#ffffff'}
+
+PRIVATE_WINDOW_MANIFEST = """{
+  "manifest_version": 2,
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "firefox-privatewindow@mozilla.org"
+    }
+  },
+  "name": "Varanis Private Window",
+  "description": "Varanis always-dark private window theme",
+  "author": "Varanis",
+  "version": "1.0.0",
+  "theme": {
+    "colors": {
+      "frame": "#15101c",
+      "frame_inactive": "#1e1827",
+      "tab_background_text": "#f2ecfb",
+      "tab_line": "transparent",
+      "tab_selected": "#261e32",
+      "tab_text": "#f2ecfb",
+      "tab_loading": "#6e46d8",
+      "tab_background_separator": "#443658",
+      "toolbar": "#211a2b",
+      "toolbar_text": "#f2ecfb",
+      "toolbar_bottom_separator": "#443658",
+      "toolbar_top_separator": "#443658",
+      "toolbar_vertical_separator": "#443658",
+      "toolbar_field": "#261e32",
+      "toolbar_field_focus": "#1e1827",
+      "toolbar_field_text": "#f2ecfb",
+      "toolbar_field_text_focus": "#f2ecfb",
+      "toolbar_field_border": "#443658",
+      "toolbar_field_border_focus": "#6e46d8",
+      "toolbar_field_separator": "#30273e",
+      "toolbar_field_highlight": "rgba(110, 70, 216, 0.35)",
+      "toolbar_field_highlight_text": "#f2ecfb",
+      "popup": "#1e1827",
+      "popup_text": "#f2ecfb",
+      "popup_border": "#443658",
+      "popup_highlight": "rgba(110, 70, 216, 0.3)",
+      "popup_highlight_text": "#f2ecfb",
+      "icons": "#b7a8ca",
+      "icons_attention": "#6e46d8",
+      "button_background_hover": "#322845",
+      "button_background_active": "#3d3153",
+      "sidebar": "#1e1827",
+      "sidebar_text": "#f2ecfb",
+      "sidebar_border": "#443658",
+      "sidebar_highlight": "#3d3153",
+      "sidebar_highlight_text": "#f2ecfb",
+      "ntp_background": "#18131f",
+      "ntp_text": "#f2ecfb"
+    },
+    "properties": {
+      "color_scheme": "dark"
+    }
+  },
+  "dark_theme": {
+    "colors": {
+      "frame": "#15101c",
+      "frame_inactive": "#1e1827",
+      "tab_background_text": "#f2ecfb",
+      "tab_line": "transparent",
+      "tab_selected": "#261e32",
+      "tab_text": "#f2ecfb",
+      "tab_loading": "#6e46d8",
+      "tab_background_separator": "#443658",
+      "toolbar": "#211a2b",
+      "toolbar_text": "#f2ecfb",
+      "toolbar_bottom_separator": "#443658",
+      "toolbar_top_separator": "#443658",
+      "toolbar_vertical_separator": "#443658",
+      "toolbar_field": "#261e32",
+      "toolbar_field_focus": "#1e1827",
+      "toolbar_field_text": "#f2ecfb",
+      "toolbar_field_text_focus": "#f2ecfb",
+      "toolbar_field_border": "#443658",
+      "toolbar_field_border_focus": "#6e46d8",
+      "toolbar_field_separator": "#30273e",
+      "toolbar_field_highlight": "rgba(110, 70, 216, 0.35)",
+      "toolbar_field_highlight_text": "#f2ecfb",
+      "popup": "#1e1827",
+      "popup_text": "#f2ecfb",
+      "popup_border": "#443658",
+      "popup_highlight": "rgba(110, 70, 216, 0.3)",
+      "popup_highlight_text": "#f2ecfb",
+      "icons": "#b7a8ca",
+      "icons_attention": "#6e46d8",
+      "button_background_hover": "#322845",
+      "button_background_active": "#3d3153",
+      "sidebar": "#1e1827",
+      "sidebar_text": "#f2ecfb",
+      "sidebar_border": "#443658",
+      "sidebar_highlight": "#3d3153",
+      "sidebar_highlight_text": "#f2ecfb",
+      "ntp_background": "#18131f",
+      "ntp_text": "#f2ecfb"
+    },
+    "properties": {
+      "color_scheme": "dark"
+    }
+  }
+}"""
+
+PRIVATE_CHROME_CSS = """
+@media not (forced-colors) {
+  :root[privatebrowsingmode="temporary"] {
+    color-scheme: dark !important;
+    --fg-accent: #6e46d8;
+    --fg-accent-text: #ffffff;
+    --fg-bg: #18131f;
+    --fg-bg-2: #1e1827;
+    --fg-bg-3: #261e32;
+    --fg-bg-4: #30263f;
+    --fg-tabbar: #15101c;
+    --fg-navbar: #211a2b;
+    --fg-hover: #322845;
+    --fg-active: #3d3153;
+    --fg-border: #443658;
+    --fg-divider: #30273e;
+    --fg-separator: #30273e;
+    --fg-text: #f2ecfb;
+    --fg-text-dim: #b7a8ca;
+    --fg-audio: #b7a8ca;
+    --fg-tab-bg: #1e1827;
+    --fg-tab-bg-hover: #322845;
+    --fg-tab-bg-opposite: #261e32;
+    --fg-tab-bg-opposite-hover: #3d3153;
+    --fg-tab-border: #443658;
+    --tab-background-color-selected: #261e32;
+    --tab-background-color-hover: #322845;
+    --fg-split-base: #1e1827;
+    --fg-split-track: #15101c;
+    --fg-split-border: #443658;
+    --text-color: #f2ecfb;
+    --text-color-deemphasized: #b7a8ca;
+    --text-color-disabled: #7f7392;
+    --text-color-accent-primary-selected: #ffffff;
+    --color-accent-primary: #6e46d8;
+    --color-accent-primary-hover: color-mix(in srgb, black 12%, #6e46d8);
+    --color-accent-primary-active: color-mix(in srgb, black 25%, #6e46d8);
+    --color-accent-primary-selected: color-mix(in srgb, black 25%, #6e46d8);
+    --color-accent-attention: #6e46d8;
+    --button-text-color-primary: #ffffff;
+    --link-color: color-mix(in srgb, #6e46d8 55%, #f2ecfb);
+    --link-color-hover: color-mix(in srgb, #6e46d8 40%, #f2ecfb);
+    --link-color-active: color-mix(in srgb, #6e46d8 70%, #f2ecfb);
+    --button-text-color: #f2ecfb;
+    --input-text-background-color: #261e32;
+    --input-text-color: #f2ecfb;
+    --input-text-border: 1px solid #443658;
+    --input-text-background-color-disabled: #1e1827;
+    --input-text-color-disabled: #7f7392;
+    --toolbar-field-text-color: #f2ecfb;
+    --toolbar-field-text-color-focus: #f2ecfb;
+    --toolbar-text-color: #f2ecfb;
+    --toolbox-text-color: #f2ecfb;
+    --toolbox-text-color-inactive: #8d7fa1;
+    --toolbarbutton-icon-fill: #f2ecfb;
+    --toolbarbutton-icon-fill-attention: #6e46d8;
+    --toolbarbutton-icon-fill-attention-text: #ffffff;
+    --panel-background-color: #1e1827;
+    --panel-border-color: #443658;
+    --panel-text-color: #f2ecfb;
+    --background-color-canvas: #18131f;
+    --background-color-information: #261e32;
+    --background-color-dimmed: #30263f;
+    --background-color-dimmed-further: #3d3153;
+    --background-color-list-item-hover: #322845;
+    --sidebar-background-color: #1e1827;
+    --sidebar-border-color: #443658;
+    --sidebar-text-color: #f2ecfb;
+    --table-header-text-color: #f2ecfb;
+    --table-row-background-color-alternate: #1e1827;
+    --toolbox-background-color: #15101c;
+    --toolbox-background-color-inactive: #15101c;
+    --toolbar-background-color: #211a2b;
+    --toolbar-field-background-color-focus: #261e32;
+    --button-background-color: #261e32;
+    --button-background-color-hover: #322845;
+    --button-background-color-active: #3d3153;
+    --button-background-color-ghost-hover: #322845;
+    --button-background-color-ghost-active: #3d3153;
+    --button-background-color-selected: #3d3153;
+    --button-background-color-primary: #6e46d8;
+    --toolbarbutton-background-color-hover: #322845;
+    --toolbarbutton-background-color-active: #3d3153;
+    --button-background-color-toolbar-hover: #322845;
+    --button-background-color-toolbar-active: #3d3153;
+    --urlbarview-background-color-hover: #322845;
+    --urlbarview-background-color-selected: #3d3153;
+    --urlbarview-text-color-selected: #f2ecfb;
+    --border-color-interactive: #5a4973;
+    --border-color-deemphasized: #30273e;
+    --card-border-color: #443658;
+    --border-color: #443658;
+    --in-content-page-background: #18131f;
+    --in-content-page-color: #f2ecfb;
+    --in-content-box-background: #261e32;
+    --in-content-box-background-odd: #1e1827;
+    --in-content-box-border-color: #443658;
+    --in-content-border-color: #443658;
+    --in-content-text-color: #f2ecfb;
+    --in-content-deemphasized-text: #b7a8ca;
+    --tabpanel-background-color: #18131f !important;
+    accent-color: #6e46d8;
+  }
+
+  :root[privatebrowsingmode="temporary"],
+  :root[privatebrowsingmode="temporary"] #navigator-toolbox,
+  :root[privatebrowsingmode="temporary"] #nav-bar,
+  :root[privatebrowsingmode="temporary"] toolbar,
+  :root[privatebrowsingmode="temporary"] panel,
+  :root[privatebrowsingmode="temporary"] menupopup {
+    color-scheme: dark !important;
+  }
+
+  :root[privatebrowsingmode="temporary"],
+  :root[privatebrowsingmode="temporary"] body {
+    background-color: #15101c !important;
+    background-image: none !important;
+  }
+
+  :root[privatebrowsingmode="temporary"] #browser,
+  :root[privatebrowsingmode="temporary"] #tabbrowser-tabpanels {
+    background-color: #18131f !important;
+    background-image: none !important;
+  }
+}
+"""
+
+PRIVATE_PAGE_CSS = """
+@media not (forced-colors) {
+  html.private {
+    color-scheme: dark !important;
+    --fg-accent: #6e46d8;
+    --fg-accent-text: #ffffff;
+    --background-color-canvas: #18131f;
+    --in-content-page-background: #18131f;
+    --in-content-page-color: #f2ecfb;
+    --in-content-box-background: #1e1827;
+    --in-content-box-border-color: #443658;
+    --in-content-text-color: #f2ecfb;
+    --in-content-deemphasized-text: #b7a8ca;
+    --text-color: #f2ecfb;
+    --text-color-deemphasized: #b7a8ca;
+    --link-color: color-mix(in srgb, #6e46d8 55%, #f2ecfb);
+    --link-color-hover: color-mix(in srgb, #6e46d8 40%, #f2ecfb);
+    --link-color-active: color-mix(in srgb, #6e46d8 70%, #f2ecfb);
+    --in-content-banner-background: #1e1827;
+    --in-content-banner-text-color: #f2ecfb;
+    background: #18131f !important;
+    background-image: none !important;
+    color: #f2ecfb !important;
+  }
+
+  html.private body {
+    background: transparent !important;
+    color: #f2ecfb;
+  }
+
+  html.private body::before {
+    display: none !important;
+    content: none !important;
+    background: none !important;
+  }
+
+  html.private content-search-handoff-ui {
+    --content-search-handoff-ui-background-color: #261e32;
+    --content-search-handoff-ui-color: #f2ecfb;
+    --content-search-handoff-ui-fill: #b7a8ca;
+    --content-search-handoff-ui-caret-color: #f2ecfb;
+    --content-search-handoff-ui-unfocused-border-color: #443658;
+    --content-search-handoff-ui-fakefocus-border-color: #6e46d8;
+    --content-search-handoff-ui-fakefocus-box-shadow-inner: #6e46d8;
+    --content-search-handoff-ui-fakefocus-box-shadow-outer: color-mix(in srgb, #6e46d8 35%, transparent);
+  }
+
+  html.private .logo-and-wordmark {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  html.private .logo-and-wordmark .logo {
+    width: 150px !important;
+    height: 150px !important;
+    background-size: 150px 150px !important;
+    fill: #6e46d8 !important;
+  }
+
+  html.private .logo-and-wordmark .wordmark {
+    display: none !important;
+  }
+
+  html.private .nova-tagline {
+    color: #b7a8ca !important;
+  }
+
+  html.private .info-border {
+    background: #1e1827 !important;
+    border: 1px solid #443658 !important;
+    box-shadow: none !important;
+  }
+
+  html.private .info {
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #f2ecfb !important;
+  }
+
+  html.private .info #info-title {
+    color: #f2ecfb !important;
+  }
+
+  html.private .info :is(p, #info-body) {
+    color: #b7a8ca !important;
+  }
+
+  html.private a,
+  html.private .text-link,
+  html.private #private-browsing-myths:link {
+    color: color-mix(in srgb, #6e46d8 55%, #f2ecfb) !important;
+  }
+
+  html.private a:hover,
+  html.private .text-link:hover,
+  html.private #private-browsing-myths:link:hover {
+    color: color-mix(in srgb, #6e46d8 40%, #f2ecfb) !important;
+  }
+
+  html.private .search-banner,
+  html.private .promo,
+  html.private .promo-visible,
+  html.private .promo.below-search.promo-visible {
+    background: #1e1827 !important;
+    color: #f2ecfb !important;
+  }
+
+  html.private .promo {
+    border-color: #443658 !important;
+  }
+}
+"""
+
+PRIVATE_SIDEBAR_CSS = """
+@media not (forced-colors) {
+  :root[varanis-private] {
+    color-scheme: dark !important;
+    --fg-accent: #6e46d8;
+    --fg-accent-text: #ffffff;
+    --fg-bg: #18131f;
+    --fg-bg-2: #1e1827;
+    --fg-bg-3: #261e32;
+    --fg-bg-4: #30263f;
+    --fg-tabbar: #15101c;
+    --fg-navbar: #211a2b;
+    --fg-hover: #322845;
+    --fg-active: #3d3153;
+    --fg-border: #443658;
+    --fg-divider: #30273e;
+    --fg-separator: #30273e;
+    --fg-text: #f2ecfb;
+    --fg-text-dim: #b7a8ca;
+    --card-background-color: #261e32;
+    --card-border-color: #443658;
+    --sidebar-box-background: #261e32;
+    --sidebar-box-border-color: #443658;
+    --sidebar-background-color: #18131f;
+    --sidebar-border-color: #443658;
+    --sidebar-text-color: #f2ecfb;
+    --text-color: #f2ecfb;
+    --text-color-deemphasized: #b7a8ca;
+    --text-color-disabled: #7f7392;
+    --color-accent-primary: #6e46d8;
+    --color-accent-primary-hover: color-mix(in srgb, black 12%, #6e46d8);
+    --color-accent-primary-active: color-mix(in srgb, black 25%, #6e46d8);
+    --color-accent-primary-selected: color-mix(in srgb, black 25%, #6e46d8);
+    --color-accent-attention: #6e46d8;
+    --button-background-color: #261e32;
+    --button-background-color-hover: #322845;
+    --button-background-color-active: #3d3153;
+    --button-background-color-primary: #6e46d8;
+    --button-text-color-primary: #ffffff;
+    --button-text-color: #f2ecfb;
+    --input-text-background-color: #261e32;
+    --input-text-color: #f2ecfb;
+    --input-text-border: 1px solid #443658;
+    --background-color-canvas: #18131f;
+    --background-color-box-info: #261e32;
+    --in-content-page-background: #18131f;
+    --in-content-page-color: #f2ecfb;
+    --in-content-box-background: #261e32;
+    --in-content-box-border-color: #443658;
+    --in-content-text-color: #f2ecfb;
+    --in-content-deemphasized-text: #b7a8ca;
+    --panel-background-color: #1e1827;
+    --panel-border-color: #443658;
+    --panel-text-color: #f2ecfb;
+    --link-color: color-mix(in srgb, #6e46d8 55%, #f2ecfb);
+    --link-color-hover: color-mix(in srgb, #6e46d8 40%, #f2ecfb);
+    --link-color-active: color-mix(in srgb, #6e46d8 70%, #f2ecfb);
+    --focus-outline-color: #6e46d8;
+  }
+
+  :root[varanis-private],
+  :root[varanis-private] body {
+    background-color: #18131f !important;
+    background-image: none !important;
+    color: #f2ecfb !important;
+  }
+
+  :root[varanis-private] :is(moz-card, .nested-card, .card, .sidebar-panel, .search-container) {
+    border-color: #443658 !important;
+  }
+
+  :root[varanis-private] moz-input-search,
+  :root[varanis-private] input[type="search"] {
+    --input-text-background-color: #261e32;
+    --input-text-color: #f2ecfb;
+    --input-text-border: 1px solid #443658;
   }
 }
 """
 
 PRIVATE_LOGO_CSS = """
-/* Private browsing logo follows the accent color. */
+/* Private browsing logo is the full-color badge. */
 .logo {
   background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   -moz-context-properties: fill;
-  fill: AccentColor;
+  fill: var(--fg-accent);
 }
 """
 
-PROFILE_SELECTOR_LOGO_CSS = """
-@media (prefers-color-scheme: dark) {
-  .logo {
-    filter: invert(1);
-  }
-}
-"""
+PROFILE_SELECTOR_LOGO_CSS = ""
 
 PAGE_NAV_LOGO_CSS = """
 /* Settings, policies and other page navigation use the in-app logo. */
 .logo {
   background-image: url("chrome://branding/content/about-logo-accent.svg") !important;
   -moz-context-properties: fill;
-  fill: AccentColor;
+  fill: var(--fg-accent);
 }
 
 @media (prefers-color-scheme: dark) {
   .logo {
-    fill: AccentColor;
+    fill: var(--fg-accent);
   }
 }
 
 :host-context([lwtheme-brighttext]) .logo {
-  fill: AccentColor;
+  fill: var(--fg-accent);
 }
 """
 
@@ -13310,6 +14226,34 @@ window.addEventListener("load", () => {
   popup?.addEventListener("popupshown", update);
   update();
 });
+
+// Sidebar pages are separate documents. Mark their root in private windows so
+// they use the private palette.
+window.addEventListener("load", () => {
+  const sidebar = document.getElementById("sidebar");
+  if (!sidebar) {
+    return;
+  }
+  const markPrivateSidebar = () => {
+    let doc = null;
+    try {
+      doc = sidebar.contentDocument;
+    } catch (e) {
+      return;
+    }
+    const root = doc?.documentElement;
+    if (!root) {
+      return;
+    }
+    if (document.documentElement.hasAttribute("privatebrowsingmode")) {
+      root.setAttribute("varanis-private", "");
+    } else {
+      root.removeAttribute("varanis-private");
+    }
+  };
+  sidebar.addEventListener("load", markPrivateSidebar, true);
+  markPrivateSidebar();
+});
 """
 
 VARANIS_TABDRAG_JS = r"""
@@ -13524,7 +14468,12 @@ VARANIS_TABDRAG_JS = r"""
       this.dragImage = null;
       this.nativeDragImage = null;
       this.shield = null;
+      this.morph = null;
       this.hint = null;
+      this.hostRect = null;
+      this.dropZone = "center";
+      this.splitPartner = null;
+      this.shieldRectCache = null;
       this.pointerX = 0;
       this.pointerY = 0;
       this.dragRect = null;
@@ -13601,6 +14550,24 @@ VARANIS_TABDRAG_JS = r"""
       this.movingElements = moving;
       this.movingCount = moving.length;
       this.primaryTab = primaryTabFor(element);
+      this.splitPartner = null;
+      if (moving.length === 1 && isTab(moving[0])) {
+        const gb = this.win.gBrowser;
+        const selected = gb.selectedTab;
+        if (selected && selected !== moving[0] && !selected.closing) {
+          this.splitPartner = selected;
+        } else {
+          const tabs = gb.tabs;
+          const at = tabs.indexOf(moving[0]);
+          this.splitPartner =
+            tabs.slice(at + 1).find(tab => !tab.closing) ||
+            tabs
+              .slice(0, at)
+              .reverse()
+              .find(tab => !tab.closing) ||
+            null;
+        }
+      }
       this.movingGroup = groupForElements(moving);
       this.movingPinned =
         moving.length > 0 &&
@@ -13707,6 +14674,15 @@ VARANIS_TABDRAG_JS = r"""
         : [];
       this.movingCount = this.movingElements.length;
       this.primaryTab = element ? primaryTabFor(element) : null;
+      this.splitPartner = null;
+      if (
+        this.movingElements.length === 1 &&
+        isTab(this.movingElements[0]) &&
+        this.win.gBrowser.selectedTab &&
+        !this.win.gBrowser.selectedTab.closing
+      ) {
+        this.splitPartner = this.win.gBrowser.selectedTab;
+      }
       this.movingGroup = element
         ? groupForElements(this.movingElements)
         : null;
@@ -13971,6 +14947,10 @@ VARANIS_TABDRAG_JS = r"""
         };
       });
       this.items = items;
+      const host = this.vertical
+        ? this.doc.getElementById("vertical-tabs-container")
+        : this.doc.getElementById("TabsToolbar");
+      this.hostRect = (host || this.tabContainerElement()).getBoundingClientRect();
       const primaryRect = this.tab ? this.tab.getBoundingClientRect() : null;
       const first = this.movingElements[0] || this.tab;
 
@@ -14075,7 +15055,7 @@ VARANIS_TABDRAG_JS = r"""
       surface.style.backgroundColor = bgStyle.backgroundColor;
       surface.style.borderColor =
         visual?.selected || this.tab.selected
-          ? "var(--tab-border-color-accent, AccentColor)"
+          ? "var(--tab-border-color-accent, var(--fg-accent))"
           : bgStyle.borderColor;
       surface.style.color = colorStyle.color;
 
@@ -14162,7 +15142,7 @@ VARANIS_TABDRAG_JS = r"""
       }
     }
 
-    positionDragImage() {
+    positionDragImage(overStrip = null) {
       if (!this.dragImage) {
         return;
       }
@@ -14174,25 +15154,22 @@ VARANIS_TABDRAG_JS = r"""
         this.dragImageHeight ||
         this.dragImageRect?.height ||
         this.dragImage.offsetHeight;
+      const snap =
+        this.mode === "move" &&
+        (overStrip ?? this.inStrip(this.pointerX, this.pointerY));
       let left;
       let top;
-      if (this.mode === "target") {
-        left = this.pointerX - width / 2;
-        top = this.pointerY - height / 2;
-        left = Math.max(0, Math.min(this.win.innerWidth - width, left));
-        top = Math.max(0, Math.min(this.win.innerHeight - height, top));
-      } else {
-        if (!this.inStrip(this.pointerX, this.pointerY)) {
-          this.dragImage.style.visibility = "hidden";
+      if (snap) {
+        const hostRect =
+          this.hostRect ||
+          (this.vertical
+            ? this.doc
+                .getElementById("vertical-tabs-container")
+                ?.getBoundingClientRect()
+            : this.doc.getElementById("TabsToolbar")?.getBoundingClientRect());
+        if (!hostRect) {
           return;
         }
-        const host = this.vertical
-          ? this.doc.getElementById("vertical-tabs-container")
-          : this.doc.getElementById("TabsToolbar");
-        if (!host) {
-          return;
-        }
-        const hostRect = host.getBoundingClientRect();
         if (this.vertical) {
           left = hostRect.left + Math.max(0, (hostRect.width - width) / 2);
           top = this.pointerY - height / 2;
@@ -14202,6 +15179,11 @@ VARANIS_TABDRAG_JS = r"""
           left = Math.max(hostRect.left, Math.min(hostRect.right - width, left));
           top = hostRect.top + Math.max(0, (hostRect.height - height) / 2);
         }
+      } else {
+        left = this.pointerX - width / 2;
+        top = this.pointerY - height / 2;
+        left = Math.max(0, Math.min(this.win.innerWidth - width, left));
+        top = Math.max(0, Math.min(this.win.innerHeight - height, top));
       }
       this.dragImage.style.left = `${left}px`;
       this.dragImage.style.top = `${top}px`;
@@ -14236,6 +15218,7 @@ VARANIS_TABDRAG_JS = r"""
       if (!rect) {
         return;
       }
+      this.shieldRectCache = rect;
       const shield = this.doc.createElementNS(XHTML, "div");
       shield.id = "varanis-tab-drag-shield";
       shield.setAttribute("aria-hidden", "true");
@@ -14243,18 +15226,23 @@ VARANIS_TABDRAG_JS = r"""
       shield.style.top = `${rect.top}px`;
       shield.style.width = `${rect.width}px`;
       shield.style.height = `${rect.height}px`;
+      shield.setAttribute("fg-zone", "center");
+      const morph = this.doc.createElementNS(XHTML, "div");
+      morph.className = "varanis-tab-drag-morph";
       const hint = this.doc.createElementNS(XHTML, "div");
       hint.className = "varanis-tab-drag-hint";
       hint.hidden = true;
-      hint.textContent =
-        this.mode === "target" ? "Drop to this window" : "Drop for new window";
-      shield.appendChild(hint);
+      hint.textContent = this.zoneHintText("center");
+      morph.appendChild(hint);
+      shield.appendChild(morph);
       shield.addEventListener("dragover", this.onShieldDragOver, true);
       shield.addEventListener("dragleave", this.onShieldDragLeave, true);
       shield.addEventListener("drop", this.onShieldDrop, true);
       this.root.appendChild(shield);
       this.shield = shield;
+      this.morph = morph;
       this.hint = hint;
+      this.positionZone("center");
     }
 
     shieldRect() {
@@ -14300,10 +15288,134 @@ VARANIS_TABDRAG_JS = r"""
       if (!rect) {
         return;
       }
+      this.shieldRectCache = rect;
       this.shield.style.left = `${rect.left}px`;
       this.shield.style.top = `${rect.top}px`;
       this.shield.style.width = `${rect.width}px`;
       this.shield.style.height = `${rect.height}px`;
+      this.positionZone(this.dropZone);
+    }
+
+    splitCandidates(dragged) {
+      const gb = this.win.gBrowser;
+      return gb.visibleTabs.filter(tab => {
+        if (!tab || tab.closing || tab === dragged) {
+          return false;
+        }
+        if (tab.pinned || tab.splitview) {
+          return false;
+        }
+        return tab.linkedBrowser?.currentURI?.spec !== "about:opentabs";
+      });
+    }
+
+    canSplitDrop() {
+      if (!this.active || this.groupActive) {
+        return false;
+      }
+      if (
+        this.movingElements.length !== 1 ||
+        !isTab(this.movingElements[0])
+      ) {
+        return false;
+      }
+      const dragged = this.movingElements[0];
+      if (dragged.pinned) {
+        return false;
+      }
+      return this.splitCandidates(dragged).length > 0;
+    }
+
+    zoneBox(zone, rect) {
+      const gap = 12;
+      const width = Math.max(0, rect.width - gap * 2);
+      const height = Math.max(0, rect.height - gap * 2);
+      if (zone === "left") {
+        return {
+          left: rect.left + gap,
+          top: rect.top + gap,
+          width: Math.max(0, rect.width * 0.38 - gap),
+          height: rect.height - gap * 2,
+        };
+      }
+      if (zone === "right") {
+        return {
+          left: rect.left + rect.width * 0.62 + gap * 0.5,
+          top: rect.top + gap,
+          width: Math.max(0, rect.width * 0.38 - gap * 1.5),
+          height: rect.height - gap * 2,
+        };
+      }
+      const cardWidth = Math.min(720, Math.max(280, rect.width * 0.62));
+      const cardHeight = Math.min(480, Math.max(170, rect.height * 0.5));
+      return {
+        left: rect.left + (rect.width - cardWidth) / 2,
+        top: rect.top + (rect.height - cardHeight) / 2,
+        width: cardWidth,
+        height: cardHeight,
+      };
+    }
+
+    positionZone(zone) {
+      if (!this.morph) {
+        return;
+      }
+      const rect = this.shieldRectCache || this.shieldRect();
+      if (!rect) {
+        return;
+      }
+      const box = this.zoneBox(zone || "center", rect);
+      this.morph.style.left = `${box.left - rect.left}px`;
+      this.morph.style.top = `${box.top - rect.top}px`;
+      this.morph.style.width = `${box.width}px`;
+      this.morph.style.height = `${box.height}px`;
+    }
+
+    zoneAtPointer() {
+      const rect = this.shieldRectCache || this.shieldRect();
+      if (!rect || rect.width <= 0) {
+        return "center";
+      }
+      if (!this.canSplitDrop()) {
+        return "center";
+      }
+      const center = this.zoneBox("center", rect);
+      if (
+        this.pointerX >= center.left &&
+        this.pointerX <= center.left + center.width &&
+        this.pointerY >= center.top &&
+        this.pointerY <= center.top + center.height
+      ) {
+        return "center";
+      }
+      return this.pointerX < rect.left + rect.width / 2 ? "left" : "right";
+    }
+
+    zoneHintText(zone) {
+      if (zone === "left") {
+        return "Drop to split left";
+      }
+      if (zone === "right") {
+        return "Drop to split right";
+      }
+      return this.mode === "target"
+        ? "Drop to this window"
+        : "Drop for new window";
+    }
+
+    updateDropZone() {
+      const zone = this.zoneAtPointer();
+      if (zone === this.dropZone) {
+        return;
+      }
+      this.dropZone = zone;
+      if (this.shield) {
+        this.shield.setAttribute("fg-zone", zone);
+      }
+      if (this.hint) {
+        this.hint.textContent = this.zoneHintText(zone);
+      }
+      this.positionZone(zone);
     }
 
     setDragAttributes() {
@@ -14340,11 +15452,15 @@ VARANIS_TABDRAG_JS = r"""
     }
 
     inStrip(x, y) {
-      const container = this.tabContainerElement();
-      const host = this.vertical
-        ? this.doc.getElementById("vertical-tabs-container")
-        : this.doc.getElementById("TabsToolbar");
-      const rect = (host || container).getBoundingClientRect();
+      let rect = this.hostRect;
+      if (!rect) {
+        const container = this.tabContainerElement();
+        const host = this.vertical
+          ? this.doc.getElementById("vertical-tabs-container")
+          : this.doc.getElementById("TabsToolbar");
+        rect = (host || container).getBoundingClientRect();
+        this.hostRect = rect;
+      }
       return (
         x >= rect.left &&
         x <= rect.right &&
@@ -14438,11 +15554,7 @@ VARANIS_TABDRAG_JS = r"""
         this.updateVisuals(true);
         return;
       }
-      if (this.mode === "target") {
-        this.showHint();
-        this.updateVisuals(false);
-        return;
-      }
+      this.updateDropZone();
       this.showHint();
       this.updateVisuals(false);
     }
@@ -14513,7 +15625,12 @@ VARANIS_TABDRAG_JS = r"""
         this.commitMove();
         return;
       }
-      this.prepareDetach();
+      this.updateDropZone();
+      if (this.dropZone !== "center") {
+        this.commitSplitDrop();
+      } else {
+        this.prepareDetach();
+      }
     }
 
     onShieldDragOver(event) {
@@ -14524,6 +15641,7 @@ VARANIS_TABDRAG_JS = r"""
       event.stopPropagation();
       event.dataTransfer.dropEffect = "move";
       this.setPointer(event);
+      this.updateDropZone();
       this.showHint();
       this.updateVisuals(false);
     }
@@ -14547,7 +15665,12 @@ VARANIS_TABDRAG_JS = r"""
         this.commitTargetDrop();
         return;
       }
-      this.prepareDetach();
+      this.updateDropZone();
+      if (this.dropZone !== "center") {
+        this.commitSplitDrop();
+      } else {
+        this.prepareDetach();
+      }
     }
 
     onDragEnd() {
@@ -14600,6 +15723,14 @@ VARANIS_TABDRAG_JS = r"""
       }
       if (this.shield?.hasAttribute("fg-active")) {
         this.shield.removeAttribute("fg-active");
+      }
+      if (this.dropZone !== "center") {
+        this.dropZone = "center";
+        this.shield?.setAttribute("fg-zone", "center");
+        if (this.hint) {
+          this.hint.textContent = this.zoneHintText("center");
+        }
+        this.positionZone("center");
       }
     }
 
@@ -14723,7 +15854,7 @@ VARANIS_TABDRAG_JS = r"""
       if (!this.active || this.canceling) {
         return;
       }
-      this.positionDragImage();
+      this.positionDragImage(overStrip);
       if (!overStrip) {
         this.clearGroupDwell();
         this.clearGroupCandidate();
@@ -15585,9 +16716,58 @@ VARANIS_TABDRAG_JS = r"""
       this.cleanup();
     }
 
+    openSplitPicker(dragged, side) {
+      if (!dragged || !dragged.isConnected || dragged.closing) {
+        return;
+      }
+      const gb = this.win.gBrowser;
+      const picker = gb.addTrustedTab("about:opentabs");
+      if (!picker) {
+        return;
+      }
+      picker.setAttribute("varanis-split-picker", "");
+      const pair = side === "left" ? [dragged, picker] : [picker, dragged];
+      try {
+        const view = gb.addTabSplitView(pair, {
+          insertBefore: dragged,
+          trigger: "menu_add",
+        });
+        if (!view) {
+          gb.removeTab(picker);
+          return;
+        }
+        gb.selectedTab = picker;
+      } catch (e) {
+        console.error("Varanis tab drag split:", e);
+        try {
+          gb.removeTab(picker);
+        } catch (err) {}
+      }
+    }
+
+    commitSplitDrop() {
+      if (!this.active || this.mode !== "move" || !this.canSplitDrop()) {
+        this.prepareDetach();
+        return;
+      }
+      const dragged = this.movingElements[0];
+      const side = this.dropZone;
+      const snapshot = this.captureSettle();
+      dragged.style.visibility = "";
+      dragged.removeAttribute("fg-tab-dragging");
+      resetGroupDragState(dragged);
+      this.finishHandled(snapshot);
+      this.openSplitPicker(dragged, side);
+    }
+
     commitTargetDrop() {
       if (!this.active || this.mode !== "target") {
         return;
+      }
+      if (this.inStrip(this.pointerX, this.pointerY)) {
+        this.dropZone = "center";
+      } else {
+        this.updateDropZone();
       }
       const primary = this.tab;
       const moving = this.movingElements.slice();
@@ -15599,6 +16779,8 @@ VARANIS_TABDRAG_JS = r"""
       const gb = this.win.gBrowser;
       const others = this.others();
       let target = null;
+      let splitTab = null;
+      let splitSide = "center";
       if (this.insertIndex < others.length) {
         target = others[this.insertIndex].element;
       }
@@ -15664,12 +16846,25 @@ VARANIS_TABDRAG_JS = r"""
             );
           }
         }
+        if (
+          !this.groupActive &&
+          this.dropZone !== "center" &&
+          adopted.length === 1 &&
+          isTab(adopted[0]) &&
+          this.splitCandidates(adopted[0]).length > 0
+        ) {
+          splitTab = adopted[0];
+          splitSide = this.dropZone;
+        }
       }
       if (primary._dragData) {
         primary._dragData.varanisHandled = true;
       }
       this.win.focus();
       this.finishHandled();
+      if (splitTab) {
+        this.openSplitPicker(splitTab, splitSide);
+      }
     }
 
     cleanup() {
@@ -15746,8 +16941,13 @@ VARANIS_TABDRAG_JS = r"""
       if (this.shield) {
         this.shield.remove();
         this.shield = null;
+        this.morph = null;
         this.hint = null;
       }
+      this.shieldRectCache = null;
+      this.hostRect = null;
+      this.dropZone = "center";
+      this.splitPartner = null;
       if (this.dragImage) {
         this.dragImage.remove();
         this.dragImage = null;
@@ -15792,12 +16992,82 @@ VARANIS_TABDRAG_JS = r"""
     }
   }
 
+  function isSplitPickerTab(tab) {
+    if (!tab) {
+      return false;
+    }
+    if (tab.hasAttribute("varanis-split-picker")) {
+      return true;
+    }
+    return tab.linkedBrowser?.currentURI?.spec === "about:opentabs";
+  }
+
+  // A split view that still shows the native tab picker has only one real
+  // tab. Closing either side must end the split at once, with no empty slot.
+  function cleanupSplitPicker(wrapper) {
+    if (!wrapper || !wrapper.isConnected) {
+      return;
+    }
+    const tabs = Array.from(wrapper.children).filter(child =>
+      child.matches?.("tab")
+    );
+    if (!tabs.length) {
+      wrapper.remove();
+      return;
+    }
+    const picker = tabs.find(isSplitPickerTab);
+    if (!picker || tabs.length > 1) {
+      return;
+    }
+    const remaining = tabs[0];
+    const gb = wrapper.documentGlobal?.gBrowser || window.gBrowser;
+    if (remaining === picker) {
+      try {
+        gb.removeTab(remaining);
+      } catch (e) {
+        remaining.remove();
+      }
+    } else {
+      try {
+        wrapper.unsplitTabs("tab_close");
+      } catch (e) {}
+      if (remaining.isConnected && remaining.parentNode === wrapper) {
+        try {
+          wrapper.parentNode.insertBefore(remaining, wrapper.nextSibling);
+        } catch (e) {}
+      }
+    }
+    if (wrapper.isConnected && !wrapper.querySelector("tab")) {
+      wrapper.remove();
+    }
+  }
+
+  function watchSplitPickers() {
+    const gb = window.gBrowser;
+    const container = gb?.tabContainer;
+    if (!container) {
+      return;
+    }
+    container.addEventListener("SplitViewCreated", event => {
+      const wrapper = event.target;
+      if (!wrapper?.matches?.("tab-split-view-wrapper")) {
+        return;
+      }
+      const observer = new window.MutationObserver(() => {
+        cleanupSplitPicker(wrapper);
+      });
+      observer.observe(wrapper, { childList: true });
+      wrapper.varanisPickerObserver = observer;
+    });
+  }
+
   window.addEventListener(
     "load",
     () => {
       if (!window.VaranisTabDrag) {
         window.VaranisTabDrag = new VaranisTabDragController(window);
       }
+      watchSplitPickers();
     },
     { once: true }
   );
@@ -16005,7 +17275,7 @@ COMPACT_APP_CSS = """
 }
 
 :root[taskbartab][varanis-compact-app] #trust-icon-container:focus-visible {
-  outline: 2px solid AccentColor;
+  outline: 2px solid var(--fg-accent);
   outline-offset: -2px;
 }
 
@@ -16178,6 +17448,9 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/content/browser/aboutDialog.css", ABOUT_DIALOG_LOGO_CSS),
                    ("chrome/browser/content/browser/profiles/profile-selector.css", PROFILE_SELECTOR_LOGO_CSS),
                    ("chrome/browser/skin/classic/browser/privatebrowsing/aboutPrivateBrowsing.css", PRIVATE_LOGO_CSS),
+                   ("chrome/browser/skin/classic/browser/privatebrowsing/aboutPrivateBrowsing.css", PRIVATE_PAGE_CSS),
+                   ("chrome/browser/skin/classic/browser/browser-shared.css", PRIVATE_CHROME_CSS),
+                   ("chrome/browser/content/browser/sidebar/sidebar.css", PRIVATE_SIDEBAR_CSS),
                    ("localization/en-US/browser/browserContext.ftl", "\nvaranis-context-copy-page-link =\n  .label = Copy Page Link\n  .accesskey = L\nvaranis-context-open-preview =\n  .label = Open in preview\n  .accesskey = P\n"),
                    ("localization/en-US/browser/appmenu.ftl", "\nappmenuitem-install-app =\n    .label = Install this site as an app\n"),
                    ("localization/en-US/browser/browser.ftl", "\nvaranis-bookmarks-folder =\n    .label = Bookmarks\nvaranis-shortcuts-folder =\n    .label = Shortcuts\nvaranis-link-preview-open =\n    .tooltiptext = Open in a new tab\n    .aria-label = Open in a new tab\nvaranis-link-preview-close =\n    .tooltiptext = Close\n    .aria-label = Close\n"),
@@ -16207,6 +17480,7 @@ patch_jar(BUILD / "browser/omni.ja", BROWSER_EDITS, REMOVE_DIRS_BROWSER, ART_SVG
                    ("chrome/browser/content/browser/sidebar/browser-sidebar.js", SB_BOOKMARKS_JS)],
           overwrites=[("chrome/browser/content/browser/default-bookmarks.html", DEFAULT_BOOKMARKS),
                       ("chrome/browser/content/browser/preferences/config/varanis-shortcuts.mjs", VARANIS_SHORTCUTS_MJS),
+                      ("chrome/browser/content/builtin-themes/privatewindow/manifest.json", PRIVATE_WINDOW_MANIFEST),
 ])
 
 patch_jar(

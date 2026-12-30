@@ -68,8 +68,7 @@ run only those tests. The script prints the slowest tests at the end.
 | need | used by |
 |---|---|
 | `python3` | the two patch scripts |
-| Python `Pillow` | icon composition, both patch scripts |
-| `rsvg-convert` | renders the logo SVG into PNG sizes |
+| Python `Pillow` | icon generation and patch scripts |
 | `curl`, `sha256sum` | `fetch-esr.sh`, AppImage tool download |
 | `tar` with xz | unpack, tarball and rpm source |
 | `unzip` | reading the omni jars |
@@ -85,32 +84,32 @@ run only those tests. The script prints the slowest tests at the end.
 python3 -m pip install --user Pillow
 ```
 
-`rsvg-convert` comes from `librsvg2-bin` on Debian, `librsvg` on Arch and
-`librsvg2-tools` on Fedora.
 
 `update-desktop-database` and `gtk-update-icon-cache` are optional, used by
 the deb and rpm scripts and by `install.sh`, and skipped when missing.
 
 ## Logo
 
-Three SVG sources cover the build:
+One high-resolution PNG source covers the build:
 
-- `varanis-logo.svg`: full badge source artwork.
-- `varanis-logo-inverted-nobg.svg`: black artwork for the adaptive favicon and about logo. The app tints the accent variants with `AccentColor`.
-- `varanis-logo-nobg.svg`: white artwork for the private page PNG fallback and for desktop icons.
+- `varanis-logo-circle.png`: 1024 px circle badge for window, desktop, package, about, favicon and `document.ico` renders. Sizes are resized directly from this source. One render serves every theme because the badge carries its own background.
 
-`scripts/gen-icons.py` renders the PNG sizes into `build/icons/` with
-`rsvg-convert`. Desktop and window icons are the white artwork with a dark
-outline, so they read on light and dark panels. The scalable desktop icon is
-generated the same way into `build/icons/varanis.svg`. `patch-omni-branding.py`
-writes the window icons, about logos, dark about logos, the adaptive favicon
-and `document.ico` into `omni.ja`. Package hooks refresh desktop and icon
+`scripts/gen-icons.py` resizes the PNG source into `build/icons/` with
+Pillow using Lanczos resampling. It also writes `varanis.svg` as a scalable
+desktop icon wrapper with the PNG embedded. `patch-omni-branding.py` writes
+the window icons, about logos (including the private variants, same artwork),
+the favicon and `document.ico` into `omni.ja`. Package hooks refresh desktop and icon
 caches on install and upgrade, including menu caches when a supported tool
 is present. The launcher sets the PulseAudio and PipeWire stream name and
 icon to Varanis for desktop volume controls.
-It also sets `MOZ_DESKTOP_FILE_NAME=varanis` so the Wayland app id matches
-`varanis.desktop`. Titlebar buttons, borders and shadows stay with the
-system theme. Stock Firefox draws them from GTK symbolic icons and CSD
+It sets `MOZ_DESKTOP_FILE_NAME=varanis` for notification identity. It
+launches with lowercase `--class` and `--name` values, so the Wayland app
+id matches `varanis.desktop`. `patch-appdata.py` rebrands the compiled
+vendor and remoting name in `firefox-bin`, and `patch-mpris.py` renames
+the media player D-Bus service in `libxul.so`, so the media player
+identity sent to the desktop also reads Varanis. The Fluent vendor term stays
+Mozilla, because vendor strings name the service operator. Titlebar buttons, borders and
+shadows stay with the system theme. Stock Firefox draws them from GTK symbolic icons and CSD
 placement media queries. Varanis adds no titlebar color overrides.
 
 ## Running the browser
@@ -228,6 +227,10 @@ appended to the file that wins the cascade for the thing being styled.
 | `TAB_CSS` | `tab.tokens.css` |
 | `TAB_GROUP_CSS` | `tabs.css` |
 | `CONTENT_AREA_CSS` | `content-area.css` |
+| `PRIVATE_CHROME_CSS` | `browser-shared.css` |
+| `PRIVATE_PAGE_CSS` | `aboutPrivateBrowsing.css` |
+| `PRIVATE_SIDEBAR_CSS` | `sidebar/sidebar.css` |
+| `PRIVATE_LOGO_CSS` | `aboutPrivateBrowsing.css` |
 | `SB_CHROME_CSS` | `sidebar.css` |
 | `SB_MAIN_CSS` | `sidebar-main.css` |
 | `SB_BOOTSTRAP_JS` | `browser-sidebar.js` |
@@ -250,6 +253,17 @@ appended to the file that wins the cascade for the thing being styled.
 
 The append lists in the two `patch_jar()` calls at the end of
 `patch-omni-theme.py` are the full source. This table groups the main blocks.
+
+Private windows use a fixed dark violet palette generated from `PRIVATE` in
+`patch-omni-theme.py`. `PRIVATE_WINDOW_MANIFEST` writes the private window
+theme. `PRIVATE_CHROME_CSS`, `PRIVATE_PAGE_CSS`, `PRIVATE_SIDEBAR_CSS` and
+`PRIVATE_LOGO_CSS` cover chrome, private pages, sidebar pages and logos.
+
+Context menu dividers use `--fg-separator`. `nsContextMenu.showHideSeparators`
+checks computed styles, so CSS-hidden items collapse separators and menus do
+not show stacked dividers. Split view panes clear the stock outer margins,
+keep the same 1px page border as a normal tab and use the accent border on the
+selected pane.
 
 `NEWTAB_CSS` is the five newtab blocks concatenated once. `SB_BOOTSTRAP_JS`
 runs before `SB_ANIM_JS` in the same file. The bootstrap reads the
@@ -284,7 +298,8 @@ In the collapsed strip its horizontal offset comes from
 `--fg-pinned-columns` is the one column count, read by the CSS and by
 `SB_BOOTSTRAP_JS`. Restored pins are exempt from the empty tab guard until
 `SessionStore.promiseAllWindowsRestored` settles, otherwise pins are lost on
-start.
+start. Reveal pins are owned by the popup that took them, so a repeated
+showing counts once and a stale pin is pruned when its popup is closed.
 
 The strip matches the nav bar surface when vertical tabs are off, and the tab
 bar surface when they are on, so it joins the tabs column. The tabs column
@@ -366,6 +381,9 @@ another window and an external link or text drop both use `startTarget` with
 one target state machine: `ensureTargetSpacer`, `buildGeometry`,
 `applyLayout` and `showPlaceholderAt`. External drags set `external = true`
 only to choose the drop handler and skip the source drag image and page shield.
+Page drops use three zones over the shield. Left and right split a single
+dragged tab with the selected tab. Center keeps the detach or adopt
+behavior.
 
 The spacer is an invisible flex child at the end of the arrow scrollbox. It
 reserves the destination slot, so the existing tabs shrink. Its size is set in
