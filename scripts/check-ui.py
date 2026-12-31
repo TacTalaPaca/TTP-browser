@@ -108,16 +108,18 @@ def check_static_css():
         and ".tabbrowser-tab .tab-icon-image" not in tabs,
     )
     check(
-        "css tab icon sharp",
-        "image-rendering: crisp-edges" in tab_tokens
-        and "flex: 0 0 var(--fg-tab-icon-size) !important" in tab_tokens,
+        "css tab icon smooth",
+        "image-rendering: auto" in tab_tokens
+        and "object-fit: contain" in tab_tokens
+        and "flex: 0 0 var(--fg-tab-icon-size) !important" in tab_tokens
+        and "image-rendering: crisp-edges" in tab_tokens,
     )
     check(
         "css tab throbber scaled",
         "--fg-tab-throbber-width: 540px" in tab_tokens
         and "width: var(--fg-tab-throbber-width) !important" in tab_tokens
         and "background-size: 100% 100% !important" in tab_tokens
-        and "--fg-tab-throbber-width: 360px" in tabs,
+        and "--fg-tab-throbber-width: 540px" in tabs,
     )
     check(
         "css favicon inverts in dark",
@@ -164,7 +166,28 @@ def check_static_css():
         browser_context_ftl = extra.read(
             "localization/en-US/browser/browserContext.ftl"
         ).decode()
+        tabbrowser_js = extra.read(
+            "chrome/browser/content/browser/tabbrowser/tabbrowser.js"
+        ).decode()
+        favicon_loader = extra.read("modules/FaviconLoader.sys.mjs").decode()
         names = extra.namelist()
+    split_css = tabs
+    check(
+        "css autocollapse icon inset fixed",
+        "calc(var(--fg-tabs-tab-padding) + (var(--tab-min-height) - var(--fg-tab-icon-size)) / 2)" in split_css
+        and ".varanis-tab-drag-group .varanis-tab-drag-label" in split_css
+        and "font-weight: var(--font-weight-semibold, 600)" in split_css,
+    )
+    check(
+        "css collapsed split tab border transparent",
+        ":root[fg-autocollapse-tabs]:not([fg-tabs-revealed]) #tabbrowser-tabs[orient=\"vertical\"] tab-split-view-wrapper .tabbrowser-tab > .tab-stack > .tab-background" in split_css
+        and "border-color: transparent !important;" in split_css,
+    )
+    check(
+        "favicon svg size matches tab icon",
+        "size: Math.ceil(18 * window.devicePixelRatio)" in tabbrowser_js
+        and "const PREFERRED_WIDTH = 18;" in favicon_loader,
+    )
     check(
         "link preview styled",
         "#statuspanel-label" in content_area
@@ -551,6 +574,16 @@ def check_brand():
         "brand rendered icon",
         (ROOT / "build" / "icons" / "icon512.png").exists(),
     )
+    pref_file = ROOT / "build" / "firefox" / "defaults" / "pref" / "varanis.js"
+    if pref_file.exists():
+        pref_text = pref_file.read_text()
+        check(
+            "performance defaults",
+            'pref("media.ffmpeg.vaapi.enabled", true);' in pref_text
+            and 'pref("gfx.canvas.accelerated.cache-size", 512);' in pref_text
+            and 'pref("gfx.content.skia-font-cache-size", 20);' in pref_text
+            and 'pref("image.mem.decode_bytes_at_a_time", 32768);' in pref_text,
+        )
     launcher = ROOT / "assets" / "varanis-launcher.sh"
     if launcher.exists():
         text = launcher.read_text()
@@ -4272,17 +4305,31 @@ def test_split_collapsed_tile():
           const info = t => {
             const r = t.getBoundingClientRect();
             const cs = getComputedStyle(t);
-            const ir = t.querySelector(".tab-icon-image")?.getBoundingClientRect();
-            return { display: cs.display, h: r.height, iconW: ir?.width || 0 };
+            const icon = t.querySelector(".tab-icon-image");
+            const ir = icon?.getBoundingClientRect();
+            return {
+              display: cs.display,
+              w: r.width,
+              h: r.height,
+              iconW: ir?.width || 0,
+              iconCx: ir ? (ir.left + ir.right) / 2 : 0,
+              iconCy: ir ? (ir.top + ir.bottom) / 2 : 0,
+              tabCx: (r.left + r.right) / 2,
+              tabCy: (r.top + r.bottom) / 2,
+            };
           };
           return {
             collapsed: root.hasAttribute("fg-autocollapse-tabs")
               && !root.hasAttribute("fg-tabs-revealed")
               && !root.hasAttribute("fg-tabs-open"),
             hasActive: wrapper.hasAttribute("hasactivetab"),
+            wrapperW: wr.width,
             wrapperH: wr.height,
+            wrapperCx: (wr.left + wr.right) / 2,
+            wrapperCy: (wr.top + wr.bottom) / 2,
             a: info(a),
             b: info(btab),
+            c: info(c),
           };
         };
         const active = read();
@@ -4293,28 +4340,127 @@ def test_split_collapsed_tile():
         """)
         active = result.get("active", {})
         wrapper_h = active.get("wrapperH", 0)
+        wrapper_w = active.get("wrapperW", 0)
         check(
             "split tile active shows selected only",
             active.get("collapsed") is True
             and active.get("hasActive") is True
             and active.get("a", {}).get("display") == "none"
             and active.get("b", {}).get("display") != "none"
+            and abs(active.get("b", {}).get("w", 0) - wrapper_w) <= 1
             and abs(active.get("b", {}).get("h", 0) - wrapper_h) <= 1.5
-            and active.get("b", {}).get("iconW") == 18,
+            and active.get("b", {}).get("iconW") == 18
+            and abs(active.get("b", {}).get("iconCx", 0) - active.get("wrapperCx", 0)) <= 0.6
+            and abs(active.get("b", {}).get("iconCy", 0) - active.get("wrapperCy", 0)) <= 0.6,
             str(active),
         )
         dormant = result.get("dormant", {})
         check(
-            "split tile dormant shows both halves",
+            "split tile dormant shows first only",
             dormant.get("hasActive") is False
             and dormant.get("a", {}).get("display") != "none"
-            and dormant.get("b", {}).get("display") != "none"
-            and abs(dormant.get("a", {}).get("h", 0) - wrapper_h / 2) <= 1.5,
+            and dormant.get("b", {}).get("display") == "none"
+            and abs(dormant.get("a", {}).get("h", 0) - wrapper_h) <= 1.5
+            and dormant.get("a", {}).get("iconW") == 18
+            and abs(dormant.get("a", {}).get("iconCx", 0) - dormant.get("wrapperCx", 0)) <= 0.6
+            and abs(dormant.get("a", {}).get("iconCy", 0) - dormant.get("wrapperCy", 0)) <= 0.6,
             str(dormant),
+        )
+        check(
+            "collapsed tab icon centered",
+            dormant.get("collapsed") is True
+            and dormant.get("c", {}).get("iconW") == 18
+            and abs(dormant.get("c", {}).get("iconCx", 0) - dormant.get("c", {}).get("tabCx", 0)) <= 0.6
+            and abs(dormant.get("c", {}).get("iconCy", 0) - dormant.get("c", {}).get("tabCy", 0)) <= 0.6,
+            str(dormant.get("c")),
         )
     finally:
         b.stop()
         b.cleanup()
+
+
+def test_favicon_icons():
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp, "favicon.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+            '<circle cx="32" cy="32" r="30" fill="#e63946"/>'
+            '<path d="M18 34 L28 44 L48 22" fill="none" stroke="#fff" '
+            'stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            "</svg>"
+        )
+        Path(tmp, "index.html").write_text(
+            "<!doctype html><title>SVG Icon</title>"
+            '<link rel="icon" type="image/svg+xml" href="/favicon.svg">'
+            "<h1>SVG Icon</h1>"
+        )
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                super().__init__(*args, directory=tmp, **kwargs)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        httpd = http.server.ThreadingHTTPServer((HOST, 0), Handler)
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        url = f"http://{HOST}:{port}/index.html"
+        b = Browser({**COMMON_PREFS}, "favicons")
+        try:
+            m = b.start()
+            result = m.value(r"""
+            const url = %s;
+            await new Promise(r => setTimeout(r, 1400));
+            const principal = Services.scriptSecurityManager.getSystemPrincipal();
+            const tab = gBrowser.addTab(url, { triggeringPrincipal: principal });
+            gBrowser.selectedTab = tab;
+            await new Promise(r => setTimeout(r, 1800));
+            const icon = tab.querySelector(".tab-icon-image");
+            const stack = tab.querySelector(".tab-icon-stack");
+            const r = icon?.getBoundingClientRect();
+            const sr = stack?.getBoundingClientRect();
+            const cs = icon ? getComputedStyle(icon) : null;
+            const { OpenTabsController } = ChromeUtils.importESModule(
+              "resource:///modules/OpenTabsController.sys.mjs"
+            );
+            const listIcon =
+              new OpenTabsController().getTabListItems([tab])[0]?.icon || "";
+            done(JSON.stringify({
+              src: icon?.currentSrc || icon?.src || "",
+              naturalW: icon?.naturalWidth || 0,
+              naturalH: icon?.naturalHeight || 0,
+              rendering: cs?.imageRendering || "",
+              objectFit: cs?.objectFit || "",
+              w: r?.width || 0,
+              h: r?.height || 0,
+              stackW: sr?.width || 0,
+              listIcon,
+            }));
+            """ % json.dumps(url))
+            src = result.get("src", "")
+            check(
+                "svg favicon requests tab icon size",
+                "width=18&height=18" in src,
+                src[:200],
+            )
+            check(
+                "svg favicon renders smoothly at 18px",
+                result.get("w") == 18
+                and result.get("h") == 18
+                and result.get("naturalW", 0) >= 18
+                and result.get("naturalH", 0) >= 18
+                and result.get("rendering") == "auto"
+                and result.get("objectFit") == "contain"
+                and str(result.get("listIcon", "")).startswith(
+                    "data:image/svg+xml"
+                )
+                and "moz-remote-image" not in str(result.get("listIcon", "")),
+                str(result),
+            )
+        finally:
+            b.stop()
+            b.cleanup()
+            httpd.shutdown()
 
 
 def test_split_chrome():
@@ -4525,6 +4671,187 @@ def test_split_chrome():
         horizontal.cleanup()
         vertical.stop()
         vertical.cleanup()
+
+
+def test_split_close():
+    prefs = {**COMMON_PREFS, "sidebar.verticalTabs": True}
+    b = Browser(prefs, "splitclose")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const read = () => ({
+          tabs: [...gBrowser.tabs].map(tab => ({
+            uri: tab.linkedBrowser?.currentURI?.spec || "",
+            selected: tab.selected,
+            closing: tab.closing,
+            split: !!tab.splitview,
+          })),
+          wrappers: document.querySelectorAll("#tabbrowser-tabs tab-split-view-wrapper").length,
+          panels: document.querySelectorAll("#tabbrowser-tabpanels .split-view-panel").length,
+          selected: gBrowser.selectedTab?.linkedBrowser?.currentURI?.spec || "",
+        });
+        const a = mk("about:blank?close-a");
+        const btab = mk("about:blank?close-b");
+        await sleep(300);
+        gBrowser.selectedTab = a;
+        await sleep(100);
+        const wrapper = gBrowser.addTabSplitView([a, btab]);
+        await sleep(20);
+        const created = {
+          attr: document.documentElement.hasAttribute("fg-split-created"),
+          wrapperAnimation: getComputedStyle(wrapper).animationName,
+          panelAnimation: getComputedStyle(
+            document.querySelector("#tabbrowser-tabpanels .split-view-panel-active")
+          ).animationName,
+        };
+        await sleep(400);
+        gBrowser.selectedTab = a;
+        await sleep(100);
+        a.querySelector(".tab-close-button")?.click();
+        await sleep(50);
+        const mid = read();
+        await sleep(550);
+        const closedState = read();
+        const removedAnim = {
+          attr: document.documentElement.hasAttribute("fg-split-removed"),
+        };
+        document.documentElement.removeAttribute("fg-split-removed");
+        done(JSON.stringify({
+          created,
+          mid,
+          done: closedState,
+          removedAnim,
+          aConnected: a.isConnected,
+          bConnected: btab.isConnected,
+        }));
+        """)
+        created = result.get("created", {})
+        done = result.get("done", {})
+        done_tabs = done.get("tabs", [])
+        check(
+            "split creation animates",
+            created.get("attr") is True
+            and "fg-split-wrapper-in" in str(created.get("wrapperAnimation", ""))
+            and "fg-split-pane-in" in str(created.get("panelAnimation", "")),
+            str(created),
+        )
+        check(
+            "split close removes closing tab",
+            result.get("aConnected") is False
+            and result.get("bConnected") is True
+            and result.get("mid", {}).get("tabs", [{}])[1].get("closing") is True
+            and done.get("wrappers") == 0
+            and done.get("panels") == 0,
+            str(result),
+        )
+        check(
+            "split close keeps remaining tab normal",
+            len(done_tabs) == 2
+            and done.get("selected") == "about:blank?close-b"
+            and done_tabs[1].get("split") is False
+            and done_tabs[1].get("selected") is True,
+            str(done),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_split_drag_ghost():
+    prefs = {**COMMON_PREFS, "sidebar.verticalTabs": True}
+    b = Browser(prefs, "splitdrag")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1800)); done('ok');", 30000)
+        result = m.value(r"""
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const mk = u => gBrowser.addTab(u, { triggeringPrincipal: principal, skipAnimation: true });
+        const a = mk("about:blank?dg-a");
+        const btab = mk("about:blank?dg-b");
+        await sleep(400);
+        const wrapper = gBrowser.addTabSplitView([a, btab]);
+        await sleep(400);
+        gBrowser.selectedTab = btab;
+        await sleep(300);
+        const wr = wrapper.getBoundingClientRect();
+        const dt = new DataTransfer();
+        dt.mozSetDataAt("application/x-moz-tabbrowser-tab", wrapper, 0);
+        dt.effectAllowed = "move";
+        wrapper._dragData = {
+          movingTabs: [wrapper],
+          movingTabsSet: new Set([wrapper]),
+          fromTabList: false,
+          offsetX: 0,
+          offsetY: 0,
+          screenX: wr.left + wr.width / 2,
+          screenY: wr.top + wr.height / 2,
+        };
+        const ev = (type, x, y) => new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          screenX: x,
+          screenY: y,
+          dataTransfer: dt,
+        });
+        gBrowser.tabContainer.dispatchEvent(
+          ev("dragstart", wr.left + wr.width / 2, wr.top + wr.height / 2)
+        );
+        await sleep(100);
+        const image = document.querySelector(".varanis-tab-drag-image");
+        const ir = image?.getBoundingClientRect();
+        const surface = image?.querySelector(".varanis-tab-drag-split");
+        const panes = Array.from(
+          image?.querySelectorAll(".varanis-tab-drag-split-pane") || []
+        );
+        const out = {
+          wrapperW: wr.width,
+          wrapperH: wr.height,
+          imageW: ir?.width || 0,
+          imageH: ir?.height || 0,
+          split: !!surface,
+          panes: panes.map(pane => {
+            const icon = pane.querySelector(".varanis-tab-drag-icon");
+            const iconRect = icon?.getBoundingClientRect();
+            return {
+              label: pane.querySelector(".varanis-tab-drag-label")?.textContent || "",
+              selected: pane.hasAttribute("selected"),
+              iconW: iconRect?.width || 0,
+              iconH: iconRect?.height || 0,
+            };
+          }),
+          badge: !!image?.querySelector(".varanis-tab-drag-badge"),
+        };
+        gBrowser.tabContainer.dispatchEvent(ev("dragend", wr.left, wr.top));
+        await sleep(100);
+        done(JSON.stringify(out));
+        """)
+        panes = result.get("panes", [])
+        check(
+            "split drag ghost matches wrapper",
+            result.get("split") is True
+            and abs(result.get("imageW", 0) - result.get("wrapperW", 0)) <= 1
+            and abs(result.get("imageH", 0) - result.get("wrapperH", 0)) <= 1
+            and len(panes) == 2
+            and panes[0].get("label") == "about:blank?dg-a"
+            and panes[1].get("label") == "about:blank?dg-b"
+            and panes[1].get("selected") is True
+            and all(
+                pane.get("iconW") == 18 and pane.get("iconH") == 18
+                for pane in panes
+            )
+            and result.get("badge") is False,
+            str(result),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
 
 
 def test_split_picker_close():
@@ -4851,6 +5178,87 @@ def test_private_theme():
             "private theme pages match",
             res.get("page1", {}).get("htmlBg") == res.get("page2", {}).get("htmlBg")
             and res.get("p1", {}).get("tabBorder") == res.get("p2", {}).get("tabBorder"),
+            str(res),
+        )
+    finally:
+        b.stop()
+        b.cleanup()
+
+
+def test_private_split_picker():
+    b = Browser(COMMON_PREFS, "privpicker")
+    try:
+        m = b.start()
+        m.js("await new Promise(r => setTimeout(r, 1600)); done('ok');", 30000)
+        res = m.value(r"""
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const win = window.OpenBrowserWindow({ private: true });
+        await sleep(1500);
+        const gb = win.gBrowser;
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        const real = gb.addTrustedTab("about:privatebrowsing?x", {
+          triggeringPrincipal: principal,
+        });
+        const picker = gb.addTrustedTab("about:opentabs");
+        gb.addTabSplitView([real, picker]);
+        gb.selectedTab = picker;
+        await sleep(1500);
+        const pb = picker.linkedBrowser;
+        const token = "Probe:" + Math.random();
+        const out = await new Promise(resolve => {
+          const mm = pb.messageManager;
+          const listener = msg => {
+            mm.removeMessageListener(token, listener);
+            resolve(msg.data);
+          };
+          mm.addMessageListener(token, listener);
+          const script = `
+            const doc = content.document;
+            const html = doc.documentElement;
+            const gcs = content.getComputedStyle.bind(content);
+            const host = doc.querySelector("splitview-opentabs");
+            const sr = host?.shadowRoot;
+            const header = sr?.querySelector(".sticky-header");
+            const card = sr?.querySelector("moz-card");
+            const list = sr?.querySelector("sidebar-tab-list");
+            const row = list?.shadowRoot?.querySelector("sidebar-tab-row");
+            const search = sr?.querySelector("moz-input-search");
+            sendAsyncMessage(${JSON.stringify("__T__")}, {
+              priv: html.hasAttribute("varanis-private"),
+              bg: gcs(html).backgroundColor,
+              headerBg: header ? gcs(header).backgroundColor : "",
+              color: gcs(html).color,
+              scheme: gcs(html).colorScheme,
+              cardBg: card ? gcs(card).backgroundColor : "",
+              cardBorder: card ? gcs(card).borderColor : "",
+              rowColor: row ? gcs(row).color : "",
+              searchBg: search
+                ? gcs(search).getPropertyValue("--input-text-background-color").trim()
+                : "",
+              accent: gcs(html).getPropertyValue("--fg-accent").trim(),
+            });
+          `.replace("__T__", token);
+          mm.loadFrameScript(
+            "data:text/javascript," + encodeURIComponent(script),
+            false
+          );
+          setTimeout(() => resolve({ timeout: true }), 3000);
+        });
+        win.close();
+        done(JSON.stringify(out));
+        """)
+        check(
+            "private split picker themed",
+            res.get("priv") is True
+            and res.get("bg") == "rgb(24, 19, 31)"
+            and res.get("headerBg") == res.get("bg")
+            and res.get("color") == "rgb(242, 236, 251)"
+            and res.get("scheme") == "dark"
+            and res.get("cardBg") in ("rgb(38, 30, 50)", "rgb(30, 24, 39)")
+            and res.get("cardBorder") == "rgb(68, 54, 88)"
+            and res.get("rowColor") == "rgb(242, 236, 251)"
+            and res.get("searchBg") == "#261e32"
+            and res.get("accent") == "#6e46d8",
             str(res),
         )
     finally:
@@ -7016,9 +7424,13 @@ TESTS = {
     "drag_zones": test_drag_zones,
     "autocollapse_pins": test_autocollapse_pins,
     "split_collapsed_tile": test_split_collapsed_tile,
+    "favicon_icons": test_favicon_icons,
     "split_chrome": test_split_chrome,
+    "split_close": test_split_close,
     "split_picker_close": test_split_picker_close,
+    "split_drag_ghost": test_split_drag_ghost,
     "private_theme": test_private_theme,
+    "private_split_picker": test_private_split_picker,
     "menu_dividers": test_menu_dividers,
     "cross_window_group": test_cross_window_group,
     "chrome_layout": test_chrome_layout,

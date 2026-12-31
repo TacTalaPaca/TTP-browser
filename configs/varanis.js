@@ -210,6 +210,15 @@ pref("browser.tabs.dragDrop.createGroup.delayMS", 180);
 pref("toolkit.tabbox.switchByScrolling", true);
 pref("general.autoScroll", true);
 
+// Performance
+// Hardware video decode through VA-API when the GPU driver supports it.
+// Firefox falls back to software decode when unavailable.
+pref("media.ffmpeg.vaapi.enabled", true);
+// Larger caches for canvas, text and image decode. Low risk and bounded.
+pref("gfx.canvas.accelerated.cache-size", 512);
+pref("gfx.content.skia-font-cache-size", 20);
+pref("image.mem.decode_bytes_at_a_time", 32768);
+
 // Settings
 // Classic layout. The new settings redesign leaves the Home pane empty in
 // this ESR base.

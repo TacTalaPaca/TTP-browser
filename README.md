@@ -71,7 +71,7 @@ Notes:
 - Default prefs live at `defaults/pref/varanis.js` (overridable by the user).
 - Window icons regenerated from the Varanis logo PNG source in `assets/icons/`.
 - Theme: normal windows use a neutral palette in Dark, Light and System themes, system accent, no brand colors.
-  Private windows always use the fixed dark violet theme, including private pages, sidebar pages and popups.
+  Private windows always use the fixed dark violet theme, including private pages, sidebar pages, the split tab picker and popups.
   System follows the OS scheme with the same styles. Content pages follow the same palette.
 - Source is MPL-2.0, see `LICENSE`. The bundled Firefox binary keeps its own
   MPL notice. The bundled uBlock Origin extension keeps its GPL-3.0-or-later
@@ -143,7 +143,9 @@ changes are overlays on the unpacked tarball, applied by
 - Auto-collapse tabs keeps the column in layout at the sidebar strip width,
   showing tab icons only. Hovering it expands the full vertical tab bar and
   leaving it collapses back. Auto-hide and auto-collapse are mutually
-  exclusive.
+  exclusive. In the collapsed strip, tab icons stay centered. A collapsed
+  split tab shows one icon: the selected tab, or the first tab when neither
+  is selected. Tab icons stay in place during the open and close motion.
 - Pinned tabs sit in a four-column grid at the top of the column, 32px tall
   with the same 4px gaps and margins. A collapsed strip shows one column.
   Opening the bar slides the grid to the full layout, so the selected pin
@@ -236,8 +238,8 @@ changes are overlays on the unpacked tarball, applied by
   for chrome, cards, borders and dim text. The section divider is a separate
   token, so it stays visible without reading as a hard line.
 - Private windows always use the fixed dark violet theme, including private
-  pages, sidebar pages and popups. Theme settings are hidden in private
-  preferences.
+  pages, sidebar pages, the split tab picker and popups. Theme settings are
+  hidden in private preferences.
 - Right click menus use stock Firefox menu styling. No custom menu background,
   border, padding or radius. Adjacent and CSS-hidden menu items collapse
   separators, so menus do not show stacked dividers. Dividers use the flat
@@ -245,7 +247,8 @@ changes are overlays on the unpacked tarball, applied by
 - Background tabs carry a 1px border on their fill. The selected tab keeps
   the 1px accent border. The rule is the same for vertical and horizontal
   tabs. The close button box is 16px on every tab, on the same 8px margin as
-  the tab icon.
+  the tab icon. Tab icons are 18px and scale smoothly. SVG favicons render at
+  the tab icon size.
 - Hover and selected fills fade on the fast token across tabs, toolbar
   buttons, sidebar buttons and new tab tiles.
 - Audio indicators use the shared neutral token. Tab audio and mute indicators
@@ -311,6 +314,14 @@ changes are overlays on the unpacked tarball, applied by
 - Dropping a tab on the page shows three zones. The center opens a new
   window, or moves the tab into that window from another window. The left
   and right zones split the tab with the selected tab on that side.
+- The split tab picker shows every tab favicon, including SVG icons. Split
+  view creation and closing animate in the page area and in the tab strip.
+  Closing one split tab removes it cleanly and returns the remaining tab to a
+  normal tab. Split tabs switch with the tabs bar and do not flash a border
+  while it opens.
+- The tab drag ghost matches the tab icon, label, border and spacing. A dragged
+  split tab shows the same two-tab card as the tab strip. Dragged group labels
+  keep the folder icon, chevron, centered bold text and surface.
 - Pinned tabs stay in the pinned area. In horizontal and vertical list modes,
   dragging a pinned tab to the unpinned strip unpins it. The vertical pinned
   grid reorders inside the grid.
@@ -407,7 +418,7 @@ changes are overlays on the unpacked tarball, applied by
   keycap buttons and conflict feedback, and shows a reset only for changed
   shortcuts. Backspace in capture mode clears a binding.
 - The data promise sits in General > Startup.
-- VA-API is an opt-in row under Performance.
+- VA-API hardware video decoding is on by default. The Performance row can turn it off.
 
 ### Privacy, AI and content defaults
 
@@ -432,8 +443,8 @@ changes are overlays on the unpacked tarball, applied by
 - Cookie banners reject optional cookies in normal and private windows.
   Audible autoplay is blocked. Payment method autofill is off, address
   autofill stays available. TLS 0-RTT is off.
-- Hardware video decoding (VA-API) is an opt-in under Performance. Off by
-  default, restart required. It needs a supported GPU driver.
+- Hardware video decoding (VA-API) is on by default with software fallback.
+  The Performance row can turn it off. It needs a supported GPU driver.
 - Clear-on-shutdown categories are off, including the v2 prefs. The master
   switch is off as well. Cookies, history, tabs and passwords stay.
 - Updates off, Mozilla builds would replace this package.

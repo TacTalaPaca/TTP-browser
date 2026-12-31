@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.5
+
+- Updated the Firefox ESR base to 153.9.0.
+- Enabled VA-API hardware video decoding by default. Firefox keeps software decoding as fallback.
+- Increased canvas, Skia font and image decode caches for smoother heavy pages.
+- Tab icons stay centered in the collapsed tabs strip. A collapsed split tab shows one icon: the selected tab, or the first tab when neither is selected.
+- Website favicons render smoothly at the tab icon size, including SVG favicons. Favicons use smooth scaling and request 18px icons.
+- The split tab picker shows every tab icon, including SVG favicons.
+- Split view creation and closing animate in the page area and in the tab strip. Closing one split tab removes it cleanly and returns the remaining tab to a normal tab.
+- Split tabs transition with the tabs bar as it opens and closes.
+- The tab drag ghost matches the tab icon, label and spacing with no shift or shrink.
+- Dragging a split tab shows both split tabs in the drag ghost, matching the tab bar card.
+- Split tabs no longer flash a white border while the tabs bar opens.
+- The split tab picker uses the private dark violet theme in private windows.
+- Updated the circle badge artwork.
+- Tab icons stay fixed in place during auto-collapse open and close motion.
+- The group drag ghost keeps the folder icon, chevron, centered text and bold weight of the group label.
+
 ## 2.4
 
 - Desktop, window and in-app icons now use the new circle badge artwork. All sizes come from one high-resolution PNG source.

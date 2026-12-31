@@ -30,6 +30,15 @@
     <keyword>Firefox</keyword>
   </keywords>
   <releases>
+    <release version="2.5" date="2026-12-31">
+      <description>
+        <p>Updated the Firefox ESR base to 153.9.0. VA-API hardware video decoding is enabled by default with software fallback. Canvas, Skia font and image decode caches are larger.</p>
+        <p>Tab icons stay centered in the collapsed tabs strip. A collapsed split tab shows the selected tab icon, or the first tab icon when neither is selected.</p>
+        <p>Website favicons render smoothly at the tab icon size, including SVG favicons. The split tab picker shows every tab icon.</p>
+        <p>Split view creation and closing animate in the page area and in the tab strip. Closing one split tab removes it cleanly and returns the remaining tab to a normal tab.</p>
+        <p>Split tabs transition with the tabs bar as it opens and closes, without a border flash. The split tab picker uses the private dark violet theme. The tab drag ghost matches the tab icon, label and spacing, and a dragged split tab shows both halves of the card. Group drag ghosts keep the folder icon, chevron, centered bold text and label surface. Tab icons stay fixed during auto-collapse motion. The circle badge artwork is updated.</p>
+      </description>
+    </release>
     <release version="2.4" date="2026-12-31">
       <description>
         <p>Desktop, window and in-app icons now use the new circle badge artwork. All sizes come from one high-resolution PNG source.</p>

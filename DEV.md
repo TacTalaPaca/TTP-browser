@@ -265,6 +265,33 @@ not show stacked dividers. Split view panes clear the stock outer margins,
 keep the same 1px page border as a normal tab and use the accent border on the
 selected pane.
 
+Tab icons are 18px. `FaviconLoader.sys.mjs` uses `PREFERRED_WIDTH = 18`, and
+`tabbrowser.js` requests SVG favicons at 18px times the device pixel ratio.
+Tab icon images use `image-rendering: auto`; the loading throbber keeps
+`crisp-edges`. In the collapsed strip, tab icons stay centered. A collapsed
+split tile shows the selected tab icon, or the first tab when neither is
+selected. `OpenTabsController.sys.mjs` unwraps `moz-remote-image` SVG URLs
+into data URLs so the split tab picker shows every favicon.
+
+Split view creation and removal set `fg-split-created` and `fg-split-removed`
+on the root for the short pane and tab animations. Split wrapper tabs reset
+their size rules while closing so the stock `max-height` transition finishes
+and the remaining tab returns to a normal tab. The split wrapper keeps the
+compact single-icon tile through collapse and returns to the expanded card
+directly when revealed. Compact split tab backgrounds keep a transparent
+border so opening does not flash a white line. The tab drag ghost matches the
+tab icon size, padding and label line height. Split tabs use a two-pane drag
+card that matches the split wrapper geometry and selection.
+`OPENTABS_PRIVATE_CSS` appends to `opentabs.css`. `opentabs-splitview.mjs`
+marks its document with `varanis-private` in private windows so the split tab
+picker uses the private palette.
+
+The auto-collapse vertical tab content uses the collapsed tile icon inset
+while open, so the icon stays at the same x coordinate during the motion. The
+group drag ghost uses `varanis-tab-drag-group` to match the folder icon,
+chevron, centered semibold label and label padding. Collapsed compact group
+tiles keep the folder-only tile.
+
 `NEWTAB_CSS` is the five newtab blocks concatenated once. `SB_BOOTSTRAP_JS`
 runs before `SB_ANIM_JS` in the same file. The bootstrap reads the
 real nav bar height and button size off the live toolbar into two custom
@@ -550,6 +577,11 @@ const t0 = performance.now();
 ```
 
 ## Performance
+
+VA-API video decode is on by default (`media.ffmpeg.vaapi.enabled`). Firefox
+falls back to software decode when the driver does not support it. The canvas,
+Skia font and image decode caches use larger bounded limits. WebRender, frame
+rate, process counts and GPU fallback stay on stock automatic defaults.
 
 Auto-collapse animates the tabs panel width. Collapsed tab, group and
 split-view rules use container queries on the panel. Do not change this
